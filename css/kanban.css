@@ -150,9 +150,10 @@ a.btn-ghost{text-decoration:none; display:inline-block;}
   background:var(--vr-gray);
   flex-shrink:0;
 }
-.live-badge.on .live-dot{background:var(--live-green); animation:pulse 2s ease-in-out infinite;}
-.live-badge.off .live-dot{background:var(--danger); animation:none;}
-@keyframes pulse{0%,100%{opacity:1;} 50%{opacity:0.35;}}
+/* Bolinha estatica: uma animacao infinita mantinha a GPU ocupada o tempo todo
+   e fazia o video de outras abas (ex.: Meet) travar. */
+.live-badge.on .live-dot{background:var(--live-green);}
+.live-badge.off .live-dot{background:var(--danger);}
 
 .status-line{
   font-size:12px;

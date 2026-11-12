@@ -311,6 +311,30 @@ function nomeDoEmail(email) {
 
 let t0Conexao = 0;
 let primeiroSnapshotServidor = false;
+let cardsDesenhados = false;   // ja houve um render com os cards do depto atual
+
+// Redesenho agrupado: varios snapshots seguidos viram UM render no proximo
+// quadro de animacao. Com a aba oculta (ex.: voce esta no Meet), nao desenha
+// nada - so marca como pendente e desenha uma vez ao voltar para a aba.
+let renderAgendado = false;
+let renderPendenteOculto = false;
+
+function agendarRender() {
+  if (document.hidden) { renderPendenteOculto = true; return; }
+  if (renderAgendado) return;
+  renderAgendado = true;
+  requestAnimationFrame(() => {
+    renderAgendado = false;
+    render();
+  });
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && renderPendenteOculto) {
+    renderPendenteOculto = false;
+    agendarRender();
+  }
+});
 
 function escutarQuadro() {
   // (Re)assina os cards SO do departamento atual. A regra do Firestore so
@@ -320,6 +344,7 @@ function escutarQuadro() {
   if (unsubCards) { unsubCards(); unsubCards = null; }
   departamentoAssinado = filtroDepartamento;
   primeiroSnapshotServidor = false;
+  cardsDesenhados = false;
 
   if (!filtroDepartamento) {
     cards = [];
@@ -363,7 +388,13 @@ function escutarQuadro() {
     // em "sem conexao" mesmo com o quadro ja sincronizado.
     { includeMetadataChanges: true },
     (snap) => {
-      cards = snap.docs.map((d) => {
+      // Mudanca SO de metadados (cache -> servidor, escrita confirmada): os
+      // dados sao os mesmos, entao so o indicador e o status sao atualizados,
+      // sem redesenhar o quadro. O includeMetadataChanges continua ligado so
+      // para o indicador "ao vivo / sem conexao" funcionar.
+      const soMetadados = cardsDesenhados && snap.docChanges().length === 0;
+
+      if (!soMetadados) cards = snap.docs.map((d) => {
         // serverTimestamps:"estimate" evita criadoEm nulo no instante em que o
         // card acabou de ser criado e o servidor ainda nao confirmou.
         const dados = d.data({ serverTimestamps: "estimate" });
@@ -413,9 +444,11 @@ function escutarQuadro() {
         doCache
       );
 
+      if (soMetadados) return;
+      cardsDesenhados = true;
       montarSugestoes();
       preencherSelectResponsavel();
-      render();
+      agendarRender();
     },
     (erro) => {
       console.error("[kanban] onSnapshot falhou:", erro);
@@ -526,7 +559,7 @@ function escutarDepartamentos() {
 
       lembrarDepartamento();
       reassinarCardsSeMudou();
-      render();
+      agendarRender();
     },
     (erro) => {
       console.error("[kanban] falha ao ler departamentos:", erro);
@@ -1537,7 +1570,7 @@ document.addEventListener("drop", pararAutoScroll);
 
 // O contador de dias muda com o tempo, nao com os dados: sem isto uma aba
 // deixada aberta mostraria "sai em 3 dias" para sempre.
-setInterval(render, 60 * 60 * 1000);
+setInterval(agendarRender, 60 * 60 * 1000);
 
 // O atalho para a area administrativa aparece para quem e administrador e
 // tambem enquanto NENHUM administrador existir - senao o primeiro acesso nao
