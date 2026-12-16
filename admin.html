@@ -73,7 +73,8 @@
       </div>
       <p class="painel-hint">
         Define quais departamentos cada pessoa enxerga no quadro.
-        Um e-mail pode ter vários departamentos. Sem nenhum marcado, a pessoa vê tudo.
+        Um e-mail pode ter vários departamentos. Sem nenhum marcado, a pessoa não vê nada.
+        Pedidos de acesso aparecem no topo: ✓ libera no departamento pedido, 🗑 recusa.
       </p>
 
       <form class="form-acesso" id="formAcesso">
@@ -149,7 +150,9 @@
   <p class="aviso-seguranca">
     <strong>Como funciona:</strong> a pessoa entra com a conta Google e o e-mail dela é
     procurado nesta lista. Com departamentos marcados, ela vê só as tarefas deles; sem nenhum
-    marcado, vê todas. Marque <em>Administrador</em> para liberar o acesso a esta página.
+    marcado, não vê nada. No primeiro acesso a pessoa <em>pede</em> um departamento e fica
+    aguardando: o supervisor dele (ou um administrador) libera ou recusa aqui.
+    Marque <em>Administrador</em> para liberar o acesso a esta página e a todas as tarefas.
     <br><br>
     As duas travas de acesso (<em>domínio corporativo</em> e <em>cadastro obrigatório</em>)
     ficam em <code>js/firebase-config.js</code> e começam <strong>desligadas</strong> para os

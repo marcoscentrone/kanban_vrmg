@@ -129,15 +129,23 @@ o usavam, e excluir é bloqueado enquanto houver tarefas usando.
 | Campo | Tipo | Descrição |
 |---|---|---|
 | `email` | string | Minúsculo; é também o **id do documento**, o que impede duplicata |
-| `departamentos` | array | Nomes que a pessoa enxerga. **Vazio = vê tudo** |
+| `departamentos` | array | Nomes que a pessoa enxerga. **Vazio = não vê nada** (aguardando liberação) |
 | `admin` | bool | Acesso total: abre `admin.html`, vê todos os departamentos e exclui qualquer tarefa |
-| `criadoEm` / `atualizadoEm` | timestamp | `serverTimestamp()` |
+| `supervisor` | bool | Poder total dentro dos departamentos marcados (tarefas, listas, subtarefas e pessoas) |
+| `departamentoSolicitado` | string | Pedido de acesso feito no primeiro acesso; some quando é atendido |
+| `criadoEm` / `atualizadoEm` / `solicitadoEm` | timestamp | `serverTimestamp()` |
 
-Regra de visibilidade: com a lista de departamentos vazia, a pessoa vê todas as
-tarefas. Quem não tem cadastro só consegue entrar enquanto `EXIGIR_CADASTRO`
-estiver desligado (veja abaixo). Com
-departamentos marcados, vê só os deles (mais as tarefas sem departamento, que
-ficam visíveis a todos para poderem ser classificadas).
+Regra de visibilidade: o administrador vê tudo. Com departamentos marcados, a
+pessoa vê só os deles. **Sem nenhum departamento, não vê nada** — nem cria nem
+altera tarefas (a mesma regra vale no `firestore.rules`, em `temAcesso()`).
+
+**Pedido de acesso:** quem entra pela primeira vez escolhe o departamento, mas
+isso é só um pedido: o cadastro nasce sem departamento, com
+`departamentoSolicitado` preenchido, e a pessoa vê a tela *Aguardando
+liberação* (dá para trocar o departamento pedido). O supervisor do departamento
+pedido, ou um administrador, vê o pedido no topo de **Configuração › Acessos**:
+✓ libera (inclui no departamento) e 🗑 recusa (apaga o cadastro). Liberado, o
+quadro da pessoa abre sozinho.
 
 ### Duas travas de acesso
 

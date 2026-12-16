@@ -8,9 +8,13 @@
       Alimentam o campo "Departamento" das tarefas.
 
    2. Acessos        -> kanban_acessos/{email}
-      { email, departamentos: [nomes], criadoEm, atualizadoEm }
+      { email, departamentos: [nomes], admin, supervisor,
+        departamentoSolicitado, criadoEm, atualizadoEm }
       Define o que cada pessoa enxerga no quadro. O e-mail e o proprio id do
-      documento, o que ja impede cadastro duplicado. Lista vazia = ve tudo.
+      documento, o que ja impede cadastro duplicado. Lista vazia = NAO ve nada:
+      a pessoa esta aguardando liberacao. No primeiro acesso ela pede um
+      departamento (departamentoSolicitado); o supervisor dele ou um admin
+      aprova (inclui no departamento) ou recusa (apaga o cadastro).
 
    As tarefas guardam o NOME do departamento (nao um id), entao renomear um
    departamento atualiza em lote as tarefas e os acessos que o usavam.
@@ -33,7 +37,8 @@ import {
   onSnapshot,
   serverTimestamp,
   writeBatch,
-  updateDoc
+  updateDoc,
+  deleteField
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
 /* -------------------------------------------------------------------------- */
@@ -145,9 +150,12 @@ function escutarTudo() {
         email: d.data().email || d.id,
         departamentos: Array.isArray(d.data().departamentos) ? d.data().departamentos : [],
         admin: d.data().admin === true,
-        supervisor: d.data().supervisor === true
+        supervisor: d.data().supervisor === true,
+        departamentoSolicitado:
+          typeof d.data().departamentoSolicitado === "string" ? d.data().departamentoSolicitado : ""
       }))
-      .sort((a, b) => a.email.localeCompare(b.email, "pt-BR"));
+      // Pedidos aguardando liberacao primeiro, depois por e-mail.
+      .sort((a, b) => (aguardando(b) - aguardando(a)) || a.email.localeCompare(b.email, "pt-BR"));
 
     marcarConexao(snap);
     renderAcessos();
@@ -797,8 +805,11 @@ function departamentosMarcados() {
 
 function renderAcessos() {
   const ul = $("listaAcessos");
-  // Supervisor so enxerga/gerencia os membros comuns dos departamentos dele.
-  const lista = souSupervisorPuro() ? acessos.filter(acessoGerenciavelPorSup) : acessos;
+  // Supervisor so enxerga/gerencia os membros comuns dos departamentos dele e
+  // os pedidos de acesso feitos para esses departamentos.
+  const lista = souSupervisorPuro()
+    ? acessos.filter((ac) => acessoGerenciavelPorSup(ac) || pedidoParaMim(ac))
+    : acessos;
   $("contaAcessos").textContent = lista.length;
   ul.innerHTML = "";
 
@@ -811,22 +822,36 @@ function renderAcessos() {
     const li = document.createElement("li");
     li.className = "item" + (editandoAcesso === ac.id ? " editando" : "");
 
+    const pendente = aguardando(ac);
+    if (pendente) li.className += " pendente";
+
     const tags = ac.departamentos.length
       ? `<div class="item-tags">${ac.departamentos
           .map((n) => `<span>${escapeHtml(n)}</span>`)
           .join("")}</div>`
-      : `<div class="item-sub"><span class="nenhum">sem restrição — vê todas as tarefas</span></div>`;
+      : ac.admin
+        ? `<div class="item-sub"><span class="nenhum">administrador — vê todas as tarefas</span></div>`
+        : ac.departamentoSolicitado
+          ? `<div class="item-sub"><span class="nenhum">aguardando liberação — pediu <strong>${escapeHtml(ac.departamentoSolicitado)}</strong></span></div>`
+          : `<div class="item-sub"><span class="nenhum">sem departamento — não vê nada</span></div>`;
+
+    const aprovar = podeAprovar(ac)
+      ? `<button data-acao="aprovar" class="aprovar" title="Liberar em ${escapeHtml(ac.departamentoSolicitado)}">✓</button>`
+      : "";
 
     li.innerHTML = `
       <div class="item-corpo">
-        <div class="item-nome">${escapeHtml(ac.email)}${ac.admin ? ' <span class="tag-admin">admin</span>' : ""}${ac.supervisor && !ac.admin ? ' <span class="tag-sup">supervisor</span>' : ""}</div>
+        <div class="item-nome">${escapeHtml(ac.email)}${ac.admin ? ' <span class="tag-admin">admin</span>' : ""}${ac.supervisor && !ac.admin ? ' <span class="tag-sup">supervisor</span>' : ""}${pendente ? ' <span class="tag-pedido">pedido</span>' : ""}</div>
         ${tags}
       </div>
       <div class="item-acoes">
+        ${aprovar}
         <button data-acao="editar" title="Editar departamentos">✎</button>
-        <button data-acao="excluir" class="excluir" title="Remover acesso">🗑</button>
+        <button data-acao="excluir" class="excluir" title="${pendente ? "Recusar o pedido" : "Remover acesso"}">🗑</button>
       </div>
     `;
+    const btnAprovar = li.querySelector('[data-acao="aprovar"]');
+    if (btnAprovar) btnAprovar.onclick = () => aprovarPedido(ac);
     li.querySelector('[data-acao="editar"]').onclick = () => editarAcesso(ac);
     li.querySelector('[data-acao="excluir"]').onclick = () => excluirAcesso(ac);
     ul.appendChild(li);
@@ -834,13 +859,16 @@ function renderAcessos() {
 }
 
 function editarAcesso(ac) {
-  if (souSupervisorPuro() && !acessoGerenciavelPorSup(ac)) return;
+  if (souSupervisorPuro() && !acessoGerenciavelPorSup(ac) && !pedidoParaMim(ac)) return;
   editandoAcesso = ac.id;
   $("novoEmail").value = ac.email;
   $("novoEmail").disabled = true; // o e-mail e a chave do documento
   $("ehAdmin").checked = !!ac.admin;
   $("ehSupervisor").checked = !!ac.supervisor;
-  renderCheckboxes(ac.departamentos);
+  // Pedido aguardando: ja deixa marcado o departamento que a pessoa pediu.
+  renderCheckboxes(
+    ac.departamentos.length || !ac.departamentoSolicitado ? ac.departamentos : [ac.departamentoSolicitado]
+  );
   $("salvarAcesso").textContent = "Salvar alterações";
   $("cancelarAcesso").style.display = "inline-block";
   $("erroAcesso").textContent = "";
@@ -890,6 +918,14 @@ $("formAcesso").addEventListener("submit", async (e) => {
     return;
   }
 
+  // Sem departamento a pessoa nao ve nada (fica aguardando liberacao). So o
+  // administrador dispensa departamento, porque ele ve tudo.
+  if (!ehAdmin && marcados.length === 0) {
+    $("erroAcesso").textContent =
+      "Selecione pelo menos um departamento. Sem departamento a pessoa não vê nada.";
+    return;
+  }
+
   // Supervisor so tem poder dentro dos departamentos marcados - sem nenhum
   // marcado, "supervisor" nao significaria nada.
   if (ehSup && !ehAdmin && marcados.length === 0) {
@@ -918,6 +954,10 @@ $("formAcesso").addEventListener("submit", async (e) => {
         admin: ehAdmin,
         supervisor: ehSup,
         atualizadoEm: serverTimestamp(),
+        // Incluida num departamento (ou admin): o pedido de acesso, se havia,
+        // esta atendido.
+        departamentoSolicitado: deleteField(),
+        solicitadoEm: deleteField(),
         ...(editandoAcesso ? {} : { criadoEm: serverTimestamp() })
       },
       { merge: true }
@@ -925,7 +965,7 @@ $("formAcesso").addEventListener("submit", async (e) => {
     setStatus(
       marcados.length
         ? `${email} → ${marcados.join(", ")}`
-        : `${email} → sem restrição (vê todas as tarefas)`
+        : `${email} → administrador (vê todas as tarefas)`
     );
     limparFormAcesso();
   } catch (err) {
@@ -948,20 +988,44 @@ function removendoUltimoAdmin(email) {
 }
 
 async function excluirAcesso(ac) {
-  if (souSupervisorPuro() && !acessoGerenciavelPorSup(ac)) return;
+  if (souSupervisorPuro() && !acessoGerenciavelPorSup(ac) && !pedidoParaMim(ac)) return;
   if (ac.admin && removendoUltimoAdmin(ac.id)) {
     $("erroAcesso").textContent =
       "É obrigatório ter pelo menos um administrador. Este é o único — marque outro como administrador antes de remover.";
     return;
   }
-  if (!confirm(`Remover o acesso de ${ac.email}?`)) return;
+  const pedido = aguardando(ac);
+  if (!confirm(pedido ? `Recusar o pedido de acesso de ${ac.email}?` : `Remover o acesso de ${ac.email}?`)) return;
   try {
     await deleteDoc(doc(db, COLECAO_ACESSOS, ac.id));
     if (editandoAcesso === ac.id) limparFormAcesso();
-    setStatus(`Acesso de ${ac.email} removido.`);
+    setStatus(pedido ? `Pedido de ${ac.email} recusado.` : `Acesso de ${ac.email} removido.`);
   } catch (err) {
     console.error("[admin] falha ao excluir acesso:", err);
     $("erroAcesso").textContent = "Erro ao remover.";
+  }
+}
+
+// Libera um pedido de acesso: inclui a pessoa no departamento que ela pediu.
+async function aprovarPedido(ac) {
+  if (!podeAprovar(ac)) return;
+  const dep = ac.departamentoSolicitado;
+  if (!confirm(`Liberar ${ac.email} no departamento ${dep}?`)) return;
+  try {
+    await updateDoc(doc(db, COLECAO_ACESSOS, ac.id), {
+      departamentos: [dep],
+      departamentoSolicitado: deleteField(),
+      solicitadoEm: deleteField(),
+      atualizadoEm: serverTimestamp()
+    });
+    if (editandoAcesso === ac.id) limparFormAcesso();
+    setStatus(`${ac.email} liberado em ${dep}.`);
+  } catch (err) {
+    console.error("[admin] falha ao aprovar pedido:", err);
+    $("erroAcesso").textContent =
+      err.code === "permission-denied"
+        ? "O Firestore recusou a liberação. Publique as regras de firestore.rules no console."
+        : "Erro ao liberar. Verifique a conexão.";
   }
 }
 
@@ -1039,6 +1103,27 @@ function souSupervisorPuro() {
 
 // Acesso que o supervisor pode gerenciar: membro comum (nem admin nem
 // supervisor) cujos departamentos estao TODOS dentro dos que ele supervisiona.
+// Cadastro aguardando liberacao: membro comum sem nenhum departamento.
+function aguardando(ac) {
+  return !!ac && !ac.admin && !ac.supervisor && ac.departamentos.length === 0;
+}
+
+// Pedido que este supervisor pode atender: feito para um departamento dele.
+// Espelha pedidoParaMim() do firestore.rules.
+function pedidoParaMim(ac) {
+  if (!souSupervisorPuro() || !aguardando(ac) || !ac.departamentoSolicitado) return false;
+  const meus = (permissaoAtual && permissaoAtual.departamentos) || [];
+  return meus.includes(ac.departamentoSolicitado);
+}
+
+// Botao "liberar": pedido com departamento que ainda existe, e quem esta na
+// tela e admin ou o supervisor daquele departamento.
+function podeAprovar(ac) {
+  if (!aguardando(ac) || !ac.departamentoSolicitado) return false;
+  if (!departamentos.some((d) => d.nome === ac.departamentoSolicitado)) return false;
+  return souSupervisorPuro() ? pedidoParaMim(ac) : !!(permissaoAtual && permissaoAtual.admin);
+}
+
 function acessoGerenciavelPorSup(ac) {
   if (!ac || ac.admin || ac.supervisor) return false;
   const meus = (permissaoAtual && permissaoAtual.departamentos) || [];

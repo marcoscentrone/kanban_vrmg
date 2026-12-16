@@ -56,10 +56,17 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/kanban_acessos/$(meuEmail())).data.departamentos;
     }
 
-    // Ve o quadro inteiro: admin, OU nao cadastrado, OU cadastrado sem nenhum
-    // departamento marcado (igual ao "veTudo" do cliente).
+    // Ve o quadro inteiro: so administrador (igual ao "veTudo" do cliente).
+    // Quem nao tem cadastro, ou tem cadastro sem nenhum departamento, NAO ve
+    // nada: fica aguardando o supervisor/admin incluir num departamento.
     function veTudoCards() {
-      return souAdmin() || !temCadastro() || meusDeps().size() == 0;
+      return souAdmin();
+    }
+
+    // Pode usar o quadro: administrador, ou cadastrado com pelo menos um
+    // departamento. Quem esta aguardando liberacao nao cria nem mexe em tarefas.
+    function temAcesso() {
+      return souAdmin() || (temCadastro() && meusDeps().size() > 0);
     }
 
     // Supervisor: faz tudo no(s) departamento(s) que acompanha - tanto as
@@ -194,16 +201,17 @@ service cloud.firestore {
 
       // Criar: pessoa do dominio, respeitando o schema. Usuario comum nao pode
       // ja criar atribuindo a OUTRA pessoa (so a si mesmo ou sem responsavel).
+      // Quem esta aguardando liberacao (sem departamento) nao cria.
       allow create: if souDono()
-        || (doDominio() && cardValido() && naoAtribuiAOutro());
+        || (doDominio() && temAcesso() && cardValido() && naoAtribuiAOutro());
 
       // Alterar: quem pode mexer (dono/responsavel/admin/supervisor/sem-dono) OU
       // o usuario comum pegando para si uma tarefa sem responsavel. Em todos os
       // casos, so admin/supervisor podem apontar OUTRA pessoa como responsavel.
       allow update: if souDono()
-        || (doDominio() && cardValido() && naoAtribuiAOutro()
+        || (doDominio() && temAcesso() && cardValido() && naoAtribuiAOutro()
             && (podeMexer() || pegarParaMim()));
-      allow delete: if souDono() || (doDominio() && podeMexer());
+      allow delete: if souDono() || (doDominio() && temAcesso() && podeMexer());
     }
 
     // ---------------- Departamentos ----------------
@@ -254,6 +262,40 @@ service cloud.firestore {
           && meusDeps().hasAll(d.departamentos);
       }
 
+      // ---- Pedido de acesso ----
+      // No primeiro acesso a pessoa NAO escolhe o proprio departamento: ela cria
+      // o cadastro sem nenhum departamento e com o pedido em
+      // `departamentoSolicitado`. Enquanto estiver assim, nao ve nada (ver
+      // temAcesso). O supervisor do departamento pedido (ou um admin) aprova,
+      // colocando-a no departamento, ou recusa, apagando o cadastro.
+
+      // Cadastro sem nenhum departamento (aguardando liberacao).
+      function semDepartamento(d) {
+        return !('departamentos' in d) || (d.departamentos is list && d.departamentos.size() == 0);
+      }
+
+      // Membro comum aguardando liberacao: nunca admin nem supervisor.
+      function aguardando(d) {
+        return d.get('admin', false) != true
+          && d.get('supervisor', false) != true
+          && semDepartamento(d);
+      }
+
+      // O pedido em si: um nome curto de departamento, ou nenhum.
+      function pedidoValido(d) {
+        return !('departamentoSolicitado' in d)
+          || (d.departamentoSolicitado is string && d.departamentoSolicitado.size() <= 60);
+      }
+
+      // Pedido que ESTE supervisor pode atender: a pessoa esta aguardando e
+      // pediu um dos departamentos que ele supervisiona.
+      function pedidoParaMim(d) {
+        return ehSupervisor()
+          && aguardando(d)
+          && 'departamentoSolicitado' in d
+          && d.departamentoSolicitado in meusDeps();
+      }
+
       // Ler: so o proprio documento, admin e supervisor. Isso evita que um
       // funcionario comum liste todos os e-mails e quem e admin/supervisor.
       // (Usuario comum nao precisa ler a tabela - ele nao atribui responsaveis.)
@@ -261,25 +303,36 @@ service cloud.firestore {
         || (doDominio() && (souAdmin() || ehSupervisor() || email == meuEmail()));
 
       // Criar: admin (qualquer); supervisor (dentro do escopo dele); ou a
-      // PROPRIA pessoa no primeiro acesso, escolhendo departamentos - nunca
-      // como admin nem supervisor.
+      // PROPRIA pessoa no primeiro acesso, so como pedido: sem departamento,
+      // nunca como admin nem supervisor.
       allow create: if souAdmin()
         || (doDominio() && docSupervisionavel(request.resource.data))
         || (doDominio() && email == meuEmail()
-            && request.resource.data.admin != true
-            && request.resource.data.supervisor != true
-            && request.resource.data.departamentos is list
-            && request.resource.data.departamentos.size() <= 30);
+            && aguardando(request.resource.data)
+            && 'departamentos' in request.resource.data
+            && pedidoValido(request.resource.data));
 
-      // Alterar: admin; ou supervisor quando o doc ANTES e DEPOIS continua no
-      // escopo dele (nao pode promover a admin/supervisor nem jogar para fora).
+      // Alterar:
+      //   . admin: qualquer cadastro;
+      //   . supervisor: quando o doc ANTES e DEPOIS continua no escopo dele (nao
+      //     pode promover a admin/supervisor nem jogar para fora), ou quando
+      //     atende um pedido feito para um departamento dele;
+      //   . a propria pessoa, enquanto aguarda: so troca o departamento pedido.
       allow update: if souAdmin()
-        || (doDominio() && docSupervisionavel(resource.data)
-            && docSupervisionavel(request.resource.data));
+        || (doDominio()
+            && (docSupervisionavel(resource.data) || pedidoParaMim(resource.data))
+            && docSupervisionavel(request.resource.data))
+        || (doDominio() && email == meuEmail()
+            && aguardando(resource.data)
+            && aguardando(request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['departamentoSolicitado', 'solicitadoEm', 'atualizadoEm'])
+            && pedidoValido(request.resource.data));
 
-      // Excluir: admin; ou supervisor para um membro do escopo dele.
+      // Excluir: admin; supervisor para um membro do escopo dele, ou para
+      // recusar um pedido feito para um departamento dele.
       allow delete: if souAdmin()
-        || (doDominio() && docSupervisionavel(resource.data));
+        || (doDominio() && (docSupervisionavel(resource.data) || pedidoParaMim(resource.data)));
     }
 
     // ---------------- Auditoria ----------------
@@ -319,7 +372,8 @@ service cloud.firestore {
         || (doDominio() && (
               veTudoCards()
               || supervisionaDepto(resource.data.departamento)
-              || ('responsavelEmail' in resource.data
+              || (temAcesso()
+                  && 'responsavelEmail' in resource.data
                   && resource.data.responsavelEmail == meuEmail())
            ));
 
@@ -342,16 +396,16 @@ service cloud.firestore {
     // recria em kanban_cards no mesmo lote).
     match /cards_finalizados/{id} {
       allow read:   if podeLerArquivo();
-      allow create: if doDominio() && podeArquivar(request.resource.data);
+      allow create: if doDominio() && temAcesso() && podeArquivar(request.resource.data);
       allow update: if false;
-      allow delete: if souAdmin() || (doDominio() && podeArquivar(resource.data));
+      allow delete: if souAdmin() || (doDominio() && temAcesso() && podeArquivar(resource.data));
     }
 
     match /cards_cancelados/{id} {
       allow read:   if podeLerArquivo();
-      allow create: if doDominio() && podeArquivar(request.resource.data);
+      allow create: if doDominio() && temAcesso() && podeArquivar(request.resource.data);
       allow update: if false;
-      allow delete: if souAdmin() || (doDominio() && podeArquivar(resource.data));
+      allow delete: if souAdmin() || (doDominio() && temAcesso() && podeArquivar(resource.data));
     }
 
     // Qualquer outra colecao continua bloqueada.
