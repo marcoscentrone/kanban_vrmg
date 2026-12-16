@@ -36,7 +36,7 @@ beforeEach(async () => {
     [`${R}/tiposProjeto/1`]: { descricao: "MIGRACAO PADRAO" },
     [`${R}/tiposProjeto/1/atividadesModelo/m1`]: { descricao: "Produtos", sql: "select 1", mensagem: "", nomeRelatorio: "", observacao: "", ordem: 0 },
     [`${R}/catalogoItens/7`]: { descricao: "Produtos", tipoItem: 1, observacao: "" },
-    [`${R}/auditoria/x1`]: { projetoId: "p1", responsavelEmail: "ana" + D, acao: "editar", porEmail: "ana" + D, em: new Date() }
+    [`${R}/auditoria/x1`]: { projetoId: "p1", responsavelEmail: "ana" + D, acao: "criar", porEmail: "ana" + D, em: new Date() }
   });
 });
 
@@ -107,11 +107,15 @@ caso("supervisor apaga tipo de projeto", true, () => como("sup").doc(`${R}/tipos
 caso("ana nao apaga tipo de projeto", false, () => como("ana").doc(`${R}/tiposProjeto/1`).delete());
 
 // ---- Auditoria ----
-const registro = (por, extra) => ({ projetoId: "p1", responsavelEmail: "ana" + D, acao: "editar", campo: "observacao", de: "", para: "x", porNome: "Ana", porEmail: por + D, em: FV.serverTimestamp(), ...extra });
-caso("ana grava auditoria em nome proprio", true, () => como("ana").collection(`${R}/auditoria`).add(registro("ana")));
+const registro = (por, extra) => ({ projetoId: "p1", projetoNome: "CLIENTE TESTE LTDA", responsavelEmail: "ana" + D, acao: "criar", porNome: "Ana", porEmail: por + D, em: FV.serverTimestamp(), ...extra });
+caso("ana grava auditoria da criacao do projeto", true, () => como("ana").collection(`${R}/auditoria`).add(registro("ana")));
+caso("ana grava auditoria da finalizacao do projeto", true, () => como("ana").collection(`${R}/auditoria`).add(registro("ana", { acao: "finalizar" })));
+caso("auditoria so de criar e finalizar: editar e negado", false, () => como("ana").collection(`${R}/auditoria`).add(registro("ana", { acao: "editar" })));
+const semAcao = ({ acao, ...resto }) => resto;
+caso("auditoria sem acao e negada", false, () => como("ana").collection(`${R}/auditoria`).add(semAcao(registro("ana"))));
 caso("ana nao grava auditoria em nome de outra pessoa", false, () => como("ana").collection(`${R}/auditoria`).add(registro("beto")));
 caso("carla nao grava auditoria", false, () => como("carla").collection(`${R}/auditoria`).add(registro("carla")));
-caso("auditoria com texto gigante e negada", false, () => como("ana").collection(`${R}/auditoria`).add(registro("ana", { para: "x".repeat(2200) })));
+caso("auditoria com texto gigante e negada", false, () => como("ana").collection(`${R}/auditoria`).add(registro("ana", { projetoNome: "x".repeat(300) })));
 caso("admin nao altera auditoria", false, () => como("admin").doc(`${R}/auditoria/x1`).update({ acao: "outra" }));
 caso("admin nao apaga auditoria", false, () => como("admin").doc(`${R}/auditoria/x1`).delete());
 caso("supervisor le auditoria", true, () => como("sup").doc(`${R}/auditoria/x1`).get());

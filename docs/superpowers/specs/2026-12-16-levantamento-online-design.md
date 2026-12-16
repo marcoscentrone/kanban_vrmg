@@ -38,7 +38,8 @@ Proposta completa (com diagramas): https://claude.ai/artifact/JV8sCViACvVobGxWDj
 - Editar, concluir, cancelar ou apagar: quem criou, o Responsável, supervisor de MIGRACAO ou admin.
 - Cadastros gerais (tipos de projeto, atividades-modelo, sistemas e padrões, catálogo de itens):
   leitura para quem entra; escrita só admin e supervisor de MIGRACAO.
-- Auditoria: grava só em nome próprio; ninguém altera nem apaga.
+- Auditoria: só dois momentos são gravados, a **criação** do projeto (`acao: "criar"`) e a
+  **finalização** (`acao: "finalizar"`). Grava só em nome próprio; ninguém altera nem apaga.
 
 ## Estrutura no Firestore (`levantamento/dados/...`)
 

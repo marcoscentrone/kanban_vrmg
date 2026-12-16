@@ -1534,11 +1534,13 @@ service cloud.firestore {
     }
 
     // ---- Auditoria do Levantamento ----
+    // So dois momentos sao auditados: a criacao do projeto e a finalizacao.
     // Grava so em nome proprio; ninguem altera nem apaga (nem admin).
     match /teste_levantamento/dados/teste_auditoria/{registroId} {
       function auditoriaLevValida(d) {
         return d.keys().hasOnly(['projetoId', 'projetoNome', 'responsavelEmail', 'acao', 'alvo',
                                  'campo', 'de', 'para', 'porNome', 'porEmail', 'em'])
+          && d.get('acao', '') in ['criar', 'finalizar']
           && textoAte(d, 'projetoId', 200)
           && textoAte(d, 'projetoNome', 255)
           && textoAte(d, 'responsavelEmail', 120)
