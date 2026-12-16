@@ -110,7 +110,8 @@ caso("ana nao apaga tipo de projeto", false, () => como("ana").doc(`${R}/tiposPr
 const registro = (por, extra) => ({ projetoId: "p1", projetoNome: "CLIENTE TESTE LTDA", responsavelEmail: "ana" + D, acao: "criar", porNome: "Ana", porEmail: por + D, em: FV.serverTimestamp(), ...extra });
 caso("ana grava auditoria da criacao do projeto", true, () => como("ana").collection(`${R}/auditoria`).add(registro("ana")));
 caso("ana grava auditoria da finalizacao do projeto", true, () => como("ana").collection(`${R}/auditoria`).add(registro("ana", { acao: "finalizar" })));
-caso("auditoria so de criar e finalizar: editar e negado", false, () => como("ana").collection(`${R}/auditoria`).add(registro("ana", { acao: "editar" })));
+caso("ana grava auditoria do cancelamento do projeto", true, () => como("ana").collection(`${R}/auditoria`).add(registro("ana", { acao: "cancelar" })));
+caso("auditoria so de criar, finalizar e cancelar: editar e negado", false, () => como("ana").collection(`${R}/auditoria`).add(registro("ana", { acao: "editar" })));
 const semAcao = ({ acao, ...resto }) => resto;
 caso("auditoria sem acao e negada", false, () => como("ana").collection(`${R}/auditoria`).add(semAcao(registro("ana"))));
 caso("ana nao grava auditoria em nome de outra pessoa", false, () => como("ana").collection(`${R}/auditoria`).add(registro("beto")));
