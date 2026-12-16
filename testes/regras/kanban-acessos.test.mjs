@@ -1,0 +1,93 @@
+// Regras do Kanban: acesso por departamento, pedido de acesso e aprovacao.
+import { test, before, after, beforeEach } from "node:test";
+import { assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
+import firebase from "firebase/compat/app";
+import "firebase/compat/firestore";
+import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm } from "./ambiente.mjs";
+
+const FV = firebase.firestore.FieldValue;
+let env;
+const como = (nome) => comoEm(env, nome);
+const acessos = {
+  ["admin" + D]: { admin: true, supervisor: false, departamentos: [] },
+  ["sup" + D]: { admin: false, supervisor: true, departamentos: ["MIGRACAO"] },
+  ["supcom" + D]: { admin: false, supervisor: true, departamentos: ["COMERCIAL"] },
+  ["comum" + D]: { admin: false, supervisor: false, departamentos: ["MIGRACAO"] },
+  ["pend" + D]: { admin: false, supervisor: false, departamentos: [], departamentoSolicitado: "MIGRACAO" },
+  ["pendcom" + D]: { admin: false, supervisor: false, departamentos: [], departamentoSolicitado: "COMERCIAL" },
+  ["legado" + D]: { admin: false, supervisor: false, departamentos: [] }
+};
+const cards = {
+  c1: { titulo: "A", departamento: "MIGRACAO", responsavelEmail: "comum" + D, criadoPor: "sup" + D },
+  c2: { titulo: "B", departamento: "MIGRACAO", responsavelEmail: "", criadoPor: "sup" + D },
+  c3: { titulo: "C", departamento: "COMERCIAL", responsavelEmail: "x" + D, criadoPor: "x" + D }
+};
+
+before(async () => { env = await iniciarAmbiente(); });
+after(async () => { await env.cleanup(); });
+beforeEach(async () => {
+  await env.clearFirestore();
+  await semearAcessos(env, acessos);
+  await semearDocs(env, {
+    ...Object.fromEntries(Object.entries(cards).map(([id, d]) => [`kanban_cards/${id}`, d])),
+    "cards_finalizados/f1": { ...cards.c1 }
+  });
+});
+
+const caso = (descricao, deve, fn) =>
+  test(`${deve ? "PERMITE" : "NEGA"} ${descricao}`, async () => { await (deve ? assertSucceeds(fn()) : assertFails(fn())); });
+
+// Ver tarefas
+caso("aguardando nao le card do departamento pedido", false, () => como("pend").doc("kanban_cards/c1").get());
+caso("aguardando nao le card sem responsavel", false, () => como("pend").doc("kanban_cards/c2").get());
+caso("cadastrado sem departamento (legado) nao le", false, () => como("legado").doc("kanban_cards/c1").get());
+caso("sem cadastro nao le", false, () => como("naocad").doc("kanban_cards/c1").get());
+caso("aguardando nao le arquivo", false, () => como("pend").doc("cards_finalizados/f1").get());
+caso("comum le o proprio card", true, () => como("comum").doc("kanban_cards/c1").get());
+caso("comum le card sem responsavel do depto", true, () => como("comum").doc("kanban_cards/c2").get());
+caso("comum nao le card de outro depto", false, () => como("comum").doc("kanban_cards/c3").get());
+caso("supervisor le card do depto dele", true, () => como("sup").doc("kanban_cards/c1").get());
+caso("supervisor nao le card de outro depto", false, () => como("sup").doc("kanban_cards/c3").get());
+caso("admin le qualquer card", true, () => como("admin").doc("kanban_cards/c3").get());
+caso("dono le qualquer card", true, () => como("marcos.centrone").doc("kanban_cards/c3").get());
+
+// Criar / mexer em tarefas
+const novoCard = (resp) => ({ titulo: "Novo", departamento: "MIGRACAO", responsavelEmail: resp, criadoPor: "" });
+caso("aguardando nao cria card", false, () => como("pend").collection("kanban_cards").add({ ...novoCard("pend" + D), criadoPor: "pend" + D }));
+caso("sem cadastro nao cria card", false, () => como("naocad").collection("kanban_cards").add({ ...novoCard(""), criadoPor: "naocad" + D }));
+caso("comum cria card para si", true, () => como("comum").collection("kanban_cards").add({ ...novoCard("comum" + D), criadoPor: "comum" + D }));
+caso("comum nao cria card para outro", false, () => como("comum").collection("kanban_cards").add({ ...novoCard("sup" + D), criadoPor: "comum" + D }));
+caso("supervisor cria card para outro", true, () => como("sup").collection("kanban_cards").add({ ...novoCard("comum" + D), criadoPor: "sup" + D }));
+caso("comum edita o proprio card", true, () => como("comum").doc("kanban_cards/c1").update({ titulo: "A2" }));
+caso("aguardando nao arquiva", false, () => como("pend").doc("cards_cancelados/c1").set({ ...cards.c1 }));
+
+// Pedido de acesso (primeiro acesso)
+const pedido = (extra) => ({ email: "novo" + D, admin: false, supervisor: false, departamentos: [], departamentoSolicitado: "MIGRACAO", ...extra });
+caso("novo cria o proprio pedido (sem departamento)", true, () => como("novo").doc(`kanban_acessos/novo${D}`).set(pedido({})));
+caso("novo nao se coloca direto num departamento", false, () => como("novo").doc(`kanban_acessos/novo${D}`).set(pedido({ departamentos: ["MIGRACAO"] })));
+caso("novo nao se faz admin", false, () => como("novo").doc(`kanban_acessos/novo${D}`).set(pedido({ admin: true })));
+caso("novo nao se faz supervisor", false, () => como("novo").doc(`kanban_acessos/novo${D}`).set(pedido({ supervisor: true })));
+caso("novo nao cria pedido para outro e-mail", false, () => como("novo").doc(`kanban_acessos/outro${D}`).set({ ...pedido({}), email: "outro" + D }));
+caso("aguardando troca o departamento pedido", true, () => como("pend").doc(`kanban_acessos/pend${D}`).update({ departamentoSolicitado: "COMERCIAL", solicitadoEm: FV.serverTimestamp() }));
+caso("aguardando nao se inclui no departamento", false, () => como("pend").doc(`kanban_acessos/pend${D}`).update({ departamentos: ["MIGRACAO"] }));
+caso("aguardando nao se faz admin", false, () => como("pend").doc(`kanban_acessos/pend${D}`).update({ admin: true }));
+caso("comum nao muda os proprios departamentos", false, () => como("comum").doc(`kanban_acessos/comum${D}`).update({ departamentos: ["MIGRACAO", "COMERCIAL"] }));
+caso("comum nao faz pedido (ja tem departamento)", false, () => como("comum").doc(`kanban_acessos/comum${D}`).update({ departamentoSolicitado: "COMERCIAL" }));
+caso("aguardando le o proprio cadastro", true, () => como("pend").doc(`kanban_acessos/pend${D}`).get());
+caso("aguardando nao le cadastro alheio", false, () => como("pend").doc(`kanban_acessos/comum${D}`).get());
+
+// Aprovar / recusar
+const aprovar = (dep) => ({ departamentos: [dep], departamentoSolicitado: FV.delete(), solicitadoEm: FV.delete(), atualizadoEm: FV.serverTimestamp() });
+caso("supervisor aprova pedido do depto dele", true, () => como("sup").doc(`kanban_acessos/pend${D}`).update(aprovar("MIGRACAO")));
+caso("supervisor aprova pelo formulario (setDoc merge)", true, () => como("sup").doc(`kanban_acessos/pend${D}`).set({ email: "pend" + D, departamentos: ["MIGRACAO"], admin: false, supervisor: false, departamentoSolicitado: FV.delete() }, { merge: true }));
+caso("supervisor nao aprova pedido de outro depto", false, () => como("sup").doc(`kanban_acessos/pendcom${D}`).update(aprovar("COMERCIAL")));
+caso("supervisor nao aprova colocando em depto que nao e dele", false, () => como("sup").doc(`kanban_acessos/pend${D}`).update(aprovar("COMERCIAL")));
+caso("supervisor nao aprova como supervisor", false, () => como("sup").doc(`kanban_acessos/pend${D}`).update({ ...aprovar("MIGRACAO"), supervisor: true }));
+caso("supervisor de outro depto nao aprova", false, () => como("supcom").doc(`kanban_acessos/pend${D}`).update(aprovar("MIGRACAO")));
+caso("supervisor nao mexe em legado sem pedido", false, () => como("sup").doc(`kanban_acessos/legado${D}`).update(aprovar("MIGRACAO")));
+caso("admin aprova qualquer pedido", true, () => como("admin").doc(`kanban_acessos/pendcom${D}`).update(aprovar("COMERCIAL")));
+caso("admin libera legado sem pedido", true, () => como("admin").doc(`kanban_acessos/legado${D}`).update(aprovar("MIGRACAO")));
+caso("supervisor recusa pedido do depto dele", true, () => como("sup").doc(`kanban_acessos/pend${D}`).delete());
+caso("supervisor nao recusa pedido de outro depto", false, () => como("sup").doc(`kanban_acessos/pendcom${D}`).delete());
+caso("comum nao aprova ninguem", false, () => como("comum").doc(`kanban_acessos/pend${D}`).update(aprovar("MIGRACAO")));
+caso("supervisor ainda gerencia membro do depto", true, () => como("sup").doc(`kanban_acessos/comum${D}`).update({ departamentos: ["MIGRACAO"], atualizadoEm: FV.serverTimestamp() }));

@@ -3,6 +3,10 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "emulators": {
+    "firestore": { "port": 8089 },
+    "ui": { "enabled": false }
+  },
   "hosting": {
     "public": ".",
     "ignore": [
@@ -17,7 +21,11 @@
       "servir.bat",
       "firestore.rules",
       "firestore.indexes.json",
-      "README.md"
+      "README.md",
+      "package.json",
+      "package-lock.json",
+      "testes/**",
+      "docs/**"
     ],
     "headers": [
       {

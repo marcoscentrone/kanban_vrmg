@@ -1,0 +1,10 @@
+{
+  "name": "kanban-vrmg",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "instalar:testes": "node testes/instalar.mjs",
+    "test:regras": "node testes/emulador.mjs",
+    "test:unid": "node --test \"testes/levantamento/*.test.mjs\""
+  }
+}

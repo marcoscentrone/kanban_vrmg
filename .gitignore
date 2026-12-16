@@ -13,3 +13,6 @@ firebase-debug.*.log
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Dependencias dos testes (npm install)
+node_modules/
