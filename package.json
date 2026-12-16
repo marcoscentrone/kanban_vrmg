@@ -5,6 +5,7 @@
   "scripts": {
     "instalar:testes": "node testes/instalar.mjs",
     "test:regras": "node testes/emulador.mjs",
-    "test:unid": "node --test \"testes/levantamento/*.test.mjs\""
+    "test:unid": "node --test \"testes/levantamento/*.test.mjs\"",
+    "simulacao": "node --import ./testes/resolver.mjs testes/simulacao/iniciar.mjs"
   }
 }
