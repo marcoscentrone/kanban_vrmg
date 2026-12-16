@@ -52,7 +52,7 @@ process.on("SIGTERM", encerrar);
 for (let i = 0; i < 90 && !(await portaAberta(PORTA_EMULADOR)); i++) await new Promise((r) => setTimeout(r, 1000));
 if (!(await portaAberta(PORTA_EMULADOR))) { console.error("O emulador não subiu."); encerrar(); }
 
-const regras = fs.readFileSync(path.join(RAIZ, "firestore.rules"), "utf8");
+const regras = fs.readFileSync(path.join(RAIZ, "regras", "desenvolvimento.rules"), "utf8");
 await semear(regras);
 console.log("Dados de exemplo gravados.");
 

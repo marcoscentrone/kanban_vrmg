@@ -288,6 +288,30 @@ só para o departamento **MIGRACAO**. O desenho aprovado está em
 - O projeto só pode ser criado junto com o card do Kanban, no mesmo lote.
 - Módulo compartilhado: `levantamento/js/modelo.js`.
 
+## Ambiente de teste — https://kanbanvr-teste.web.app
+
+Cópia do Kanban (e do Levantamento) num **site separado**, com **dados separados**:
+todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
+`teste_levantamento/...`). O Kanban em uso (kanbanvr.web.app) não é afetado.
+
+- **Regras:** `regras/producao.rules` é a cópia do que está NO AR (não editar à
+  toa); `regras/desenvolvimento.rules` é onde a versão nova evolui. O
+  `firestore.rules` é **gerado** (`npm run gerar:teste`): produção intacta + um
+  bloco de teste gerado do desenvolvimento, com os nomes `teste_`.
+- **Índices:** `regras/indices.json` (fonte) → `firestore.indexes.json` (gerado, com cópias `teste_`).
+- **Site de teste:** gerado em `ambiente-teste/site/` a partir das páginas do
+  repositório, com as coleções trocadas e a faixa "AMBIENTE DE TESTE".
+- **Publicar o teste:** `npm run publicar:teste` (ou `-- --seco`). Gera, roda os
+  testes e **só publica se a parte de produção for idêntica às regras no ar**.
+  Publica regras, índices e o site `teste`; nunca o site de produção.
+- **Cadastros do teste:** `node ambiente-teste/copiar-cadastros.mjs` copia uma vez
+  pessoas e departamentos para `teste_`.
+- **Efetivar** (quando aprovado): copiar `regras/desenvolvimento.rules` para
+  `regras/producao.rules`, publicar, e publicar o site de produção com
+  `firebase deploy --only hosting:producao`.
+- O site de produção só é publicado com `--only hosting:producao` (os dois sites
+  são alvos separados em `.firebaserc`).
+
 ## Testes
 
 Os testes rodam no **emulador** do Firestore (projeto `demo-kanban`): nada vai

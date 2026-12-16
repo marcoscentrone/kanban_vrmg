@@ -784,4 +784,783 @@ service cloud.firestore {
 
     // Qualquer outra colecao continua bloqueada.
   }
+
+  // >>>>> AMBIENTE DE TESTE (gerado por ambiente-teste/gerar.mjs - nao editar) >>>>>
+  match /databases/{database}/documents {
+
+    // ---------------- Auxiliares ----------------
+
+    // Dono do quadro: acesso total, sempre, independente de cadastro.
+    // E a garantia de nunca ficar trancado do lado de fora.
+    function souDono() {
+      return request.auth != null
+        && request.auth.token.email.lower() == 'marcos.centrone@vrbelohorizonte.com.br';
+    }
+
+    function logado() {
+      return request.auth != null;
+    }
+
+    // So e-mails @vrbelohorizonte.com.br (verificados) contam como "da empresa".
+    // E a mesma trava 1 do portal, agora no SERVIDOR. Antes vivia so no cliente
+    // (DOMINIOS_PERMITIDOS, em firebase-config.js), entao qualquer conta Google
+    // passava se chamasse a API direto. Aqui nao passa mais.
+    function doDominio() {
+      return logado()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower().matches('.*@vrbelohorizonte[.]com[.]br');
+    }
+
+    function meuEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function souAdmin() {
+      return souDono()
+        || (logado()
+            && exists(/databases/$(database)/documents/teste_kanban_acessos/$(meuEmail()))
+            && get(/databases/$(database)/documents/teste_kanban_acessos/$(meuEmail())).data.admin == true);
+    }
+
+    // ---- Visibilidade por departamento (mesma logica do carregarPermissao) ----
+
+    function temCadastro() {
+      return exists(/databases/$(database)/documents/teste_kanban_acessos/$(meuEmail()));
+    }
+
+    // Departamentos que a pessoa acompanha. So chamar depois de confirmar que
+    // temCadastro() e true, senao o get() falha.
+    function meusDeps() {
+      return get(/databases/$(database)/documents/teste_kanban_acessos/$(meuEmail())).data.departamentos;
+    }
+
+    // Ve o quadro inteiro: so administrador (igual ao "veTudo" do cliente).
+    // Quem nao tem cadastro, ou tem cadastro sem nenhum departamento, NAO ve
+    // nada: fica aguardando o supervisor/admin incluir num departamento.
+    function veTudoCards() {
+      return souAdmin();
+    }
+
+    // Pode usar o quadro: administrador, ou cadastrado com pelo menos um
+    // departamento. Quem esta aguardando liberacao nao cria nem mexe em tarefas.
+    function temAcesso() {
+      return souAdmin() || (temCadastro() && meusDeps().size() > 0);
+    }
+
+    // Supervisor: faz tudo no(s) departamento(s) que acompanha - tanto as
+    // tarefas quanto as listas/subtarefas-padrao do departamento. NAO ve outros
+    // departamentos nem gerencia acessos (isso continua so com administrador).
+    function ehSupervisor() {
+      return temCadastro()
+        && get(/databases/$(database)/documents/teste_kanban_acessos/$(meuEmail())).data.supervisor == true;
+    }
+
+    function supervisionaDepto(dep) {
+      return ehSupervisor() && dep in meusDeps();
+    }
+
+    // Quem pode arquivar uma tarefa (finalizar/cancelar), olhando os dados do
+    // doc arquivado. Espelha o podeMexer(): admin, dono, responsavel, supervisor
+    // do departamento, ou tarefa sem dono real.
+    function podeArquivar(d) {
+      return souAdmin()
+        || (d.criadoPor == meuEmail())
+        || ('responsavelEmail' in d && d.responsavelEmail == meuEmail())
+        || supervisionaDepto(d.departamento)
+        || !('criadoPor' in d) || !(d.criadoPor is string) || !d.criadoPor.matches('.*@.*');
+    }
+
+    // Leitura de um arquivo (finalizados/cancelados): mesma visibilidade das
+    // tarefas - admin/ve-tudo tudo, supervisor o departamento dele, usuario
+    // comum so onde ele e o responsavel.
+    function podeLerArquivo() {
+      return souDono() || (doDominio() && (
+        veTudoCards()
+        || supervisionaDepto(resource.data.departamento)
+        || (resource.data.departamento in meusDeps()
+            && 'responsavelEmail' in resource.data
+            && resource.data.responsavelEmail == meuEmail())
+      ));
+    }
+
+    // ---------------- Tarefas ----------------
+    match /teste_kanban_cards/{cardId} {
+
+      // Dono da tarefa: o e-mail que criou (criadoPor).
+      function donoDaTarefa() {
+        return resource.data.criadoPor == meuEmail();
+      }
+
+      // Responsavel: gravado por e-mail (responsavelEmail) alem do nome, justo
+      // para o servidor conseguir comparar - aqui so existe o e-mail do token.
+      function responsavelDaTarefa() {
+        return 'responsavelEmail' in resource.data
+          && resource.data.responsavelEmail == meuEmail();
+      }
+
+      // Sem dono real: criadoPor ausente ou que nao e um e-mail (cards antigos,
+      // criados antes do login). Esses qualquer um do dominio pode mexer.
+      function semDonoReal() {
+        return !('criadoPor' in resource.data)
+          || !(resource.data.criadoPor is string)
+          || !resource.data.criadoPor.matches('.*@.*');
+      }
+
+      // A MESMA regra do podeAlterar() da interface, agora no servidor.
+      // O supervisor do departamento da tarefa tambem pode mexer em qualquer
+      // tarefa daquele departamento.
+      function podeMexer() {
+        return souAdmin() || donoDaTarefa() || responsavelDaTarefa() || semDonoReal()
+          || supervisionaDepto(resource.data.departamento);
+      }
+
+      // Tarefa sem responsavel definido.
+      function semResponsavel() {
+        return !('responsavelEmail' in resource.data)
+          || resource.data.responsavelEmail == '';
+      }
+
+      // Usuario comum "pega" para si uma tarefa SEM responsavel do departamento
+      // dele - so pode se colocar (nunca outra pessoa).
+      function pegarParaMim() {
+        return temCadastro()
+          && resource.data.departamento in meusDeps()
+          && semResponsavel()
+          && request.resource.data.responsavelEmail == meuEmail();
+      }
+
+      // Quem pode colocar OUTRA pessoa como responsavel: so admin e o supervisor
+      // do departamento. Os demais so deixam sem responsavel, se colocam, ou
+      // mantem o responsavel que ja estava.
+      function naoAtribuiAOutro() {
+        let novo = ('responsavelEmail' in request.resource.data)
+          ? request.resource.data.responsavelEmail : '';
+        let antigo = (resource != null && 'responsavelEmail' in resource.data)
+          ? resource.data.responsavelEmail : '';
+        return novo == antigo
+          || novo == ''
+          || novo == meuEmail()
+          || souAdmin()
+          || supervisionaDepto(request.resource.data.departamento);
+      }
+
+      // Validacao de tamanho/tipo dos campos, para barrar documentos gigantes
+      // (abuso de custo) e lixo. request.resource.data e o doc apos a escrita,
+      // entao vale para create e update. Campos opcionais so sao checados se
+      // presentes, para nao travar updates parciais (mover, mudar etapa...).
+      function cardValido() {
+        let d = request.resource.data;
+        return d.titulo is string && d.titulo.size() >= 1 && d.titulo.size() <= 200
+          && (!('descricao' in d) || (d.descricao is string && d.descricao.size() <= 2000))
+          && (!('departamento' in d) || (d.departamento is string && d.departamento.size() <= 60))
+          && (!('responsavel' in d) || (d.responsavel is string && d.responsavel.size() <= 60))
+          && (!('coluna' in d) || (d.coluna is string && d.coluna.size() <= 60))
+          && (!('subtarefas' in d) || (d.subtarefas is list && d.subtarefas.size() <= 10))
+          && (!('prioridade' in d) || d.prioridade in ['baixa', 'media', 'alta']);
+      }
+
+      // Ler:
+      //   . admin / quem ve tudo  -> qualquer tarefa
+      //   . supervisor            -> qualquer tarefa do(s) departamento(s) dele
+      //   . usuario comum         -> SO as tarefas em que ele e o responsavel,
+      //                              dentro do departamento dele (nao ve tarefas
+      //                              de outras pessoas do grupo).
+      // A consulta do cliente precisa refletir isso: o usuario comum consulta
+      // por departamento E responsavelEmail == o proprio e-mail.
+      // Usuario comum ve, alem das proprias, as tarefas SEM responsavel do
+      // departamento dele (o "pool" que qualquer um pode pegar).
+      allow read: if souDono()
+        || (doDominio() && (
+              veTudoCards()
+              || supervisionaDepto(resource.data.departamento)
+              || (resource.data.departamento in meusDeps()
+                  && (responsavelDaTarefa() || semResponsavel()))
+           ));
+
+      // Criar: pessoa do dominio, respeitando o schema. Usuario comum nao pode
+      // ja criar atribuindo a OUTRA pessoa (so a si mesmo ou sem responsavel).
+      // Quem esta aguardando liberacao (sem departamento) nao cria.
+      allow create: if souDono()
+        || (doDominio() && temAcesso() && cardValido() && naoAtribuiAOutro());
+
+      // Alterar: quem pode mexer (dono/responsavel/admin/supervisor/sem-dono) OU
+      // o usuario comum pegando para si uma tarefa sem responsavel. Em todos os
+      // casos, so admin/supervisor podem apontar OUTRA pessoa como responsavel.
+      // Card ligado a um projeto do Levantamento (levantamentoId): o vinculo e o
+      // departamento nao mudam mais. O vinculo so nasce junto com o card.
+      function vinculoLevantamentoOk() {
+        let antes = resource.data.get('levantamentoId', '');
+        return request.resource.data.get('levantamentoId', '') == antes
+          && (antes == '' || request.resource.data.get('departamento', '') == resource.data.get('departamento', ''));
+      }
+
+      allow update: if souDono()
+        || (doDominio() && temAcesso() && cardValido() && naoAtribuiAOutro()
+            && vinculoLevantamentoOk()
+            && (podeMexer() || pegarParaMim()));
+      allow delete: if souDono() || (doDominio() && temAcesso() && podeMexer());
+    }
+
+    // ---------------- Departamentos ----------------
+    // Todos os logados leem (o quadro precisa da lista). Criar, excluir e
+    // renomear um departamento continua so com administrador. O SUPERVISOR do
+    // departamento pode editar apenas as listas e as subtarefas-padrao dele.
+    match /teste_kanban_departamentos/{departamentoId} {
+      function supervisionaEste() {
+        return ehSupervisor() && resource.data.nome in meusDeps();
+      }
+      // So deixa mexer em colunas/subtarefasPadrao (e no carimbo atualizadoEm) -
+      // nunca no nome ou em outros campos.
+      function soListasESubs() {
+        return request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['colunas', 'subtarefasPadrao', 'atualizadoEm']);
+      }
+      function listasSubsValidas() {
+        let d = request.resource.data;
+        return (!('colunas' in d) || (d.colunas is list && d.colunas.size() <= 6))
+          && (!('subtarefasPadrao' in d) || (d.subtarefasPadrao is list && d.subtarefasPadrao.size() <= 10));
+      }
+
+      allow read:   if souDono() || doDominio();
+      allow create: if souAdmin();
+      allow delete: if souAdmin();
+      allow update: if souAdmin()
+        || (doDominio() && supervisionaEste() && soListasESubs() && listasSubsValidas());
+    }
+
+    // ---------------- Acessos (e-mail -> departamentos) ----------------
+    // Leitura liberada a quem e do dominio da empresa: auth.js precisa ler o
+    // proprio documento e a tela administrativa precisa saber se ja existe um
+    // admin. (Ainda expoe a tabela inteira a qualquer funcionario - apertar
+    // para "so o proprio doc + admin" e um proximo passo.)
+    // Escrita so para administradores.
+    match /teste_kanban_acessos/{email} {
+
+      // Doc que um SUPERVISOR pode gerenciar: membro comum (nunca admin nem
+      // supervisor) cujos departamentos estao TODOS dentro dos que ele
+      // supervisiona. Assim o supervisor nunca nomeia admin nem mexe em gente
+      // de outro departamento.
+      function docSupervisionavel(d) {
+        return ehSupervisor()
+          && d.admin != true
+          && d.supervisor != true
+          && d.departamentos is list
+          && d.departamentos.size() > 0
+          && meusDeps().hasAll(d.departamentos);
+      }
+
+      // ---- Pedido de acesso ----
+      // No primeiro acesso a pessoa NAO escolhe o proprio departamento: ela cria
+      // o cadastro sem nenhum departamento e com o pedido em
+      // `departamentoSolicitado`. Enquanto estiver assim, nao ve nada (ver
+      // temAcesso). O supervisor do departamento pedido (ou um admin) aprova,
+      // colocando-a no departamento, ou recusa, apagando o cadastro.
+
+      // Cadastro sem nenhum departamento (aguardando liberacao).
+      function semDepartamento(d) {
+        return !('departamentos' in d) || (d.departamentos is list && d.departamentos.size() == 0);
+      }
+
+      // Membro comum aguardando liberacao: nunca admin nem supervisor.
+      function aguardando(d) {
+        return d.get('admin', false) != true
+          && d.get('supervisor', false) != true
+          && semDepartamento(d);
+      }
+
+      // O pedido em si: um nome curto de departamento, ou nenhum.
+      function pedidoValido(d) {
+        return !('departamentoSolicitado' in d)
+          || (d.departamentoSolicitado is string && d.departamentoSolicitado.size() <= 60);
+      }
+
+      // Pedido que ESTE supervisor pode atender: a pessoa esta aguardando e
+      // pediu um dos departamentos que ele supervisiona.
+      function pedidoParaMim(d) {
+        return ehSupervisor()
+          && aguardando(d)
+          && 'departamentoSolicitado' in d
+          && d.departamentoSolicitado in meusDeps();
+      }
+
+      // Ler: so o proprio documento, admin e supervisor. Isso evita que um
+      // funcionario comum liste todos os e-mails e quem e admin/supervisor.
+      // (Usuario comum nao precisa ler a tabela - ele nao atribui responsaveis.)
+      allow read:  if souDono()
+        || (doDominio() && (souAdmin() || ehSupervisor() || email == meuEmail()));
+
+      // Criar: admin (qualquer); supervisor (dentro do escopo dele); ou a
+      // PROPRIA pessoa no primeiro acesso, so como pedido: sem departamento,
+      // nunca como admin nem supervisor.
+      allow create: if souAdmin()
+        || (doDominio() && docSupervisionavel(request.resource.data))
+        || (doDominio() && email == meuEmail()
+            && aguardando(request.resource.data)
+            && 'departamentos' in request.resource.data
+            && pedidoValido(request.resource.data));
+
+      // Alterar:
+      //   . admin: qualquer cadastro;
+      //   . supervisor: quando o doc ANTES e DEPOIS continua no escopo dele (nao
+      //     pode promover a admin/supervisor nem jogar para fora), ou quando
+      //     atende um pedido feito para um departamento dele;
+      //   . a propria pessoa, enquanto aguarda: so troca o departamento pedido.
+      allow update: if souAdmin()
+        || (doDominio()
+            && (docSupervisionavel(resource.data) || pedidoParaMim(resource.data))
+            && docSupervisionavel(request.resource.data))
+        || (doDominio() && email == meuEmail()
+            && aguardando(resource.data)
+            && aguardando(request.resource.data)
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['departamentoSolicitado', 'solicitadoEm', 'atualizadoEm'])
+            && pedidoValido(request.resource.data));
+
+      // Excluir: admin; supervisor para um membro do escopo dele, ou para
+      // recusar um pedido feito para um departamento dele.
+      allow delete: if souAdmin()
+        || (doDominio() && (docSupervisionavel(resource.data) || pedidoParaMim(resource.data)));
+    }
+
+    // ---------------- Auditoria ----------------
+    // Trilha de alteracoes: quem mudou o que, e quando.
+    //
+    // Escrita: qualquer pessoa logada CRIA registros (e o proprio app que grava
+    // ao salvar uma tarefa). Mas ninguem edita nem apaga um registro - nem
+    // administrador. Uma trilha que pode ser reescrita nao serve como trilha.
+    //
+    // Leitura: administrador (e quem ve tudo) enxerga a trilha inteira; os
+    // demais so os registros dos departamentos que acompanham - a MESMA regra
+    // de isolamento das tarefas. A consulta do cliente precisa filtrar por
+    // departamento (where departamento in ...), senao o Firestore recusa.
+    match /teste_kanban_auditoria/{registroId} {
+      // Tamanho dos campos, para um registro nao virar vetor de abuso de custo.
+      function auditoriaValida() {
+        let d = request.resource.data;
+        return (!('tarefaId' in d) || (d.tarefaId is string && d.tarefaId.size() <= 200))
+          && (!('tarefaTitulo' in d) || (d.tarefaTitulo is string && d.tarefaTitulo.size() <= 200))
+          && (!('departamento' in d) || (d.departamento is string && d.departamento.size() <= 60))
+          && (!('responsavelEmail' in d) || (d.responsavelEmail is string && d.responsavelEmail.size() <= 120))
+          && (!('acao' in d) || (d.acao is string && d.acao.size() <= 40))
+          && (!('alvo' in d) || (d.alvo is string && d.alvo.size() <= 40))
+          && (!('campo' in d) || (d.campo is string && d.campo.size() <= 60))
+          && (!('de' in d) || (d.de is string && d.de.size() <= 2100))
+          && (!('para' in d) || (d.para is string && d.para.size() <= 2100))
+          && (!('porNome' in d) || (d.porNome is string && d.porNome.size() <= 100))
+          && (!('porEmail' in d) || (d.porEmail is string && d.porEmail.size() <= 120));
+      }
+
+      // Mesma visibilidade das tarefas:
+      //   . admin / ve-tudo -> toda a trilha
+      //   . supervisor      -> a trilha do(s) departamento(s) dele
+      //   . usuario comum   -> so a trilha das tarefas em que ele e o responsavel
+      // A consulta do cliente precisa refletir isso (ver auditoria-tela.js).
+      allow read:   if souDono()
+        || (doDominio() && (
+              veTudoCards()
+              || supervisionaDepto(resource.data.departamento)
+              || (temAcesso()
+                  && 'responsavelEmail' in resource.data
+                  && resource.data.responsavelEmail == meuEmail())
+           ));
+
+      // create exige que porEmail seja o PROPRIO e-mail de quem grava (autoria
+      // nao falsificavel) e valida tamanhos para barrar abuso de custo.
+      allow create: if doDominio()
+        && request.resource.data.porEmail == request.auth.token.email.lower()
+        && auditoriaValida();
+
+      allow update, delete: if false;
+    }
+
+    // ---------- Arquivo de tarefas (saem do quadro, ficam no relatorio) --------
+    // cards_finalizados: concluidas (botao "Finalizar").
+    // cards_cancelados : canceladas (antigo "Excluir").
+    // Imutaveis depois de criadas; so admin apaga (limpeza). O create exige que
+    // quem grava pudesse arquivar a tarefa (mesma regra de mexer nela).
+    // delete serve tanto para a limpeza (admin) quanto para a RESTAURACAO:
+    // quem podia arquivar a tarefa tambem pode tira-la do arquivo (o cliente
+    // recria em kanban_cards no mesmo lote).
+    match /teste_cards_finalizados/{id} {
+      allow read:   if podeLerArquivo();
+      allow create: if doDominio() && temAcesso() && podeArquivar(request.resource.data);
+      allow update: if false;
+      allow delete: if souAdmin() || (doDominio() && temAcesso() && podeArquivar(resource.data));
+    }
+
+    match /teste_cards_cancelados/{id} {
+      allow read:   if podeLerArquivo();
+      allow create: if doDominio() && temAcesso() && podeArquivar(request.resource.data);
+      allow update: if false;
+      allow delete: if souAdmin() || (doDominio() && temAcesso() && podeArquivar(resource.data));
+    }
+
+    // ========================================================================
+    // LEVANTAMENTO (so para o departamento MIGRACAO) - levantamento/dados/...
+    // ------------------------------------------------------------------------
+    // Entram: admin, e quem tem MIGRACAO nos departamentos (comum ou supervisor).
+    // Supervisor de MIGRACAO e admin veem e editam todos os projetos; o usuario
+    // comum so os projetos em que e o Responsavel ou que criou, e so cria para
+    // si mesmo. Desenho: docs/superpowers/specs/2026-12-16-levantamento-online-design.md
+    // ========================================================================
+
+    // As funcoes do Levantamento recebem "a": o cadastro da pessoa em
+    // kanban_acessos (ou {} sem cadastro), lido UMA vez por regra com
+    // meuAcessoLev(). Reler o cadastro em cada funcao estoura o limite de 1000
+    // expressoes por requisicao das regras.
+    function meuAcessoLev() {
+      let caminho = /databases/$(database)/documents/teste_kanban_acessos/$(meuEmail());
+      return exists(caminho) ? get(caminho).data : {};
+    }
+
+    function ehDaMigracao(a) {
+      return 'MIGRACAO' in a.get('departamentos', []);
+    }
+
+    function entraNoLevantamento(a) {
+      return souDono() || a.get('admin', false) == true || (doDominio() && ehDaMigracao(a));
+    }
+
+    function veTodosProjetos(a) {
+      return souDono() || a.get('admin', false) == true
+        || (doDominio() && a.get('supervisor', false) == true && ehDaMigracao(a));
+    }
+
+    // p: dados do projeto.
+    function podeVerProjeto(a, p) {
+      return entraNoLevantamento(a)
+        && (veTodosProjetos(a) || p.responsavelEmail == meuEmail() || p.criadoPor == meuEmail());
+    }
+
+    function podeEditarProjeto(a, p) {
+      return podeVerProjeto(a, p);
+    }
+
+    // O Responsavel precisa estar cadastrado e ser da MIGRACAO.
+    function responsavelValido(email) {
+      return email is string
+        && exists(/databases/$(database)/documents/teste_kanban_acessos/$(email))
+        && 'MIGRACAO' in get(/databases/$(database)/documents/teste_kanban_acessos/$(email)).data.get('departamentos', []);
+    }
+
+    // Texto opcional com limite (ausente conta como "").
+    function textoAte(d, campo, max) {
+      return d.get(campo, '') is string && d.get(campo, '').size() <= max;
+    }
+
+    // Data de calendario opcional: 'AAAA-MM-DD' ou ''.
+    function dataOk(d, campo) {
+      return textoAte(d, campo, 10) && d.get(campo, '').matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$');
+    }
+
+    // Codigo opcional de uma tabela fixa (ausente ou null contam como vazio).
+    function codigoOk(d, campo, validos) {
+      return d.get(campo, null) == null || d.get(campo, null) in validos;
+    }
+
+    function respostaOk(d, campo) {
+      return d.get(campo, 3) in [1, 2, 3];
+    }
+
+    // Campos do projeto (ver o spec).
+    function camposObrigatoriosProjeto() {
+      return ['razaoSocial', 'cnpj', 'situacao', 'tipoProjetoId', 'responsavelEmail',
+              'criadoPor', 'dataCadastro', 'origem'];
+    }
+    function camposPermitidosProjeto() {
+      return ['razaoSocial', 'cnpj', 'situacao', 'tipoProjetoId', 'responsavelEmail',
+              'responsavelNome', 'criadoPor', 'dataCadastro', 'origem', 'sistemaId',
+              'dataInicio', 'dataPrevista', 'quantidadeLoja', 'modeloBancoDados',
+              'bancoUnificado', 'temBackup', 'temPlanilha', 'cienciaSofthouse',
+              'temProfissionalTi', 'usuarioBanco', 'responsavelValidacao',
+              'periodoDisponibilidade', 'regimeTributario', 'pastaDriveId',
+              'observacao', 'kanbanCardId', 'atualizadoEm'];
+    }
+
+    // Tipos e limites, so dos campos em m (o conjunto de campos gravados/alterados).
+    // No update passa so o que mudou: o resto ja foi validado quando foi gravado,
+    // e validar tudo de novo estoura o limite de 1000 expressoes das regras.
+    function projetoCamposOk(d, m) {
+      return (!('razaoSocial' in m)
+              || (d.razaoSocial is string && d.razaoSocial.size() >= 1 && d.razaoSocial.size() <= 255))
+        && (!('cnpj' in m) || (d.cnpj is string && d.cnpj.matches('^[0-9]{14}$')))
+        && (!('situacao' in m) || d.situacao in [0, 1, 2, 3])
+        && (!('tipoProjetoId' in m)
+            || (d.tipoProjetoId is string && d.tipoProjetoId.size() >= 1 && d.tipoProjetoId.size() <= 100))
+        && (!('responsavelEmail' in m)
+            || (d.responsavelEmail is string && d.responsavelEmail.size() >= 3 && d.responsavelEmail.size() <= 120))
+        && (!('criadoPor' in m) || (d.criadoPor is string && d.criadoPor.size() <= 120))
+        && (!('dataCadastro' in m) || d.dataCadastro is timestamp)
+        && (!('origem' in m)
+            || (d.origem is map && d.origem.keys().hasOnly(['tipo', 'id'])
+                && d.origem.get('tipo', '') in ['manual', 'artia']
+                && d.origem.get('id', '') is string && d.origem.get('id', '').size() <= 100))
+        && (!('responsavelNome' in m) || textoAte(d, 'responsavelNome', 100))
+        && (!('sistemaId' in m) || textoAte(d, 'sistemaId', 100))
+        && (!('dataInicio' in m) || dataOk(d, 'dataInicio'))
+        && (!('dataPrevista' in m) || dataOk(d, 'dataPrevista'))
+        && (!('quantidadeLoja' in m) || d.get('quantidadeLoja', null) == null
+            || (d.quantidadeLoja is int && d.quantidadeLoja >= 0 && d.quantidadeLoja <= 100000))
+        && (!('modeloBancoDados' in m) || codigoOk(d, 'modeloBancoDados', [1, 2]))
+        && (!m.hasAny(['bancoUnificado', 'temBackup', 'temPlanilha', 'cienciaSofthouse', 'temProfissionalTi'])
+            || (respostaOk(d, 'bancoUnificado') && respostaOk(d, 'temBackup') && respostaOk(d, 'temPlanilha')
+                && respostaOk(d, 'cienciaSofthouse') && respostaOk(d, 'temProfissionalTi')))
+        && (!('usuarioBanco' in m) || textoAte(d, 'usuarioBanco', 100))
+        && (!('responsavelValidacao' in m) || textoAte(d, 'responsavelValidacao', 255))
+        && (!('periodoDisponibilidade' in m) || codigoOk(d, 'periodoDisponibilidade', [1, 2, 3, 4]))
+        && (!('regimeTributario' in m) || codigoOk(d, 'regimeTributario', [1, 2, 3]))
+        && (!('pastaDriveId' in m) || textoAte(d, 'pastaDriveId', 200))
+        && (!('observacao' in m) || textoAte(d, 'observacao', 5000))
+        && (!('kanbanCardId' in m) || textoAte(d, 'kanbanCardId', 100))
+        && (!('atualizadoEm' in m) || d.get('atualizadoEm', null) is timestamp);
+    }
+
+    match /teste_levantamento/dados/teste_projetos/{projetoId} {
+
+      // O card do Kanban criado no MESMO lote (nao existia antes): ligado a este
+      // projeto, da MIGRACAO e com o mesmo Responsavel. Assim nunca fica projeto
+      // sem card, nem projeto pendurado num card antigo.
+      function cardDoMesmoLote(d) {
+        let caminho = /databases/$(database)/documents/teste_kanban_cards/$(d.kanbanCardId);
+        let card = getAfter(caminho);
+        return !exists(caminho)
+          && card != null
+          && card.data.get('levantamentoId', '') == projetoId
+          && card.data.get('departamento', '') == 'MIGRACAO'
+          && card.data.get('responsavelEmail', '') == d.responsavelEmail;
+      }
+
+      function criacaoOk(a, d) {
+        return entraNoLevantamento(a)
+          && d.keys().hasAll(camposObrigatoriosProjeto())
+          && d.keys().hasOnly(camposPermitidosProjeto())
+          && projetoCamposOk(d, d.keys().toSet())
+          && d.criadoPor == meuEmail()
+          && (d.responsavelEmail == meuEmail() || veTodosProjetos(a))
+          && responsavelValido(d.responsavelEmail)
+          && d.get('kanbanCardId', '') != ''
+          && cardDoMesmoLote(d);
+      }
+
+      // Valida so o que mudou (o resto foi validado ao gravar).
+      function atualizacaoOk(a, antes, d) {
+        let mudou = d.diff(antes).affectedKeys();
+        return podeEditarProjeto(a, antes)
+          && mudou.hasOnly(camposPermitidosProjeto())
+          && !mudou.hasAny(['criadoPor', 'dataCadastro', 'origem'])
+          && !d.diff(antes).removedKeys().hasAny(camposObrigatoriosProjeto())
+          && projetoCamposOk(d, mudou)
+          && (!('responsavelEmail' in mudou)
+              || (veTodosProjetos(a) && responsavelValido(d.responsavelEmail)))
+          && (!('kanbanCardId' in mudou) || antes.get('kanbanCardId', '') == '');
+      }
+
+      allow read: if podeVerProjeto(meuAcessoLev(), resource.data);
+      allow create: if criacaoOk(meuAcessoLev(), request.resource.data);
+      allow update: if atualizacaoOk(meuAcessoLev(), resource.data, request.resource.data);
+      allow delete: if podeEditarProjeto(meuAcessoLev(), resource.data);
+
+      // ---- Subcolecoes: seguem o projeto ----
+      // Ler e apagar olham o projeto como esta; criar e alterar olham o projeto
+      // DEPOIS da gravacao (getAfter), para valer no mesmo lote que cria o projeto.
+      // ATENCAO (fase 2): num lote o Firestore limita a 20 os acessos a documentos
+      // feitos pelas regras, e cada gravacao aqui le o cadastro e o projeto. O
+      // emulador nao aplica esse limite. Criar o projeto + card primeiro e gravar
+      // as atividades/itens em lotes pequenos (ate ~6 por lote).
+      function projetoAgora() {
+        return get(/databases/$(database)/documents/teste_levantamento/dados/teste_projetos/$(projetoId)).data;
+      }
+      function projetoDepois() {
+        return getAfter(/databases/$(database)/documents/teste_levantamento/dados/teste_projetos/$(projetoId)).data;
+      }
+
+      function atividadeValida(d) {
+        return d.keys().hasAll(['projetoId', 'descricao', 'situacao'])
+          && d.keys().hasOnly(['projetoId', 'descricao', 'dataInicio', 'dataTermino', 'situacao',
+                               'observacao', 'modeloId', 'ordem', 'atualizadoEm'])
+          && d.projetoId == projetoId
+          && d.descricao is string && d.descricao.size() >= 1 && d.descricao.size() <= 255
+          && d.situacao in [0, 1, 2]
+          && dataOk(d, 'dataInicio') && dataOk(d, 'dataTermino')
+          && textoAte(d, 'observacao', 5000)
+          && textoAte(d, 'modeloId', 100)
+          && d.get('ordem', 0) is int
+          && (!('atualizadoEm' in d) || d.atualizadoEm is timestamp);
+      }
+
+      function itemValido(d) {
+        return d.keys().hasAll(['projetoId', 'possui'])
+          && d.keys().hasOnly(['projetoId', 'possui', 'migrado', 'validado', 'atualizado', 'observacao'])
+          && d.projetoId == projetoId
+          && d.possui in [1, 2, 3]
+          && d.get('migrado', false) is bool
+          && d.get('validado', false) is bool
+          && d.get('atualizado', false) is bool
+          && textoAte(d, 'observacao', 5000);
+      }
+
+      function subitemValido(d) {
+        return d.keys().hasAll(['projetoId', 'itemId', 'possui'])
+          && d.keys().hasOnly(['projetoId', 'itemId', 'possui', 'migrado', 'validado', 'observacao'])
+          && d.projetoId == projetoId
+          && d.itemId is string && d.itemId.size() >= 1 && d.itemId.size() <= 100
+          && d.possui in [1, 2, 3]
+          && d.get('migrado', false) is bool
+          && d.get('validado', false) is bool
+          && textoAte(d, 'observacao', 5000);
+      }
+
+      match /teste_atividades/{atividadeId} {
+        allow read: if podeVerProjeto(meuAcessoLev(), projetoAgora());
+        allow create, update: if podeEditarProjeto(meuAcessoLev(), projetoDepois())
+          && atividadeValida(request.resource.data);
+        allow delete: if podeEditarProjeto(meuAcessoLev(), projetoAgora());
+      }
+
+      // id = id do item do catalogo.
+      match /teste_itens/{itemId} {
+        allow read: if podeVerProjeto(meuAcessoLev(), projetoAgora());
+        allow create, update: if podeEditarProjeto(meuAcessoLev(), projetoDepois())
+          && itemValido(request.resource.data);
+        allow delete: if podeEditarProjeto(meuAcessoLev(), projetoAgora());
+      }
+
+      // id = id do subitem do catalogo.
+      match /teste_subitens/{subitemId} {
+        allow read: if podeVerProjeto(meuAcessoLev(), projetoAgora());
+        allow create, update: if podeEditarProjeto(meuAcessoLev(), projetoDepois())
+          && subitemValido(request.resource.data);
+        allow delete: if podeEditarProjeto(meuAcessoLev(), projetoAgora());
+      }
+
+      // Anotacao da senha do banco do cliente: so quem pode editar o projeto.
+      // Fica fora do documento do projeto para nao ir junto em toda leitura.
+      match /teste_privado/{docId} {
+        allow read, delete: if docId == 'senhaBanco' && podeEditarProjeto(meuAcessoLev(), projetoAgora());
+        allow create, update: if docId == 'senhaBanco'
+          && podeEditarProjeto(meuAcessoLev(), projetoDepois())
+          && request.resource.data.keys().hasOnly(['valor', 'atualizadoEm'])
+          && textoAte(request.resource.data, 'valor', 255);
+      }
+    }
+
+    // ---- Relatorios entre projetos (consulta por collection group) ----
+    // So admin e supervisor de MIGRACAO. Os nomes atividades/teste_itens/subitens
+    // so existem dentro dos projetos do Levantamento. Nao ha regra para
+    // "privado": as senhas nunca saem numa consulta assim.
+    match /{caminho=**}/teste_atividades/{atividadeId} {
+      allow read: if veTodosProjetos(meuAcessoLev());
+    }
+    match /{caminho=**}/teste_itens/{itemId} {
+      allow read: if veTodosProjetos(meuAcessoLev());
+    }
+    match /{caminho=**}/teste_subitens/{subitemId} {
+      allow read: if veTodosProjetos(meuAcessoLev());
+    }
+
+    // ---- Cadastros gerais do Levantamento ----
+    // Leitura: quem entra no Levantamento. Escrita: admin e supervisor de MIGRACAO.
+    function textoObrigatorio(d, campo, max) {
+      return campo in d && d[campo] is string && d[campo].size() >= 1 && d[campo].size() <= max;
+    }
+
+    match /teste_levantamento/dados/teste_tiposProjeto/{tipoId} {
+      allow read: if entraNoLevantamento(meuAcessoLev());
+      allow delete: if veTodosProjetos(meuAcessoLev());
+      allow create, update: if veTodosProjetos(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['descricao'])
+        && textoObrigatorio(request.resource.data, 'descricao', 255);
+
+      match /teste_atividadesModelo/{modeloId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if veTodosProjetos(meuAcessoLev());
+        allow create, update: if veTodosProjetos(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['descricao', 'sql', 'mensagem', 'nomeRelatorio', 'observacao', 'ordem'])
+          && textoObrigatorio(request.resource.data, 'descricao', 255)
+          && textoAte(request.resource.data, 'sql', 20000)
+          && textoAte(request.resource.data, 'mensagem', 2000)
+          && textoAte(request.resource.data, 'nomeRelatorio', 100)
+          && textoAte(request.resource.data, 'observacao', 5000)
+          && request.resource.data.get('ordem', 0) is int;
+      }
+    }
+
+    match /teste_levantamento/dados/teste_sistemas/{sistemaId} {
+      allow read: if entraNoLevantamento(meuAcessoLev());
+      allow delete: if veTodosProjetos(meuAcessoLev());
+      allow create, update: if veTodosProjetos(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['nome'])
+        && textoObrigatorio(request.resource.data, 'nome', 60);
+
+      // id = id do item do catalogo.
+      match /teste_padraoItens/{itemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if veTodosProjetos(meuAcessoLev());
+        allow create, update: if veTodosProjetos(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['possui', 'observacao'])
+          && request.resource.data.get('possui', 0) in [1, 2, 3]
+          && textoAte(request.resource.data, 'observacao', 5000);
+      }
+
+      // id = id do subitem do catalogo.
+      match /teste_padraoSubitens/{subitemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if veTodosProjetos(meuAcessoLev());
+        allow create, update: if veTodosProjetos(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['itemId', 'possui', 'observacao'])
+          && textoObrigatorio(request.resource.data, 'itemId', 100)
+          && request.resource.data.get('possui', 0) in [1, 2, 3]
+          && textoAte(request.resource.data, 'observacao', 5000);
+      }
+    }
+
+    match /teste_levantamento/dados/teste_catalogoItens/{itemId} {
+      allow read: if entraNoLevantamento(meuAcessoLev());
+      allow delete: if veTodosProjetos(meuAcessoLev());
+      allow create, update: if veTodosProjetos(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['descricao', 'tipoItem', 'observacao'])
+        && textoObrigatorio(request.resource.data, 'descricao', 255)
+        && request.resource.data.get('tipoItem', 0) in [1, 2]
+        && textoAte(request.resource.data, 'observacao', 5000);
+
+      match /teste_catalogoSubitens/{subitemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if veTodosProjetos(meuAcessoLev());
+        allow create, update: if veTodosProjetos(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['descricao', 'perguntar'])
+          && textoObrigatorio(request.resource.data, 'descricao', 255)
+          && request.resource.data.get('perguntar', false) is bool;
+      }
+    }
+
+    // ---- Auditoria do Levantamento ----
+    // Grava so em nome proprio; ninguem altera nem apaga (nem admin).
+    match /teste_levantamento/dados/teste_auditoria/{registroId} {
+      function auditoriaLevValida(d) {
+        return d.keys().hasOnly(['projetoId', 'projetoNome', 'responsavelEmail', 'acao', 'alvo',
+                                 'campo', 'de', 'para', 'porNome', 'porEmail', 'em'])
+          && textoAte(d, 'projetoId', 200)
+          && textoAte(d, 'projetoNome', 255)
+          && textoAte(d, 'responsavelEmail', 120)
+          && textoAte(d, 'acao', 40)
+          && textoAte(d, 'alvo', 40)
+          && textoAte(d, 'campo', 60)
+          && textoAte(d, 'de', 2100)
+          && textoAte(d, 'para', 2100)
+          && textoAte(d, 'porNome', 100)
+          && (!('em' in d) || d.em is timestamp);
+      }
+
+      allow read: if veTodosProjetos(meuAcessoLev())
+        || (entraNoLevantamento(meuAcessoLev())
+            && resource.data.get('responsavelEmail', '') == meuEmail());
+      allow create: if entraNoLevantamento(meuAcessoLev())
+        && request.resource.data.get('porEmail', '') == meuEmail()
+        && auditoriaLevValida(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Qualquer outra colecao continua bloqueada.
+  }
+  // <<<<< FIM DO AMBIENTE DE TESTE <<<<<
 }

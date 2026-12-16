@@ -4,10 +4,11 @@ import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 
 export const D = "@vrbelohorizonte.com.br";
 
-export async function iniciarAmbiente() {
+// Por padrao testa regras/desenvolvimento.rules (a versao em evolucao).
+export async function iniciarAmbiente({ arquivo = process.env.REGRAS_ARQUIVO || "regras/desenvolvimento.rules", projectId = "demo-kanban" } = {}) {
   return initializeTestEnvironment({
-    projectId: "demo-kanban",
-    firestore: { rules: fs.readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8") }
+    projectId,
+    firestore: { rules: fs.readFileSync(new URL(`../../${arquivo}`, import.meta.url), "utf8") }
   });
 }
 
