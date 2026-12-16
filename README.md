@@ -275,6 +275,40 @@ Na hora de plugar o **Firebase Authentication** do portal, o único ponto a muda
 basta trocar pelo `displayName` do usuário logado e apertar as regras do
 Firestore para `request.auth != null`.
 
+## Levantamento (em construção)
+
+O sistema de Levantamento de migração está vindo para este mesmo projeto Firebase,
+só para o departamento **MIGRACAO**. O desenho aprovado está em
+[docs/superpowers/specs/2026-12-16-levantamento-online-design.md](docs/superpowers/specs/2026-12-16-levantamento-online-design.md).
+
+- Dados em `levantamento/dados/...` (projetos, com atividades, itens, subitens e
+  a senha em subcoleções; cadastros gerais; auditoria).
+- Regras no mesmo `firestore.rules`. Entram admin e quem tem MIGRACAO; o
+  supervisor de MIGRACAO vê todos os projetos; o usuário comum só os dele.
+- O projeto só pode ser criado junto com o card do Kanban, no mesmo lote.
+- Módulo compartilhado: `levantamento/js/modelo.js`.
+
+## Testes
+
+Os testes rodam no **emulador** do Firestore (projeto `demo-kanban`): nada vai
+para a nuvem.
+
+```
+npm run instalar:testes   # uma vez por máquina
+npm run test:unid         # módulo do Levantamento (não precisa do emulador)
+npm run test:regras       # regras do Firestore, no emulador
+```
+
+- O emulador precisa de **Java 21**. Não instale Java na máquina (o Java 8
+  instalado é usado em outro projeto): descompacte o zip do Temurin 21
+  (https://adoptium.net) em `%LOCALAPPDATA%\kanban-ferramentas\jdk-21`. O
+  `testes/emulador.mjs` coloca esse JDK no PATH só do processo do emulador.
+- As dependências dos testes ficam em `%LOCALAPPDATA%\kanban-ferramentas\deps`,
+  fora do Google Drive (o Drive não aguenta o `node_modules`).
+  `testes/resolver.mjs` faz os testes acharem os pacotes lá.
+- `package.json`, `testes/` e `docs/` não são publicados no Hosting
+  (ver `hosting.ignore` em `firebase.json`).
+
 ---
 
 ## Notas

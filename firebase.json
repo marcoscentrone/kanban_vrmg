@@ -25,7 +25,8 @@
       "package.json",
       "package-lock.json",
       "testes/**",
-      "docs/**"
+      "docs/**",
+      "**/*-debug.log"
     ],
     "headers": [
       {
