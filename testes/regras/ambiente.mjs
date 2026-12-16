@@ -30,3 +30,28 @@ export async function semearDocs(env, docs) {
 export function como(env, nome) {
   return env.authenticatedContext(nome, { email: nome + D, email_verified: true }).firestore();
 }
+
+// ---- Sementes do Levantamento ----
+export const ACESSOS_LEV = {
+  ["admin" + D]: { admin: true, supervisor: false, departamentos: [] },
+  ["sup" + D]: { admin: false, supervisor: true, departamentos: ["MIGRACAO"] },
+  ["supcom" + D]: { admin: false, supervisor: true, departamentos: ["COMERCIAL"] },
+  ["ana" + D]: { admin: false, supervisor: false, departamentos: ["MIGRACAO"] },
+  ["beto" + D]: { admin: false, supervisor: false, departamentos: ["MIGRACAO"] },
+  ["carla" + D]: { admin: false, supervisor: false, departamentos: ["COMERCIAL"] },
+  ["pend" + D]: { admin: false, supervisor: false, departamentos: [], departamentoSolicitado: "MIGRACAO" }
+};
+
+export const projetoBase = (extra) => ({
+  razaoSocial: "CLIENTE TESTE LTDA",
+  cnpj: "11222333000181",
+  situacao: 0,
+  tipoProjetoId: "t1",
+  responsavelEmail: "ana" + D,
+  criadoPor: "ana" + D,
+  dataCadastro: new Date("2026-12-01T12:00:00Z"),
+  origem: { tipo: "manual", id: "" },
+  kanbanCardId: "k1",
+  ...extra
+});
+

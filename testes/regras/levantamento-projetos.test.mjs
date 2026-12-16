@@ -3,35 +3,12 @@ import { test, before, after, beforeEach } from "node:test";
 import { assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
-import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm } from "./ambiente.mjs";
+import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_LEV as acessos, projetoBase as projeto } from "./ambiente.mjs";
 
 const FV = firebase.firestore.FieldValue;
 const PROJ = "levantamento/dados/projetos";
 let env;
 const como = (nome) => comoEm(env, nome);
-
-const acessos = {
-  ["admin" + D]: { admin: true, supervisor: false, departamentos: [] },
-  ["sup" + D]: { admin: false, supervisor: true, departamentos: ["MIGRACAO"] },
-  ["supcom" + D]: { admin: false, supervisor: true, departamentos: ["COMERCIAL"] },
-  ["ana" + D]: { admin: false, supervisor: false, departamentos: ["MIGRACAO"] },
-  ["beto" + D]: { admin: false, supervisor: false, departamentos: ["MIGRACAO"] },
-  ["carla" + D]: { admin: false, supervisor: false, departamentos: ["COMERCIAL"] },
-  ["pend" + D]: { admin: false, supervisor: false, departamentos: [], departamentoSolicitado: "MIGRACAO" }
-};
-
-const projeto = (extra) => ({
-  razaoSocial: "CLIENTE TESTE LTDA",
-  cnpj: "11222333000181",
-  situacao: 0,
-  tipoProjetoId: "t1",
-  responsavelEmail: "ana" + D,
-  criadoPor: "ana" + D,
-  dataCadastro: new Date("2026-12-01T12:00:00Z"),
-  origem: { tipo: "manual", id: "" },
-  kanbanCardId: "k1",
-  ...extra
-});
 
 before(async () => { env = await iniciarAmbiente(); });
 after(async () => { await env.cleanup(); });

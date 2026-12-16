@@ -569,6 +569,201 @@ service cloud.firestore {
       allow create: if criacaoOk(meuAcessoLev(), request.resource.data);
       allow update: if atualizacaoOk(meuAcessoLev(), resource.data, request.resource.data);
       allow delete: if podeEditarProjeto(meuAcessoLev(), resource.data);
+
+      // ---- Subcolecoes: seguem o projeto ----
+      // Ler e apagar olham o projeto como esta; criar e alterar olham o projeto
+      // DEPOIS da gravacao (getAfter), para valer no mesmo lote que cria o projeto.
+      function projetoAgora() {
+        return get(/databases/$(database)/documents/levantamento/dados/projetos/$(projetoId)).data;
+      }
+      function projetoDepois() {
+        return getAfter(/databases/$(database)/documents/levantamento/dados/projetos/$(projetoId)).data;
+      }
+
+      function atividadeValida(d) {
+        return d.keys().hasAll(['projetoId', 'descricao', 'situacao'])
+          && d.keys().hasOnly(['projetoId', 'descricao', 'dataInicio', 'dataTermino', 'situacao',
+                               'observacao', 'modeloId', 'ordem', 'atualizadoEm'])
+          && d.projetoId == projetoId
+          && d.descricao is string && d.descricao.size() >= 1 && d.descricao.size() <= 255
+          && d.situacao in [0, 1, 2]
+          && dataOk(d, 'dataInicio') && dataOk(d, 'dataTermino')
+          && textoAte(d, 'observacao', 5000)
+          && textoAte(d, 'modeloId', 100)
+          && d.get('ordem', 0) is int
+          && (!('atualizadoEm' in d) || d.atualizadoEm is timestamp);
+      }
+
+      function itemValido(d) {
+        return d.keys().hasAll(['projetoId', 'possui'])
+          && d.keys().hasOnly(['projetoId', 'possui', 'migrado', 'validado', 'atualizado', 'observacao'])
+          && d.projetoId == projetoId
+          && d.possui in [1, 2, 3]
+          && d.get('migrado', false) is bool
+          && d.get('validado', false) is bool
+          && d.get('atualizado', false) is bool
+          && textoAte(d, 'observacao', 5000);
+      }
+
+      function subitemValido(d) {
+        return d.keys().hasAll(['projetoId', 'itemId', 'possui'])
+          && d.keys().hasOnly(['projetoId', 'itemId', 'possui', 'migrado', 'validado', 'observacao'])
+          && d.projetoId == projetoId
+          && d.itemId is string && d.itemId.size() >= 1 && d.itemId.size() <= 100
+          && d.possui in [1, 2, 3]
+          && d.get('migrado', false) is bool
+          && d.get('validado', false) is bool
+          && textoAte(d, 'observacao', 5000);
+      }
+
+      match /atividades/{atividadeId} {
+        allow read: if podeVerProjeto(meuAcessoLev(), projetoAgora());
+        allow create, update: if podeEditarProjeto(meuAcessoLev(), projetoDepois())
+          && atividadeValida(request.resource.data);
+        allow delete: if podeEditarProjeto(meuAcessoLev(), projetoAgora());
+      }
+
+      // id = id do item do catalogo.
+      match /itens/{itemId} {
+        allow read: if podeVerProjeto(meuAcessoLev(), projetoAgora());
+        allow create, update: if podeEditarProjeto(meuAcessoLev(), projetoDepois())
+          && itemValido(request.resource.data);
+        allow delete: if podeEditarProjeto(meuAcessoLev(), projetoAgora());
+      }
+
+      // id = id do subitem do catalogo.
+      match /subitens/{subitemId} {
+        allow read: if podeVerProjeto(meuAcessoLev(), projetoAgora());
+        allow create, update: if podeEditarProjeto(meuAcessoLev(), projetoDepois())
+          && subitemValido(request.resource.data);
+        allow delete: if podeEditarProjeto(meuAcessoLev(), projetoAgora());
+      }
+
+      // Anotacao da senha do banco do cliente: so quem pode editar o projeto.
+      // Fica fora do documento do projeto para nao ir junto em toda leitura.
+      match /privado/{docId} {
+        allow read, delete: if docId == 'senhaBanco' && podeEditarProjeto(meuAcessoLev(), projetoAgora());
+        allow create, update: if docId == 'senhaBanco'
+          && podeEditarProjeto(meuAcessoLev(), projetoDepois())
+          && request.resource.data.keys().hasOnly(['valor', 'atualizadoEm'])
+          && textoAte(request.resource.data, 'valor', 255);
+      }
+    }
+
+    // ---- Relatorios entre projetos (consulta por collection group) ----
+    // So admin e supervisor de MIGRACAO. Os nomes atividades/itens/subitens
+    // so existem dentro dos projetos do Levantamento. Nao ha regra para
+    // "privado": as senhas nunca saem numa consulta assim.
+    match /{caminho=**}/atividades/{atividadeId} {
+      allow read: if veTodosProjetos(meuAcessoLev());
+    }
+    match /{caminho=**}/itens/{itemId} {
+      allow read: if veTodosProjetos(meuAcessoLev());
+    }
+    match /{caminho=**}/subitens/{subitemId} {
+      allow read: if veTodosProjetos(meuAcessoLev());
+    }
+
+    // ---- Cadastros gerais do Levantamento ----
+    // Leitura: quem entra no Levantamento. Escrita: admin e supervisor de MIGRACAO.
+    function textoObrigatorio(d, campo, max) {
+      return campo in d && d[campo] is string && d[campo].size() >= 1 && d[campo].size() <= max;
+    }
+
+    match /levantamento/dados/tiposProjeto/{tipoId} {
+      allow read: if entraNoLevantamento(meuAcessoLev());
+      allow delete: if veTodosProjetos(meuAcessoLev());
+      allow create, update: if veTodosProjetos(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['descricao'])
+        && textoObrigatorio(request.resource.data, 'descricao', 255);
+
+      match /atividadesModelo/{modeloId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if veTodosProjetos(meuAcessoLev());
+        allow create, update: if veTodosProjetos(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['descricao', 'sql', 'mensagem', 'nomeRelatorio', 'observacao', 'ordem'])
+          && textoObrigatorio(request.resource.data, 'descricao', 255)
+          && textoAte(request.resource.data, 'sql', 20000)
+          && textoAte(request.resource.data, 'mensagem', 2000)
+          && textoAte(request.resource.data, 'nomeRelatorio', 100)
+          && textoAte(request.resource.data, 'observacao', 5000)
+          && request.resource.data.get('ordem', 0) is int;
+      }
+    }
+
+    match /levantamento/dados/sistemas/{sistemaId} {
+      allow read: if entraNoLevantamento(meuAcessoLev());
+      allow delete: if veTodosProjetos(meuAcessoLev());
+      allow create, update: if veTodosProjetos(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['nome'])
+        && textoObrigatorio(request.resource.data, 'nome', 60);
+
+      // id = id do item do catalogo.
+      match /padraoItens/{itemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if veTodosProjetos(meuAcessoLev());
+        allow create, update: if veTodosProjetos(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['possui', 'observacao'])
+          && request.resource.data.get('possui', 0) in [1, 2, 3]
+          && textoAte(request.resource.data, 'observacao', 5000);
+      }
+
+      // id = id do subitem do catalogo.
+      match /padraoSubitens/{subitemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if veTodosProjetos(meuAcessoLev());
+        allow create, update: if veTodosProjetos(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['itemId', 'possui', 'observacao'])
+          && textoObrigatorio(request.resource.data, 'itemId', 100)
+          && request.resource.data.get('possui', 0) in [1, 2, 3]
+          && textoAte(request.resource.data, 'observacao', 5000);
+      }
+    }
+
+    match /levantamento/dados/catalogoItens/{itemId} {
+      allow read: if entraNoLevantamento(meuAcessoLev());
+      allow delete: if veTodosProjetos(meuAcessoLev());
+      allow create, update: if veTodosProjetos(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['descricao', 'tipoItem', 'observacao'])
+        && textoObrigatorio(request.resource.data, 'descricao', 255)
+        && request.resource.data.get('tipoItem', 0) in [1, 2]
+        && textoAte(request.resource.data, 'observacao', 5000);
+
+      match /catalogoSubitens/{subitemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if veTodosProjetos(meuAcessoLev());
+        allow create, update: if veTodosProjetos(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['descricao', 'perguntar'])
+          && textoObrigatorio(request.resource.data, 'descricao', 255)
+          && request.resource.data.get('perguntar', false) is bool;
+      }
+    }
+
+    // ---- Auditoria do Levantamento ----
+    // Grava so em nome proprio; ninguem altera nem apaga (nem admin).
+    match /levantamento/dados/auditoria/{registroId} {
+      function auditoriaLevValida(d) {
+        return d.keys().hasOnly(['projetoId', 'projetoNome', 'responsavelEmail', 'acao', 'alvo',
+                                 'campo', 'de', 'para', 'porNome', 'porEmail', 'em'])
+          && textoAte(d, 'projetoId', 200)
+          && textoAte(d, 'projetoNome', 255)
+          && textoAte(d, 'responsavelEmail', 120)
+          && textoAte(d, 'acao', 40)
+          && textoAte(d, 'alvo', 40)
+          && textoAte(d, 'campo', 60)
+          && textoAte(d, 'de', 2100)
+          && textoAte(d, 'para', 2100)
+          && textoAte(d, 'porNome', 100)
+          && (!('em' in d) || d.em is timestamp);
+      }
+
+      allow read: if veTodosProjetos(meuAcessoLev())
+        || (entraNoLevantamento(meuAcessoLev())
+            && resource.data.get('responsavelEmail', '') == meuEmail());
+      allow create: if entraNoLevantamento(meuAcessoLev())
+        && request.resource.data.get('porEmail', '') == meuEmail()
+        && auditoriaLevValida(request.resource.data);
+      allow update, delete: if false;
     }
 
     // Qualquer outra colecao continua bloqueada.
