@@ -208,8 +208,17 @@ service cloud.firestore {
       // Alterar: quem pode mexer (dono/responsavel/admin/supervisor/sem-dono) OU
       // o usuario comum pegando para si uma tarefa sem responsavel. Em todos os
       // casos, so admin/supervisor podem apontar OUTRA pessoa como responsavel.
+      // Card ligado a um projeto do Levantamento (levantamentoId): o vinculo e o
+      // departamento nao mudam mais. O vinculo so nasce junto com o card.
+      function vinculoLevantamentoOk() {
+        let antes = resource.data.get('levantamentoId', '');
+        return request.resource.data.get('levantamentoId', '') == antes
+          && (antes == '' || request.resource.data.get('departamento', '') == resource.data.get('departamento', ''));
+      }
+
       allow update: if souDono()
         || (doDominio() && temAcesso() && cardValido() && naoAtribuiAOutro()
+            && vinculoLevantamentoOk()
             && (podeMexer() || pegarParaMim()));
       allow delete: if souDono() || (doDominio() && temAcesso() && podeMexer());
     }
@@ -530,11 +539,14 @@ service cloud.firestore {
 
     match /levantamento/dados/projetos/{projetoId} {
 
-      // O card do Kanban gravado no MESMO lote: ligado a este projeto, da
-      // MIGRACAO e com o mesmo Responsavel. Assim nunca fica projeto sem card.
+      // O card do Kanban criado no MESMO lote (nao existia antes): ligado a este
+      // projeto, da MIGRACAO e com o mesmo Responsavel. Assim nunca fica projeto
+      // sem card, nem projeto pendurado num card antigo.
       function cardDoMesmoLote(d) {
-        let card = getAfter(/databases/$(database)/documents/kanban_cards/$(d.kanbanCardId));
-        return card != null
+        let caminho = /databases/$(database)/documents/kanban_cards/$(d.kanbanCardId);
+        let card = getAfter(caminho);
+        return !exists(caminho)
+          && card != null
           && card.data.get('levantamentoId', '') == projetoId
           && card.data.get('departamento', '') == 'MIGRACAO'
           && card.data.get('responsavelEmail', '') == d.responsavelEmail;
@@ -573,6 +585,10 @@ service cloud.firestore {
       // ---- Subcolecoes: seguem o projeto ----
       // Ler e apagar olham o projeto como esta; criar e alterar olham o projeto
       // DEPOIS da gravacao (getAfter), para valer no mesmo lote que cria o projeto.
+      // ATENCAO (fase 2): num lote o Firestore limita a 20 os acessos a documentos
+      // feitos pelas regras, e cada gravacao aqui le o cadastro e o projeto. O
+      // emulador nao aplica esse limite. Criar o projeto + card primeiro e gravar
+      // as atividades/itens em lotes pequenos (ate ~6 por lote).
       function projetoAgora() {
         return get(/databases/$(database)/documents/levantamento/dados/projetos/$(projetoId)).data;
       }

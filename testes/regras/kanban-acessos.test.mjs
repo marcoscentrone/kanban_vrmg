@@ -1,6 +1,8 @@
 // Regras do Kanban: acesso por departamento, pedido de acesso e aprovacao.
 import { test, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
 import { assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
+import { negouPeloLimite } from "./veredito.mjs";
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
 import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm } from "./ambiente.mjs";
@@ -35,7 +37,11 @@ beforeEach(async () => {
 });
 
 const caso = (descricao, deve, fn) =>
-  test(`${deve ? "PERMITE" : "NEGA"} ${descricao}`, async () => { await (deve ? assertSucceeds(fn()) : assertFails(fn())); });
+  test(`${deve ? "PERMITE" : "NEGA"} ${descricao}`, async () => {
+    if (deve) { await assertSucceeds(fn()); return; }
+    const erro = await assertFails(fn());
+    assert.equal(negouPeloLimite(erro.message), false, `negou pelo limite de expressoes, nao pela regra: ${erro.message}`);
+  });
 
 // Ver tarefas
 caso("aguardando nao le card do departamento pedido", false, () => como("pend").doc("kanban_cards/c1").get());

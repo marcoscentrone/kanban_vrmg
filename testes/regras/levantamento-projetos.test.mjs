@@ -1,6 +1,8 @@
 // Regras do Levantamento: quem entra, e o documento do projeto.
 import { test, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
 import { assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
+import { negouPeloLimite } from "./veredito.mjs";
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
 import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_LEV as acessos, projetoBase as projeto } from "./ambiente.mjs";
@@ -17,12 +19,18 @@ beforeEach(async () => {
   await semearAcessos(env, acessos);
   await semearDocs(env, {
     [`${PROJ}/p1`]: projeto({ responsavelEmail: "ana" + D, criadoPor: "sup" + D, kanbanCardId: "k1" }),
-    [`${PROJ}/p2`]: projeto({ responsavelEmail: "beto" + D, criadoPor: "beto" + D, kanbanCardId: "k2" })
+    [`${PROJ}/p2`]: projeto({ responsavelEmail: "beto" + D, criadoPor: "beto" + D, kanbanCardId: "k2" }),
+    "kanban_cards/k1": { titulo: "Migração - CLIENTE TESTE LTDA", departamento: "MIGRACAO", responsavelEmail: "ana" + D, criadoPor: "sup" + D, levantamentoId: "p1" },
+    "kanban_cards/kX": { titulo: "Migração - X", departamento: "MIGRACAO", responsavelEmail: "ana" + D, criadoPor: "ana" + D, levantamentoId: "pnovo" }
   });
 });
 
 const caso = (descricao, deve, fn) =>
-  test(`${deve ? "PERMITE" : "NEGA"} ${descricao}`, async () => { await (deve ? assertSucceeds(fn()) : assertFails(fn())); });
+  test(`${deve ? "PERMITE" : "NEGA"} ${descricao}`, async () => {
+    if (deve) { await assertSucceeds(fn()); return; }
+    const erro = await assertFails(fn());
+    assert.equal(negouPeloLimite(erro.message), false, `negou pelo limite de expressoes, nao pela regra: ${erro.message}`);
+  });
 
 // Cria o projeto e o card do Kanban num lote so, como a tela fara.
 function criar(nome, { proj = {}, card = {}, semCard = false } = {}) {
@@ -83,6 +91,17 @@ caso("cria com os campos opcionais preenchidos", true, () => criar("ana", { proj
 caso("supervisor de outro departamento nao cria", false, () => criar("supcom"));
 caso("outro departamento nao cria", false, () => criar("carla"));
 caso("aguardando acesso nao cria", false, () => criar("pend"));
+
+caso("nao liga a um card que ja existia (tem que nascer no mesmo lote)", false, () =>
+  como("ana").doc(`${PROJ}/pnovo`).set(projeto({ kanbanCardId: "kX", dataCadastro: FV.serverTimestamp() })));
+
+// ---- Card do Kanban ligado ao projeto ----
+caso("ana edita o titulo do card ligado", true, () => como("ana").doc("kanban_cards/k1").update({ titulo: "Migração - NOVO NOME" }));
+caso("ana nao desliga o card do projeto", false, () => como("ana").doc("kanban_cards/k1").update({ levantamentoId: "outro" }));
+caso("ana nao tira o levantamentoId do card", false, () => como("ana").doc("kanban_cards/k1").update({ levantamentoId: FV.delete() }));
+caso("ana nao muda o departamento do card ligado", false, () => como("ana").doc("kanban_cards/k1").update({ departamento: "COMERCIAL" }));
+caso("supervisor nao muda o departamento do card ligado", false, () => como("sup").doc("kanban_cards/k1").update({ departamento: "COMERCIAL" }));
+caso("card sem projeto pode ganhar levantamentoId? nao: so na criacao", false, () => como("ana").doc("kanban_cards/kX").update({ levantamentoId: "p1" }));
 
 // ---- Editar ----
 caso("ana edita o proprio projeto", true, () => como("ana").doc(`${PROJ}/p1`).update({ observacao: "nova" }));

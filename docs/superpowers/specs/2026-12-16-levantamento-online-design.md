@@ -94,6 +94,12 @@ Card do Kanban ligado: `kanban_cards/{id}.levantamentoId` = id do projeto.
 0. Pedido de acesso no Kanban — **publicado** (commit b9a24cc).
 1. Dados e regras no Firestore + testes no emulador (sem cópia do Neon).
 2. Telas no Hosting, com a criação do projeto junto com o card.
+   - Num lote o Firestore limita a 20 os acessos a documentos feitos pelas regras (o emulador
+     não aplica): gravar projeto + card num lote e as atividades/itens em lotes de até ~6.
+   - O card ligado (`levantamentoId`) não pode mudar de departamento nem perder o vínculo.
+     Finalizar/cancelar e restaurar no Kanban hoje não copiam `levantamentoId`
+     (`dadosParaArquivo` e a restauração em `relatorio.js`): ajustar para levar o campo.
+   - Ao trocar o Responsável do projeto, trocar também o do card.
 3. Pastas no Google Drive.
 4. Agente local (SELECT no PostgreSQL local). Aposenta o `.exe` e o Neon.
 5. Mover o Kanban para `kanban/quadro/`, com backup.

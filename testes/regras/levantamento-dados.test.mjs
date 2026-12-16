@@ -1,7 +1,9 @@
 // Regras do Levantamento: subcolecoes do projeto, relatorios entre projetos,
 // cadastros gerais e auditoria.
 import { test, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
 import { assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
+import { negouPeloLimite } from "./veredito.mjs";
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
 import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_LEV, projetoBase } from "./ambiente.mjs";
@@ -39,7 +41,11 @@ beforeEach(async () => {
 });
 
 const caso = (descricao, deve, fn) =>
-  test(`${deve ? "PERMITE" : "NEGA"} ${descricao}`, async () => { await (deve ? assertSucceeds(fn()) : assertFails(fn())); });
+  test(`${deve ? "PERMITE" : "NEGA"} ${descricao}`, async () => {
+    if (deve) { await assertSucceeds(fn()); return; }
+    const erro = await assertFails(fn());
+    assert.equal(negouPeloLimite(erro.message), false, `negou pelo limite de expressoes, nao pela regra: ${erro.message}`);
+  });
 
 // ---- Subcolecoes do projeto ----
 caso("ana le atividade do proprio projeto", true, () => como("ana").doc(`${PROJ}/p1/atividades/a1`).get());
