@@ -94,6 +94,8 @@ Card do Kanban ligado: `kanban_cards/{id}.levantamentoId` = id do projeto.
 0. Pedido de acesso no Kanban — **publicado** (commit b9a24cc).
 1. Dados e regras no Firestore + testes no emulador (sem cópia do Neon).
 2. Telas no Hosting, com a criação do projeto junto com o card.
+   - Mesmo layout e cores do Kanban: reaproveitar as variáveis de `css/kanban.css` (paleta VR,
+     laranja `#FF7200`), cabeçalho, botões e modais do quadro.
    - Num lote o Firestore limita a 20 os acessos a documentos feitos pelas regras (o emulador
      não aplica): gravar projeto + card num lote e as atividades/itens em lotes de até ~6.
    - O card ligado (`levantamentoId`) não pode mudar de departamento nem perder o vínculo.
