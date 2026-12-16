@@ -408,6 +408,169 @@ service cloud.firestore {
       allow delete: if souAdmin() || (doDominio() && temAcesso() && podeArquivar(resource.data));
     }
 
+    // ========================================================================
+    // LEVANTAMENTO (so para o departamento MIGRACAO) - levantamento/dados/...
+    // ------------------------------------------------------------------------
+    // Entram: admin, e quem tem MIGRACAO nos departamentos (comum ou supervisor).
+    // Supervisor de MIGRACAO e admin veem e editam todos os projetos; o usuario
+    // comum so os projetos em que e o Responsavel ou que criou, e so cria para
+    // si mesmo. Desenho: docs/superpowers/specs/2026-12-16-levantamento-online-design.md
+    // ========================================================================
+
+    // As funcoes do Levantamento recebem "a": o cadastro da pessoa em
+    // kanban_acessos (ou {} sem cadastro), lido UMA vez por regra com
+    // meuAcessoLev(). Reler o cadastro em cada funcao estoura o limite de 1000
+    // expressoes por requisicao das regras.
+    function meuAcessoLev() {
+      let caminho = /databases/$(database)/documents/kanban_acessos/$(meuEmail());
+      return exists(caminho) ? get(caminho).data : {};
+    }
+
+    function ehDaMigracao(a) {
+      return 'MIGRACAO' in a.get('departamentos', []);
+    }
+
+    function entraNoLevantamento(a) {
+      return souDono() || a.get('admin', false) == true || (doDominio() && ehDaMigracao(a));
+    }
+
+    function veTodosProjetos(a) {
+      return souDono() || a.get('admin', false) == true
+        || (doDominio() && a.get('supervisor', false) == true && ehDaMigracao(a));
+    }
+
+    // p: dados do projeto.
+    function podeVerProjeto(a, p) {
+      return entraNoLevantamento(a)
+        && (veTodosProjetos(a) || p.responsavelEmail == meuEmail() || p.criadoPor == meuEmail());
+    }
+
+    function podeEditarProjeto(a, p) {
+      return podeVerProjeto(a, p);
+    }
+
+    // O Responsavel precisa estar cadastrado e ser da MIGRACAO.
+    function responsavelValido(email) {
+      return email is string
+        && exists(/databases/$(database)/documents/kanban_acessos/$(email))
+        && 'MIGRACAO' in get(/databases/$(database)/documents/kanban_acessos/$(email)).data.get('departamentos', []);
+    }
+
+    // Texto opcional com limite (ausente conta como "").
+    function textoAte(d, campo, max) {
+      return d.get(campo, '') is string && d.get(campo, '').size() <= max;
+    }
+
+    // Data de calendario opcional: 'AAAA-MM-DD' ou ''.
+    function dataOk(d, campo) {
+      return textoAte(d, campo, 10) && d.get(campo, '').matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$');
+    }
+
+    // Codigo opcional de uma tabela fixa (ausente ou null contam como vazio).
+    function codigoOk(d, campo, validos) {
+      return d.get(campo, null) == null || d.get(campo, null) in validos;
+    }
+
+    function respostaOk(d, campo) {
+      return d.get(campo, 3) in [1, 2, 3];
+    }
+
+    // Campos do projeto (ver o spec).
+    function camposObrigatoriosProjeto() {
+      return ['razaoSocial', 'cnpj', 'situacao', 'tipoProjetoId', 'responsavelEmail',
+              'criadoPor', 'dataCadastro', 'origem'];
+    }
+    function camposPermitidosProjeto() {
+      return ['razaoSocial', 'cnpj', 'situacao', 'tipoProjetoId', 'responsavelEmail',
+              'responsavelNome', 'criadoPor', 'dataCadastro', 'origem', 'sistemaId',
+              'dataInicio', 'dataPrevista', 'quantidadeLoja', 'modeloBancoDados',
+              'bancoUnificado', 'temBackup', 'temPlanilha', 'cienciaSofthouse',
+              'temProfissionalTi', 'usuarioBanco', 'responsavelValidacao',
+              'periodoDisponibilidade', 'regimeTributario', 'pastaDriveId',
+              'observacao', 'kanbanCardId', 'atualizadoEm'];
+    }
+
+    // Tipos e limites, so dos campos em m (o conjunto de campos gravados/alterados).
+    // No update passa so o que mudou: o resto ja foi validado quando foi gravado,
+    // e validar tudo de novo estoura o limite de 1000 expressoes das regras.
+    function projetoCamposOk(d, m) {
+      return (!('razaoSocial' in m)
+              || (d.razaoSocial is string && d.razaoSocial.size() >= 1 && d.razaoSocial.size() <= 255))
+        && (!('cnpj' in m) || (d.cnpj is string && d.cnpj.matches('^[0-9]{14}$')))
+        && (!('situacao' in m) || d.situacao in [0, 1, 2, 3])
+        && (!('tipoProjetoId' in m)
+            || (d.tipoProjetoId is string && d.tipoProjetoId.size() >= 1 && d.tipoProjetoId.size() <= 100))
+        && (!('responsavelEmail' in m)
+            || (d.responsavelEmail is string && d.responsavelEmail.size() >= 3 && d.responsavelEmail.size() <= 120))
+        && (!('criadoPor' in m) || (d.criadoPor is string && d.criadoPor.size() <= 120))
+        && (!('dataCadastro' in m) || d.dataCadastro is timestamp)
+        && (!('origem' in m)
+            || (d.origem is map && d.origem.keys().hasOnly(['tipo', 'id'])
+                && d.origem.get('tipo', '') in ['manual', 'artia']
+                && d.origem.get('id', '') is string && d.origem.get('id', '').size() <= 100))
+        && (!('responsavelNome' in m) || textoAte(d, 'responsavelNome', 100))
+        && (!('sistemaId' in m) || textoAte(d, 'sistemaId', 100))
+        && (!('dataInicio' in m) || dataOk(d, 'dataInicio'))
+        && (!('dataPrevista' in m) || dataOk(d, 'dataPrevista'))
+        && (!('quantidadeLoja' in m) || d.get('quantidadeLoja', null) == null
+            || (d.quantidadeLoja is int && d.quantidadeLoja >= 0 && d.quantidadeLoja <= 100000))
+        && (!('modeloBancoDados' in m) || codigoOk(d, 'modeloBancoDados', [1, 2]))
+        && (!m.hasAny(['bancoUnificado', 'temBackup', 'temPlanilha', 'cienciaSofthouse', 'temProfissionalTi'])
+            || (respostaOk(d, 'bancoUnificado') && respostaOk(d, 'temBackup') && respostaOk(d, 'temPlanilha')
+                && respostaOk(d, 'cienciaSofthouse') && respostaOk(d, 'temProfissionalTi')))
+        && (!('usuarioBanco' in m) || textoAte(d, 'usuarioBanco', 100))
+        && (!('responsavelValidacao' in m) || textoAte(d, 'responsavelValidacao', 255))
+        && (!('periodoDisponibilidade' in m) || codigoOk(d, 'periodoDisponibilidade', [1, 2, 3, 4]))
+        && (!('regimeTributario' in m) || codigoOk(d, 'regimeTributario', [1, 2, 3]))
+        && (!('pastaDriveId' in m) || textoAte(d, 'pastaDriveId', 200))
+        && (!('observacao' in m) || textoAte(d, 'observacao', 5000))
+        && (!('kanbanCardId' in m) || textoAte(d, 'kanbanCardId', 100))
+        && (!('atualizadoEm' in m) || d.get('atualizadoEm', null) is timestamp);
+    }
+
+    match /levantamento/dados/projetos/{projetoId} {
+
+      // O card do Kanban gravado no MESMO lote: ligado a este projeto, da
+      // MIGRACAO e com o mesmo Responsavel. Assim nunca fica projeto sem card.
+      function cardDoMesmoLote(d) {
+        let card = getAfter(/databases/$(database)/documents/kanban_cards/$(d.kanbanCardId));
+        return card != null
+          && card.data.get('levantamentoId', '') == projetoId
+          && card.data.get('departamento', '') == 'MIGRACAO'
+          && card.data.get('responsavelEmail', '') == d.responsavelEmail;
+      }
+
+      function criacaoOk(a, d) {
+        return entraNoLevantamento(a)
+          && d.keys().hasAll(camposObrigatoriosProjeto())
+          && d.keys().hasOnly(camposPermitidosProjeto())
+          && projetoCamposOk(d, d.keys().toSet())
+          && d.criadoPor == meuEmail()
+          && (d.responsavelEmail == meuEmail() || veTodosProjetos(a))
+          && responsavelValido(d.responsavelEmail)
+          && d.get('kanbanCardId', '') != ''
+          && cardDoMesmoLote(d);
+      }
+
+      // Valida so o que mudou (o resto foi validado ao gravar).
+      function atualizacaoOk(a, antes, d) {
+        let mudou = d.diff(antes).affectedKeys();
+        return podeEditarProjeto(a, antes)
+          && mudou.hasOnly(camposPermitidosProjeto())
+          && !mudou.hasAny(['criadoPor', 'dataCadastro', 'origem'])
+          && !d.diff(antes).removedKeys().hasAny(camposObrigatoriosProjeto())
+          && projetoCamposOk(d, mudou)
+          && (!('responsavelEmail' in mudou)
+              || (veTodosProjetos(a) && responsavelValido(d.responsavelEmail)))
+          && (!('kanbanCardId' in mudou) || antes.get('kanbanCardId', '') == '');
+      }
+
+      allow read: if podeVerProjeto(meuAcessoLev(), resource.data);
+      allow create: if criacaoOk(meuAcessoLev(), request.resource.data);
+      allow update: if atualizacaoOk(meuAcessoLev(), resource.data, request.resource.data);
+      allow delete: if podeEditarProjeto(meuAcessoLev(), resource.data);
+    }
+
     // Qualquer outra colecao continua bloqueada.
   }
 }
