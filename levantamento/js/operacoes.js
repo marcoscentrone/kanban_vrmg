@@ -4,7 +4,8 @@
 // regras executam a mesma lista no emulador.
 import {
   SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO,
-  caminhoProjeto, caminhoAuditoria, caminhoItemProjeto, caminhoSubitemProjeto, caminhoSenha, tituloCard
+  caminhoProjeto, caminhoAuditoria, caminhoItemProjeto, caminhoSubitemProjeto, caminhoSenha, tituloCard,
+  caminhoSistema, caminhoPadraoItem, caminhoPadraoSubitem, caminhoCatalogoItem, caminhoCatalogoSubitem
 } from "./modelo.js";
 import { montarCard } from "./negocio.js";
 import { dadosParaArquivo } from "../../js/arquivo.js";
@@ -210,4 +211,39 @@ export function opsMarcarItem({ projetoId, subitem = false, id, itemId, atual, c
     ? { projetoId, itemId, possui: valor, migrado: false, validado: false, observacao: "" }
     : { projetoId, possui: valor, migrado: false, validado: false, atualizado: false, observacao: "" };
   return [set(caminho, dados)];
+}
+
+// Cadastro "Itens e Subitens": o item e os subitens dele (id = id do catalogo).
+// Subitem nao e apagado: o projeto guarda as marcacoes pelo id dele.
+export function opsSalvarItemCatalogo({ itemId, dados, subitens = [] }) {
+  return [
+    set(caminhoCatalogoItem(itemId), {
+      descricao: dados.descricao, tipoItem: dados.tipoItem,
+      temAtualizado: dados.temAtualizado !== false, observacao: dados.observacao || ""
+    }),
+    ...subitens.map((s) => set(caminhoCatalogoSubitem(itemId, s.id), { descricao: s.descricao, perguntar: !!s.perguntar }))
+  ];
+}
+
+// Cadastro "Sistemas": nome e padrao por item/subitem. So grava o que mudou;
+// "possui" vazio apaga o padrao daquele item.
+//   antes/depois: { itens: {[id]: {possui, observacao}}, subitens: {[id]: {itemId, possui, observacao}} }
+export function opsSalvarSistema({ sistemaId, nome, antes = {}, depois = {} }) {
+  const ops = [set(caminhoSistema(sistemaId), { nome })];
+  const comparar = (mapaAntes = {}, mapaDepois = {}, caminho, dadosDe) => {
+    for (const [id, r] of Object.entries(mapaDepois)) {
+      const velho = mapaAntes[id];
+      if (!r.possui) {
+        if (velho) ops.push(del(caminho(sistemaId, id)));
+        continue;
+      }
+      const dados = dadosDe(r);
+      if (!velho || JSON.stringify(dadosDe(velho)) !== JSON.stringify(dados)) ops.push(set(caminho(sistemaId, id), dados));
+    }
+  };
+  comparar(antes.itens, depois.itens, caminhoPadraoItem,
+    (r) => ({ possui: r.possui, observacao: r.observacao || "" }));
+  comparar(antes.subitens, depois.subitens, caminhoPadraoSubitem,
+    (r) => ({ itemId: r.itemId, possui: r.possui, observacao: r.observacao || "" }));
+  return ops;
 }

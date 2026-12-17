@@ -8,7 +8,8 @@ import { negouPeloLimite } from "./veredito.mjs";
 import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_LEV, projetoBase, aplicarOps } from "./ambiente.mjs";
 import {
   opsCriarProjeto, opsLiberar, opsEditarProjeto, opsFinalizar, opsCancelar,
-  opsReabrir, opsTrocarResponsavelCard, opsExcluirCadastrado, opsSalvarCardLigado
+  opsReabrir, opsTrocarResponsavelCard, opsExcluirCadastrado, opsSalvarCardLigado,
+  opsMarcarItem, opsSalvarItemCatalogo, opsSalvarSistema
 } from "../../levantamento/js/operacoes.js";
 
 const R = "levantamento/dados";
@@ -223,3 +224,27 @@ caso("ana cria card com levantamentoId vazio", true, () =>
 caso("ana atualiza card sem levantamentoId (inclusive tira o responsavel)", true, () =>
   como("ana").doc("kanban_cards/ku").update({ titulo: "Outro", responsavelEmail: "" }));
 caso("ana apaga card sem levantamentoId", true, () => como("ana").doc("kanban_cards/ku").delete());
+
+// ---- Telas: aba Itens do projeto e cadastros (mesmas listas das telas) ----
+const marcar = (nome, args) => aplicarOps(como(nome), opsMarcarItem({ projetoId: "p1", ...args }));
+caso("ana (responsavel) cria o item 7 no projeto pelo possui", true, () => marcar("ana", { id: "7", atual: null, campo: "possui", valor: 1 }));
+caso("ana (responsavel) cria o subitem do item 7", true, () => marcar("ana", { subitem: true, id: "s1", itemId: "7", atual: null, campo: "possui", valor: 3 }));
+caso("beto (nao e o responsavel) marca item do projeto da ana", false, () => marcar("beto", { id: "7", atual: null, campo: "possui", valor: 1 }));
+caso("ana marca migrado num item que ja existe", true, async () => {
+  await marcar("ana", { id: "7", atual: null, campo: "possui", valor: 1 });
+  return marcar("ana", { id: "7", atual: { possui: 1 }, campo: "migrado", valor: true });
+});
+
+const itemCat = (nome) => aplicarOps(como(nome), opsSalvarItemCatalogo({
+  itemId: "8", dados: { descricao: "Clientes", tipoItem: 1, temAtualizado: false, observacao: "" },
+  subitens: [{ id: "c1", descricao: "Limite de credito", perguntar: true }]
+}));
+caso("sup grava item do catalogo com subitem", true, () => itemCat("sup"));
+caso("ana grava item do catalogo", false, () => itemCat("ana"));
+
+const sistema = (nome) => aplicarOps(como(nome), opsSalvarSistema({
+  sistemaId: "sx", nome: "Sistema X", antes: { itens: {}, subitens: {} },
+  depois: { itens: { 7: { possui: 1, observacao: "" } }, subitens: { c1: { itemId: "7", possui: 2, observacao: "" } } }
+}));
+caso("sup grava sistema com o padrao", true, () => sistema("sup"));
+caso("ana grava sistema", false, () => sistema("ana"));

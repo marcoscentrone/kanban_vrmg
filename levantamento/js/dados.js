@@ -161,3 +161,23 @@ export async function lerPadraoDoSistema(db, sistemaId) {
   sub.forEach((d) => { subitens[d.id] = d.data(); });
   return { itens, subitens };
 }
+
+// Catalogo com todos os campos (tela de cadastro), por descricao:
+//   [{ id, descricao, tipoItem, temAtualizado, observacao, subitens: [{ id, descricao, perguntar }] }]
+export async function lerCatalogoCompleto(db) {
+  const snap = await getDocs(collection(db, `${RAIZ}/${colecao("catalogoItens")}`));
+  const porNome = (a, b) => a.descricao.localeCompare(b.descricao, "pt-BR");
+  const lista = await Promise.all(snap.docs.map(async (d) => {
+    const x = d.data();
+    const subs = await getDocs(collection(db, `${caminhoCatalogoItem(d.id)}/${colecao("catalogoSubitens")}`));
+    return {
+      id: d.id,
+      descricao: x.descricao || "",
+      tipoItem: x.tipoItem || 1,
+      temAtualizado: x.temAtualizado !== false,
+      observacao: x.observacao || "",
+      subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "", perguntar: !!s.data().perguntar })).sort(porNome)
+    };
+  }));
+  return lista.sort(porNome);
+}

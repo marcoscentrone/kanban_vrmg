@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://www.gstatic.com; connect-src 'self' https://*.googleapis.com https://kanbanvr.firebaseapp.com https://apis.google.com https://www.gstatic.com; frame-src https://kanbanvr.firebaseapp.com https://accounts.google.com https://apis.google.com; base-uri 'none'; object-src 'none'">
+<title>Levantamento — Itens e Subitens</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="../css/kanban.css">
+<link rel="stylesheet" href="../css/admin.css">
+<link rel="stylesheet" href="../css/auth.css">
+<link rel="stylesheet" href="css/levantamento.css">
+</head>
+<body>
+
+<div class="board-shell">
+
+  <div class="topbar">
+    <div>
+      <h1>Levantamento de <span>Migração</span></h1>
+      <p>VR Software — Unidade Minas Gerais · itens que o cliente pode ter</p>
+    </div>
+    <div class="actions-row">
+      <a class="btn-ghost" href="../index.html">← Voltar ao quadro</a>
+      <button class="btn-primary" type="button" id="novoBtn" style="display:none;">+ Novo item</button>
+      <div id="barraUsuario"></div>
+    </div>
+  </div>
+
+  <nav class="submenu">
+    <a href="index.html">Projetos</a>
+    <a href="sistemas.html">Sistemas</a>
+    <a href="itens.html" class="ativo" aria-current="page">Itens e Subitens</a>
+  </nav>
+
+  <div class="status-line" id="statusLine">Carregando…</div>
+
+  <main class="lev-bloco" id="conteudo" style="display:none;">
+    <h2>Itens e Subitens <span class="n" id="nItens">0</span></h2>
+    <p class="sub" id="dica"></p>
+    <table class="lev-tabela">
+      <thead><tr><th>Item</th><th>Tipo</th><th>Atualizado</th><th>Subitens</th><th></th></tr></thead>
+      <tbody id="corpo"></tbody>
+    </table>
+  </main>
+</div>
+
+<div class="overlay" id="overlayItem">
+  <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="tituloItem">
+    <h2 id="tituloItem">Item</h2>
+    <div class="field"><label for="iDescricao">Descrição</label><input id="iDescricao" maxlength="255"></div>
+    <div class="field-row">
+      <div class="field"><label for="iTipo">Tipo</label><select id="iTipo"></select></div>
+      <div class="field"><label>&nbsp;</label><label class="lev-check"><input type="checkbox" id="iAtualizado"> Tem “atualizado”</label></div>
+    </div>
+    <div class="field"><label for="iObs">Observação</label><textarea id="iObs" rows="2" maxlength="5000"></textarea></div>
+    <h4 class="lev-sec">Subitens</h4>
+    <div id="iSubitens"></div>
+    <button class="link-btn" type="button" id="addSub">+ Adicionar subitem</button>
+    <div class="modal-error" id="erroItem"></div>
+    <div class="modal-actions">
+      <span></span>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-ghost" type="button" id="fecharItem">Cancelar</button>
+        <button class="btn-primary" type="button" id="salvarItem">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/itens.js"></script>
+</body>
+</html>

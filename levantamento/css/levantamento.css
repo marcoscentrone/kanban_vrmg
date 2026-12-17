@@ -88,3 +88,20 @@
 .lev-seta{color:var(--vr-orange); font-weight:700; margin-right:4px; cursor:pointer; background:none; border:none; font-size:13px;}
 
 .modal.modal-largo{max-width:640px;}
+
+/* ---- Submenu (o mesmo de css/relatorio.css, que estas telas nao carregam) ---- */
+.submenu{display:flex; gap:4px; margin:-6px 0 18px; border-bottom:1.5px solid var(--vr-gray-light);}
+.submenu a{
+  padding:9px 18px; font-size:13.5px; font-weight:600; color:var(--vr-text); text-decoration:none;
+  border-bottom:3px solid transparent; margin-bottom:-1.5px; transition:color .15s, border-color .15s;
+}
+.submenu a:hover{color:var(--vr-black);}
+.submenu a.ativo{color:var(--vr-orange-dark); border-bottom-color:var(--vr-orange);}
+
+/* ---- Cadastros ---- */
+.lev-cad-sub{display:flex; gap:8px; align-items:center; margin-top:6px;}
+.lev-cad-sub input[type=text]{flex:1; font-family:'Montserrat',sans-serif; font-size:13px; border:1.5px solid var(--vr-gray); border-radius:6px; padding:6px 8px;}
+.lev-cad-sub label{font-size:12px; display:flex; gap:4px; align-items:center; white-space:nowrap;}
+.lev-check{display:flex; gap:8px; align-items:center; font-size:13px;}
+.lev-check input{width:18px; height:18px; accent-color:var(--vr-orange);}
+.modal.modal-padrao{max-width:860px;}

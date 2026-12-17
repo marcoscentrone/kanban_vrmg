@@ -208,3 +208,39 @@ test("marcar subitem novo: leva itemId e nao tem atualizado", () => {
 test("marcar item novo sem possui: erro (a tela pede o possui antes)", () => {
   assert.throws(() => opsMarcarItem({ projetoId: "p1", id: "i1", atual: null, campo: "migrado", valor: true }));
 });
+
+import { opsSalvarItemCatalogo, opsSalvarSistema } from "../../levantamento/js/operacoes.js";
+const D = "levantamento/dados";
+
+test("item do catalogo: grava o item e cada subitem", () => {
+  const ops = opsSalvarItemCatalogo({
+    itemId: "i1",
+    dados: { descricao: "Produtos", tipoItem: 1, temAtualizado: false, observacao: "" },
+    subitens: [{ id: "s1", descricao: "Balanca", perguntar: true }]
+  });
+  assert.deepEqual(ops, [
+    { tipo: "set", caminho: `${D}/catalogoItens/i1`, dados: { descricao: "Produtos", tipoItem: 1, temAtualizado: false, observacao: "" } },
+    { tipo: "set", caminho: `${D}/catalogoItens/i1/catalogoSubitens/s1`, dados: { descricao: "Balanca", perguntar: true } }
+  ]);
+});
+
+test("sistema: grava o nome e so o padrao que mudou; possui vazio apaga", () => {
+  const ops = opsSalvarSistema({
+    sistemaId: "x",
+    nome: "Sistema X",
+    antes: {
+      itens: { i1: { possui: 1, observacao: "" }, i2: { possui: 2, observacao: "" } },
+      subitens: { s1: { itemId: "i1", possui: 1, observacao: "" } }
+    },
+    depois: {
+      itens: { i1: { possui: 1, observacao: "" }, i2: { possui: null, observacao: "" }, i3: { possui: 3, observacao: "ver" } },
+      subitens: { s1: { itemId: "i1", possui: 2, observacao: "" }, s2: { itemId: "i1", possui: null, observacao: "" } }
+    }
+  });
+  assert.deepEqual(ops, [
+    { tipo: "set", caminho: `${D}/sistemas/x`, dados: { nome: "Sistema X" } },
+    { tipo: "delete", caminho: `${D}/sistemas/x/padraoItens/i2` },
+    { tipo: "set", caminho: `${D}/sistemas/x/padraoItens/i3`, dados: { possui: 3, observacao: "ver" } },
+    { tipo: "set", caminho: `${D}/sistemas/x/padraoSubitens/s1`, dados: { itemId: "i1", possui: 2, observacao: "" } }
+  ]);
+});
