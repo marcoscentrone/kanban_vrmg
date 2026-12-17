@@ -310,7 +310,7 @@ Pedido do Marcos durante a conferência da Task 9 (2026-12-17):
   - Com `card=`, rolar até o card e destacá-lo por ~2 s com uma classe CSS. Se o card não estiver no quadro, não faz nada.
 - [ ] **Step 5: Botão no card:**
   - Em `task-tags`, quando `card.levantamentoId`, ao lado da etiqueta: `<a class="tag-lev" href="levantamento/projeto.html?id=<levantamentoId>">Levantamento</a>`.
-  - O clique não abre o modal do card nem inicia arrastar (`stopPropagation`; `draggable=false` no link).
+  - O clique leva, na mesma aba, à tela do projeto (`levantamento/projeto.html?id=`), onde se edita o projeto. Só isso: o clique não abre também o modal de edição do card do Kanban, nem começa a arrastar o card (`stopPropagation`; `draggable=false` no link).
   - Estilo quadrado (radius 6px), cor laranja do quadro, mesmo tamanho da `tag-dept`.
   - Card sem `levantamentoId` fica exatamente como hoje.
 - [ ] **Step 6: Projeto** (`levantamento/js/projeto.js`): "Ver card no Kanban →" (cabeçalho) e "Abrir o card no Kanban →" (aba Atividades) usam `linkDoQuadro({ departamento: "MIGRACAO", responsavelEmail: projeto.responsavelEmail, cardId: card.id })`.
@@ -323,6 +323,6 @@ Pedido do Marcos durante a conferência da Task 9 (2026-12-17):
 - [ ] **Step 9:** **Pedir o OK do Marcos** e publicar no teste. Conferência manual:
   - abrir um projeto → "Ver card no Kanban" → quadro em MIGRACAO, filtrado no responsável, card destacado;
   - F5 volta ao normal;
-  - botão Levantamento só nos cards ligados, abre o projeto e não abre o modal;
+  - botão Levantamento só nos cards ligados; o clique vai para a tela do projeto (mesma aba);
   - usuário comum: abre filtrado no departamento, travado nele mesmo;
   - produção sem mudança.
