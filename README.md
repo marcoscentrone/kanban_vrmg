@@ -312,6 +312,20 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
 - O site de produção só é publicado com `--only hosting:producao` (os dois sites
   são alvos separados em `.firebaserc`).
 
+### Levantamento no ambiente de teste
+
+- **Entrar:** no quadro de teste, o link **Levantamento** aparece para o admin e
+  para quem é da MIGRACAO (ou direto em `https://kanbanvr-teste.web.app/levantamento/`).
+- **Telas:** Projetos (lista, novo projeto, liberar), o projeto (dados, Atividades
+  = subtarefas do card, Itens do sistema, finalizar/cancelar), Sistemas e Itens e
+  Subitens (cadastros: só supervisão de MIGRACAO e admin alteram).
+- **Primeiro uso:** cadastre os itens em "Itens e Subitens" e depois os sistemas
+  com o padrão de cada um; ao informar o sistema num projeto, os itens ainda não
+  preenchidos recebem esse padrão.
+- **Quem vê um projeto:** o responsável, a supervisão de MIGRACAO e o admin (a
+  mesma regra de leitura dos cards). Projeto sem responsável fica "aguardando
+  liberação" e só a supervisão vê.
+
 ## Testes
 
 Os testes rodam no **emulador** do Firestore (projeto `demo-kanban`): nada vai
