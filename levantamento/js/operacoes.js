@@ -184,3 +184,30 @@ export function opsExcluirCadastrado({ projetoId, itemIds = [], subitemIds = [] 
     del(caminhoProjeto(projetoId))
   ];
 }
+
+// Itens/subitens a gravar a partir do padrao do sistema (aplicarPadraoSistema).
+// Subitem nao tem "atualizado" e precisa do itemId do item pai.
+export function opsItensDoPadrao({ projetoId, itens = {}, subitens = {} }) {
+  return [
+    ...Object.entries(itens).map(([id, r]) => set(caminhoItemProjeto(projetoId, id), {
+      projetoId, possui: r.possui, migrado: !!r.migrado, validado: !!r.validado,
+      atualizado: !!r.atualizado, observacao: r.observacao || ""
+    })),
+    ...Object.entries(subitens).map(([id, r]) => set(caminhoSubitemProjeto(projetoId, id), {
+      projetoId, itemId: r.itemId, possui: r.possui, migrado: !!r.migrado, validado: !!r.validado,
+      observacao: r.observacao || ""
+    }))
+  ];
+}
+
+// Uma marcacao na aba Itens: so o campo mexido (update). Item ainda sem
+// documento nasce com o "possui" escolhido e as caixas desmarcadas.
+export function opsMarcarItem({ projetoId, subitem = false, id, itemId, atual, campo, valor }) {
+  const caminho = subitem ? caminhoSubitemProjeto(projetoId, id) : caminhoItemProjeto(projetoId, id);
+  if (atual) return [update(caminho, { [campo]: valor })];
+  if (campo !== "possui") throw new Error("Escolha o 'possui' antes de marcar o item.");
+  const dados = subitem
+    ? { projetoId, itemId, possui: valor, migrado: false, validado: false, observacao: "" }
+    : { projetoId, possui: valor, migrado: false, validado: false, atualizado: false, observacao: "" };
+  return [set(caminho, dados)];
+}

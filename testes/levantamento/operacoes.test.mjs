@@ -171,3 +171,40 @@ test("salvar card ligado trocando responsavel: card uma vez + projeto, no mesmo 
     dados: { responsavelEmail: "beto@x", responsavelNome: "Beto", atualizadoEm: AGORA }
   });
 });
+
+import { opsItensDoPadrao } from "../../levantamento/js/operacoes.js";
+
+test("itens do padrao: item leva projetoId; subitem sem atualizado e com itemId", () => {
+  const ops = opsItensDoPadrao({
+    projetoId: "p1",
+    itens: { i1: { possui: 1, migrado: false, validado: false, atualizado: false, observacao: "" } },
+    subitens: { s1: { itemId: "i1", possui: 2, migrado: false, validado: false, atualizado: false, observacao: "" } }
+  });
+  assert.deepEqual(ops, [
+    { tipo: "set", caminho: `${P}/p1/itens/i1`, dados: { projetoId: "p1", possui: 1, migrado: false, validado: false, atualizado: false, observacao: "" } },
+    { tipo: "set", caminho: `${P}/p1/subitens/s1`, dados: { projetoId: "p1", itemId: "i1", possui: 2, migrado: false, validado: false, observacao: "" } }
+  ]);
+});
+
+import { opsMarcarItem } from "../../levantamento/js/operacoes.js";
+
+test("marcar item existente: update so do campo", () => {
+  const ops = opsMarcarItem({ projetoId: "p1", id: "i1", atual: { possui: 1 }, campo: "migrado", valor: true });
+  assert.deepEqual(ops, [{ tipo: "update", caminho: `${P}/p1/itens/i1`, dados: { migrado: true } }]);
+});
+
+test("marcar item novo: cria com o possui escolhido e caixas desmarcadas", () => {
+  const ops = opsMarcarItem({ projetoId: "p1", id: "i1", atual: null, campo: "possui", valor: 1 });
+  assert.deepEqual(ops, [{ tipo: "set", caminho: `${P}/p1/itens/i1`,
+    dados: { projetoId: "p1", possui: 1, migrado: false, validado: false, atualizado: false, observacao: "" } }]);
+});
+
+test("marcar subitem novo: leva itemId e nao tem atualizado", () => {
+  const ops = opsMarcarItem({ projetoId: "p1", subitem: true, id: "s1", itemId: "i1", atual: undefined, campo: "possui", valor: 3 });
+  assert.deepEqual(ops, [{ tipo: "set", caminho: `${P}/p1/subitens/s1`,
+    dados: { projetoId: "p1", itemId: "i1", possui: 3, migrado: false, validado: false, observacao: "" } }]);
+});
+
+test("marcar item novo sem possui: erro (a tela pede o possui antes)", () => {
+  assert.throws(() => opsMarcarItem({ projetoId: "p1", id: "i1", atual: null, campo: "migrado", valor: true }));
+});
