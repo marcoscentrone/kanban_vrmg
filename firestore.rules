@@ -989,12 +989,17 @@ service cloud.firestore {
       // Card ligado so nasce junto com o projeto: na criacao do projeto, na
       // liberacao ou ao reabrir (restaurar). Nos tres o projeto, depois do lote,
       // esta liberado (1) e aponta para ESTE card. Ligar um card avulso a um
-      // projeto que ja existe nao passa (o projeto nao troca de card).
+      // projeto que ja existe nao passa (o projeto nao troca de card). Nos tres
+      // o card e da MIGRACAO e tem o mesmo Responsavel do projeto (nunca vazio:
+      // o projeto liberado sempre tem um).
       function criacaoLigadaOk() {
         let lev = request.resource.data.get('levantamentoId', '');
         let p = lev is string && lev != '' ? projetoLigadoDepois(lev) : null;
         return lev == ''
-          || (p != null && p.data.get('kanbanCardId', '') == cardId && p.data.get('situacao', -1) == 1);
+          || (p != null && p.data.get('kanbanCardId', '') == cardId && p.data.get('situacao', -1) == 1
+              && request.resource.data.get('departamento', '') == 'MIGRACAO'
+              && p.data.get('responsavelEmail', '') != ''
+              && request.resource.data.get('responsavelEmail', '') == p.data.get('responsavelEmail', ''));
       }
 
       // Trocar o responsavel de um card ligado: nunca vazio, sempre alguem da
@@ -1412,7 +1417,8 @@ service cloud.firestore {
       //          card nasce no lote (cardDoMesmoLote);
       //   1 -> 2 finalizar: o card sai do quadro e vai para cards_finalizados;
       //   1 -> 3 cancelar : o card sai do quadro e vai para cards_cancelados;
-      //   2/3 -> 1 reabrir: o card volta ao quadro (restaurar), ligado a ele.
+      //   2/3 -> 1 reabrir: o card volta ao quadro (restaurar), ligado a ele,
+      //          da MIGRACAO e com o mesmo Responsavel.
       // Nenhum outro caminho (nao volta para 0, nao pula de 0 para 2/3).
       // As travas de subtarefas e itens para finalizar sao conferidas pela tela.
       function situacaoOk(a, antes, d) {
@@ -1430,7 +1436,9 @@ service cloud.firestore {
                 && existsAfter(/databases/$(database)/documents/teste_cards_cancelados/$(d.kanbanCardId)))
           || ((de == 2 || de == 3) && para == 1
                 && cardDepois(d) != null
-                && cardDepois(d).data.get('levantamentoId', '') == projetoId);
+                && cardDepois(d).data.get('levantamentoId', '') == projetoId
+                && cardDepois(d).data.get('departamento', '') == 'MIGRACAO'
+                && cardDepois(d).data.get('responsavelEmail', '') == d.responsavelEmail);
       }
 
       // Valida so o que mudou (o resto foi validado ao gravar).

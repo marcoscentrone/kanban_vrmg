@@ -169,6 +169,10 @@ caso("ana reabre: card volta e projeto volta para liberado", true, async () => {
   const p = await como("ana").doc(`${PROJ}/p2`).get();
   assert.equal(p.data().situacao, 1);
 });
+const opsReabrirCom = (extra) => opsReabrir({ projetoId: "p2", cardArquivado: { ...K2, ...extra }, colArquivo: col.finalizados, colunaFinalId: "fim", col });
+caso("reabrir com o card sem responsavel", false, () => reabrir("ana", opsReabrirCom({ responsavel: "", responsavelEmail: "" })));
+caso("admin reabre com o card em outro departamento", false, () => reabrir("admin", opsReabrirCom({ departamento: "COMERCIAL" })));
+caso("reabrir com o card de outro responsavel", false, () => reabrir("sup", opsReabrirCom({ responsavel: "Beto", responsavelEmail: "beto" + D })));
 caso("reabrir o projeto sem recriar o card", false, () => como("ana").doc(`${PROJ}/p2`).update({ situacao: 1 }));
 caso("recriar o card ligado sem reabrir o projeto", false, () => reabrir("ana", opsReabrirP2().slice(0, 2)));
 
