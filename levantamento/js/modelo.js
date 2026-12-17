@@ -12,8 +12,9 @@ export const colecao = c;
 export const RAIZ = `${c("levantamento")}/dados`;
 
 // ---- Tabelas fixas (mesmos ids e descricoes do sistema antigo) ----
-export const SIT_NAO_INICIADO = 0;
-export const SIT_EM_ANDAMENTO = 1;
+// 0: aguardando liberacao (sem responsavel e sem card); 1: liberado (com card).
+export const SIT_CADASTRADO = 0;
+export const SIT_LIBERADO = 1;
 export const SIT_CONCLUIDO = 2;
 export const SIT_CANCELADO = 3;
 
@@ -22,12 +23,17 @@ export const RESP_NAO = 2;
 export const RESP_VERIFICAR = 3;
 
 export const SITUACOES_PROJETO = [
-  { id: SIT_NAO_INICIADO, descricao: "NAO INICIADO" },
-  { id: SIT_EM_ANDAMENTO, descricao: "EM ANDAMENTO" },
+  { id: SIT_CADASTRADO, descricao: "CADASTRADO" },
+  { id: SIT_LIBERADO, descricao: "LIBERADO" },
   { id: SIT_CONCLUIDO, descricao: "CONCLUIDO" },
   { id: SIT_CANCELADO, descricao: "CANCELADO" }
 ];
-export const SITUACOES_ATIVIDADE = SITUACOES_PROJETO.slice(0, 3);
+// Atividades (sem uso na fase 2: o roteiro vem das subtarefas do card).
+export const SITUACOES_ATIVIDADE = [
+  { id: 0, descricao: "NAO INICIADO" },
+  { id: 1, descricao: "EM ANDAMENTO" },
+  { id: 2, descricao: "CONCLUIDO" }
+];
 export const RESPOSTAS = [
   { id: RESP_SIM, descricao: "SIM" },
   { id: RESP_NAO, descricao: "NAO" },
