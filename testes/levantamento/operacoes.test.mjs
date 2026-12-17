@@ -1,0 +1,148 @@
+// Operacoes de gravacao projeto+card como listas puras.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  AGORA, opsCriarProjeto, opsLiberar, opsEditarProjeto, opsFinalizar, opsCancelar,
+  opsReabrir, opsTrocarResponsavelCard, opsExcluirCadastrado
+} from "../../levantamento/js/operacoes.js";
+import { dadosParaArquivo } from "../../js/arquivo.js";
+
+const col = { cards: "kanban_cards", finalizados: "cards_finalizados", cancelados: "cards_cancelados" };
+const P = "levantamento/dados/projetos";
+const A = "levantamento/dados/auditoria";
+const usuario = { email: "sup@x", nome: "Sup" };
+const ana = { email: "ana@x", nome: "Ana" };
+const depto = { colunas: [{ id: "demanda", nome: "Demanda" }, { id: "fim", nome: "Fim" }], subtarefasPadrao: ["Kick-off"] };
+const dados = { razaoSocial: "CLIENTE LTDA", cnpj: "11222333000181", dataInicio: "2026-12-17", dataPrevista: "2027-01-20" };
+
+const projetoLiberado = {
+  razaoSocial: "CLIENTE LTDA", cnpj: "11222333000181", situacao: 1, responsavelEmail: "ana@x",
+  responsavelNome: "Ana", criadoPor: "sup@x", kanbanCardId: "k1", dataInicio: "2026-12-17", dataPrevista: "2027-01-20"
+};
+const card = {
+  id: "k1", titulo: "Migração - CLIENTE LTDA", descricao: "", coluna: "fim", departamento: "MIGRACAO",
+  responsavel: "Ana", responsavelEmail: "ana@x", prioridade: "media", inicioPrevisto: "", fimPrevisto: "",
+  finalizadoEm: null, criadoPor: "sup@x", criadoEm: null, subtarefas: [], levantamentoId: "p1"
+};
+
+test("criar com responsavel", () => {
+  const ops = opsCriarProjeto({ projetoId: "p1", cardId: "k1", auditId: "a1", dados, responsavel: ana, departamento: depto, usuario, col });
+  assert.equal(ops.length, 3);
+  const [proj, c, aud] = ops;
+  assert.equal(proj.tipo, "set"); assert.equal(proj.caminho, `${P}/p1`);
+  assert.equal(proj.dados.situacao, 1);
+  assert.equal(proj.dados.kanbanCardId, "k1");
+  assert.equal(proj.dados.responsavelEmail, "ana@x");
+  assert.equal(proj.dados.criadoPor, "sup@x");
+  assert.equal(proj.dados.dataCadastro, AGORA);
+  assert.deepEqual(proj.dados.origem, { tipo: "manual", id: "" });
+  assert.ok(!("tipoProjetoId" in proj.dados));
+  assert.equal(c.tipo, "set"); assert.equal(c.caminho, "kanban_cards/k1");
+  assert.equal(c.dados.levantamentoId, "p1"); assert.equal(c.dados.responsavelEmail, "ana@x");
+  assert.equal(aud.caminho, `${A}/a1`); assert.equal(aud.dados.acao, "criar");
+  assert.equal(aud.dados.porEmail, "sup@x"); assert.equal(aud.dados.em, AGORA);
+});
+
+test("criar sem responsavel", () => {
+  const ops = opsCriarProjeto({ projetoId: "p1", cardId: "k1", auditId: "a1", dados, responsavel: null, departamento: depto, usuario, col });
+  assert.equal(ops.length, 2);
+  assert.equal(ops[0].dados.situacao, 0);
+  assert.equal(ops[0].dados.responsavelEmail, "");
+  assert.ok(!("kanbanCardId" in ops[0].dados));
+  assert.equal(ops[1].dados.acao, "criar");
+  assert.ok(!ops.some((o) => o.caminho.startsWith("kanban_cards")));
+});
+
+test("liberar", () => {
+  const projeto = { ...projetoLiberado, situacao: 0, responsavelEmail: "", responsavelNome: "" };
+  delete projeto.kanbanCardId;
+  const ops = opsLiberar({ projetoId: "p1", projeto, cardId: "k9", responsavel: ana, departamento: depto, usuario, col });
+  assert.equal(ops.length, 2);
+  assert.deepEqual(ops[0], {
+    tipo: "update", caminho: `${P}/p1`,
+    dados: { situacao: 1, responsavelEmail: "ana@x", responsavelNome: "Ana", kanbanCardId: "k9", atualizadoEm: AGORA }
+  });
+  assert.equal(ops[1].tipo, "set"); assert.equal(ops[1].caminho, "kanban_cards/k9");
+  assert.equal(ops[1].dados.titulo, "Migração - CLIENTE LTDA");
+  assert.equal(ops[1].dados.criadoPor, "sup@x");
+});
+
+test("opsEditarProjeto só inclui campos alterados", () => {
+  const ops = opsEditarProjeto({ projetoId: "p1", antes: { ...projetoLiberado, quantidadeLoja: 1 }, depois: { ...projetoLiberado, quantidadeLoja: 3 }, col });
+  assert.deepEqual(ops, [{ tipo: "update", caminho: `${P}/p1`, dados: { quantidadeLoja: 3, atualizadoEm: AGORA } }]);
+});
+
+test("editar razao social de projeto liberado atualiza titulo do card", () => {
+  const ops = opsEditarProjeto({ projetoId: "p1", antes: projetoLiberado, depois: { ...projetoLiberado, razaoSocial: "NOVO NOME" }, col });
+  assert.deepEqual(ops[1], { tipo: "update", caminho: "kanban_cards/k1", dados: { titulo: "Migração - NOVO NOME", atualizadoEm: AGORA } });
+});
+
+test("editar datas atualiza inicioPrevisto/fimPrevisto do card", () => {
+  const ops = opsEditarProjeto({ projetoId: "p1", antes: projetoLiberado, depois: { ...projetoLiberado, dataInicio: "2027-01-02", dataPrevista: "2027-02-03" }, col });
+  assert.deepEqual(ops[1].dados, { inicioPrevisto: "2027-01-02", fimPrevisto: "2027-02-03", atualizadoEm: AGORA });
+});
+
+test("editar responsavel atualiza responsavel/responsavelEmail do card", () => {
+  const ops = opsEditarProjeto({ projetoId: "p1", antes: projetoLiberado, depois: { ...projetoLiberado, responsavelEmail: "beto@x", responsavelNome: "Beto" }, col });
+  assert.deepEqual(ops[1].dados, { responsavel: "Beto", responsavelEmail: "beto@x", atualizadoEm: AGORA });
+});
+
+test("projeto em situacao 0 nao gera op de card", () => {
+  const antes = { ...projetoLiberado, situacao: 0, responsavelEmail: "" }; delete antes.kanbanCardId;
+  const ops = opsEditarProjeto({ projetoId: "p1", antes, depois: { ...antes, razaoSocial: "OUTRO" }, col });
+  assert.equal(ops.length, 1);
+});
+
+test("finalizar", () => {
+  const ops = opsFinalizar({ projetoId: "p1", projeto: projetoLiberado, card, auditId: "a2", usuario: ana, col });
+  assert.deepEqual(ops.map((o) => [o.tipo, o.caminho]), [
+    ["set", "cards_finalizados/k1"], ["delete", "kanban_cards/k1"], ["update", `${P}/p1`], ["set", `${A}/a2`]
+  ]);
+  assert.equal(ops[0].dados.levantamentoId, "p1");
+  assert.equal(ops[0].dados.status, "finalizado");
+  assert.equal(ops[0].dados.arquivadoEm, AGORA);
+  assert.equal(ops[0].dados.arquivadoPor, "ana@x");
+  assert.deepEqual(ops[2].dados, { situacao: 2, atualizadoEm: AGORA });
+  assert.equal(ops[3].dados.acao, "finalizar");
+});
+
+test("cancelar", () => {
+  const ops = opsCancelar({ projetoId: "p1", projeto: projetoLiberado, card, auditId: "a3", usuario: ana, col });
+  assert.equal(ops[0].caminho, "cards_cancelados/k1");
+  assert.equal(ops[0].dados.status, "cancelado");
+  assert.deepEqual(ops[2].dados, { situacao: 3, atualizadoEm: AGORA });
+  assert.equal(ops[3].dados.acao, "cancelar");
+});
+
+test("reabrir", () => {
+  const ops = opsReabrir({ projetoId: "p1", cardArquivado: card, colArquivo: "cards_finalizados", colunaFinalId: "fim", col });
+  assert.deepEqual(ops.map((o) => [o.tipo, o.caminho]), [
+    ["set", "kanban_cards/k1"], ["delete", "cards_finalizados/k1"], ["update", `${P}/p1`]
+  ]);
+  assert.equal(ops[0].dados.levantamentoId, "p1");
+  assert.equal(ops[0].dados.finalizadoEm, AGORA); // voltou para a ultima coluna
+  assert.equal(ops[0].dados.atualizadoEm, AGORA);
+  assert.ok(!("status" in ops[0].dados));
+  assert.deepEqual(ops[2].dados, { situacao: 1, atualizadoEm: AGORA });
+});
+
+test("trocar responsavel no card", () => {
+  const ops = opsTrocarResponsavelCard({ card, novo: { email: "beto@x", nome: "Beto" }, col });
+  assert.deepEqual(ops, [
+    { tipo: "update", caminho: "kanban_cards/k1", dados: { responsavel: "Beto", responsavelEmail: "beto@x", atualizadoEm: AGORA } },
+    { tipo: "update", caminho: `${P}/p1`, dados: { responsavelEmail: "beto@x", responsavelNome: "Beto", atualizadoEm: AGORA } }
+  ]);
+});
+
+test("excluir cadastrado apaga projeto, itens, subitens e senha", () => {
+  const ops = opsExcluirCadastrado({ projetoId: "p1", itemIds: ["i1"], subitemIds: ["s1"] });
+  assert.deepEqual(ops.map((o) => [o.tipo, o.caminho]), [
+    ["delete", `${P}/p1/itens/i1`], ["delete", `${P}/p1/subitens/s1`], ["delete", `${P}/p1/privado/senhaBanco`], ["delete", `${P}/p1`]
+  ]);
+});
+
+test("dadosParaArquivo sem levantamentoId nao cria o campo", () => {
+  const { levantamentoId, ...semLigacao } = card;
+  assert.ok(!("levantamentoId" in dadosParaArquivo(semLigacao)));
+  assert.equal(dadosParaArquivo(card).levantamentoId, "p1");
+});
