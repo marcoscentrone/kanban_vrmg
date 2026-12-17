@@ -50,6 +50,7 @@
 | `levantamento/sistemas.html` + `js/sistemas.js` | cadastro de sistemas e padrão de itens |
 | `levantamento/itens.html` + `js/itens.js` | catálogo de itens e subitens (`temAtualizado`) |
 | `js/kanban.js`, `js/relatorio.js`, `index.html` (mod.) | ligação com o projeto |
+| `js/filtros-url.js` (novo) | lê `?dep=&resp=&card=` da URL do quadro (Task 10) |
 | `regras/desenvolvimento.rules` (mod.) | regras da fase 2 |
 | `testes/levantamento/negocio.test.mjs`, `operacoes.test.mjs` (novos) | unidade |
 | `testes/regras/levantamento-fase2.test.mjs` (novo), `ambiente.mjs` (mod.) | regras executando as operações |
@@ -280,3 +281,48 @@ Mudanças nas regras (todas dentro de `desenvolvimento.rules`):
 - [ ] **Step 2:** **Pedir o OK do Marcos** e então `npm run publicar:teste`. Expected: deploy completo só de `firestore:rules,firestore:indexes,hosting:teste`.
 - [ ] **Step 3:** Conferência manual no `kanbanvr-teste.web.app` (anotar o resultado no ledger): faixa TESTE em todas as páginas do Levantamento; criar sem responsável (sup) → aparece só no bloco amarelo; liberar → card no Kanban do responsável; editar sistema → itens aparecem; finalizar com pendência → aviso; mover card para a última coluna, concluir tudo, finalizar → card e projeto finalizados; restaurar no relatório → projeto volta para Liberado; produção `kanbanvr.web.app` sem mudança.
 - [ ] **Step 4: Commit** — `README: Levantamento no ambiente de teste`.
+
+### Task 10: Ir do projeto ao card filtrado, e do card ao projeto
+
+Pedido do Marcos durante a conferência da Task 9 (2026-12-17):
+1. "Ver card no Kanban" abre o quadro já filtrado no departamento e no responsável do projeto.
+2. No card, um botão **Levantamento** ao lado da etiqueta MIGRACAO, só nos cards ligados a um projeto (`levantamentoId`).
+
+**Files:**
+- Create: `js/filtros-url.js`, `testes/kanban/filtros-url.test.mjs` (ou a pasta de testes de unidade do quadro que já existir)
+- Modify: `js/kanban.js` (início dos filtros e desenho do card), `css/kanban.css` (estilo do botão), `levantamento/js/projeto.js` (links)
+
+**Interfaces:**
+- Produces: `filtrosDaUrl(search: string, { departamentos: string[], soVeProprias: boolean }) -> { departamento: string, responsavel: string, cardId: string }`. Função pura. Departamento fora de `departamentos` vira `""`. Com `soVeProprias`, o responsável vira `""`, porque o usuário comum já fica travado nele mesmo. E-mail em minúsculas.
+- Produces: `linkDoQuadro({ departamento, responsavelEmail, cardId }) -> string`, no formato `../index.html?dep=MIGRACAO&resp=<email>&card=<id>`, com `encodeURIComponent`.
+
+- [ ] **Step 1: Testes que falham** de `filtrosDaUrl`:
+  - `?dep=MIGRACAO&resp=Ana@x` com MIGRACAO permitido → `{departamento:"MIGRACAO", responsavel:"ana@x", cardId:""}`;
+  - departamento que a pessoa não tem → `departamento:""`;
+  - `soVeProprias` → `responsavel:""`;
+  - sem parâmetros → tudo `""`.
+  Teste também de `linkDoQuadro`: e-mail com `+` e `@` codificado.
+- [ ] **Step 2:** Rodar e ver falhar (módulo inexistente).
+- [ ] **Step 3:** Implementar `js/filtros-url.js`.
+- [ ] **Step 4: Quadro** (`js/kanban.js`):
+  - Ao iniciar, depois de carregar os departamentos da pessoa, os filtros da URL têm prioridade sobre o `localStorage`: departamento → `filtroDepartamento` (e `lembrarDepartamento()`); responsável → `filtroResponsavel`. `preencherSelectResponsavel()` já mantém a escolha se a pessoa existir no departamento.
+  - Depois, `history.replaceState` limpa a URL, para um F5 não ficar preso ao filtro.
+  - Com `card=`, rolar até o card e destacá-lo por ~2 s com uma classe CSS. Se o card não estiver no quadro, não faz nada.
+- [ ] **Step 5: Botão no card:**
+  - Em `task-tags`, quando `card.levantamentoId`, ao lado da etiqueta: `<a class="tag-lev" href="levantamento/projeto.html?id=<levantamentoId>">Levantamento</a>`.
+  - O clique não abre o modal do card nem inicia arrastar (`stopPropagation`; `draggable=false` no link).
+  - Estilo quadrado (radius 6px), cor laranja do quadro, mesmo tamanho da `tag-dept`.
+  - Card sem `levantamentoId` fica exatamente como hoje.
+- [ ] **Step 6: Projeto** (`levantamento/js/projeto.js`): "Ver card no Kanban →" (cabeçalho) e "Abrir o card no Kanban →" (aba Atividades) usam `linkDoQuadro({ departamento: "MIGRACAO", responsavelEmail: projeto.responsavelEmail, cardId: card.id })`.
+- [ ] **Step 7: Verificar:**
+  - `node --check` nos arquivos;
+  - `npm run test:unid` verde;
+  - `npm run test:regras` verde (nenhuma regra muda);
+  - `npm run publicar:teste -- --seco` verde.
+- [ ] **Step 8: Commit:** `Kanban: filtro pela URL e botao Levantamento no card ligado`.
+- [ ] **Step 9:** **Pedir o OK do Marcos** e publicar no teste. Conferência manual:
+  - abrir um projeto → "Ver card no Kanban" → quadro em MIGRACAO, filtrado no responsável, card destacado;
+  - F5 volta ao normal;
+  - botão Levantamento só nos cards ligados, abre o projeto e não abre o modal;
+  - usuário comum: abre filtrado no departamento, travado nele mesmo;
+  - produção sem mudança.
