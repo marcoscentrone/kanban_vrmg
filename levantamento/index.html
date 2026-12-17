@@ -72,6 +72,34 @@
 
 </div>
 
+<div class="overlay" id="overlayNovo">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloNovo">
+    <h2 id="tituloNovo">Novo projeto</h2>
+    <div class="field"><label for="fRazao">Razão social</label><input id="fRazao" maxlength="255" autocomplete="off"></div>
+    <div class="field"><label for="fCnpj">CNPJ</label><input id="fCnpj" inputmode="numeric" maxlength="18" autocomplete="off"></div>
+    <div class="field">
+      <label for="fResp">Responsável</label>
+      <select id="fResp" style="display:none;"></select>
+      <div class="campo-dono" id="fRespFixo" style="display:none;"></div>
+    </div>
+    <p class="field-hint" id="hintResp"></p>
+    <div class="field-row">
+      <div class="field"><label for="fInicio">Data de início</label><input id="fInicio" type="date"></div>
+      <div class="field"><label for="fPrevista">Data prevista</label><input id="fPrevista" type="date"></div>
+    </div>
+    <p class="lev-aviso" id="avisoCard"></p>
+    <div class="modal-error" id="erroNovo"></div>
+    <div class="modal-actions">
+      <span></span>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-ghost" type="button" id="cancelarNovo">Cancelar</button>
+        <button class="btn-primary" type="button" id="salvarNovo">Criar projeto</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script type="module" src="js/lista.js"></script>
+<script type="module" src="js/novo.js"></script>
 </body>
 </html>
