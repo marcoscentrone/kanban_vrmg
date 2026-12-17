@@ -103,3 +103,37 @@ export function emLotes(lista, tamanho = 6) {
   for (let i = 0; i < (lista || []).length; i += tamanho) lotes.push(lista.slice(i, i + tamanho));
   return lotes;
 }
+
+// Nome a partir do e-mail, igual ao quadro ("marcos.centrone@..." -> "Marcos Centrone").
+export function nomeDoEmail(email) {
+  return (email || "")
+    .split("@")[0]
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((p) => p[0].toUpperCase() + p.slice(1))
+    .join(" ");
+}
+
+// Situacao mostrada na lista de projetos: a coluna onde o card esta no quadro,
+// ou a situacao do projeto quando ele nao esta no quadro.
+export function situacaoNaLista(projeto, card, departamento) {
+  if (projeto.situacao === 0) return "Cadastrado";
+  if (projeto.situacao === 2) return "Finalizado";
+  if (projeto.situacao === 3) return "Cancelado";
+  if (!card) return "—";
+  const col = colunasDe(departamento).find((c) => c.id === card.coluna);
+  return col ? col.nome : "—";
+}
+
+// "11222333000181" -> "11.222.333/0001-81" (outros valores voltam como vieram).
+export function formatarCnpj(cnpj) {
+  const d = String(cnpj || "");
+  return /^\d{14}$/.test(d) ? d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5") : d;
+}
+
+// "AAAA-MM-DD" -> "DD/MM/AAAA"; vazio vira "—".
+export function dataBr(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "—";
+  const [a, m, d] = iso.split("-");
+  return `${d}/${m}/${a}`;
+}

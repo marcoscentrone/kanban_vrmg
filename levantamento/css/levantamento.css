@@ -1,0 +1,45 @@
+/* Levantamento: so o que falta alem de css/kanban.css (mesmas variaveis e cores). */
+
+.lev-bloco{
+  border:1px solid var(--vr-gray-light);
+  border-radius:12px;
+  padding:16px 18px;
+  margin-bottom:20px;
+  background:var(--vr-white);
+}
+.lev-bloco.espera{border-left:5px solid var(--vr-amber);}
+.lev-bloco.liberado{border-left:5px solid var(--live-green);}
+.lev-bloco h2{margin:0; font-size:16px; display:flex; align-items:center; gap:10px;}
+.lev-bloco h2 .n{font-size:12px; background:var(--vr-surface); color:var(--vr-gray-dark); border-radius:6px; padding:2px 8px;}
+.lev-bloco .sub{margin:4px 0 0; font-size:12px; color:var(--vr-text);}
+
+.lev-filtros{display:flex; gap:10px; margin-top:10px; flex-wrap:wrap;}
+.lev-filtros input, .lev-filtros select, .lev-tabela select{
+  font-family:'Montserrat',sans-serif; font-size:13px;
+  border:1.5px solid var(--vr-gray); border-radius:6px; padding:6px 8px; background:var(--vr-white);
+}
+
+.lev-tabela{width:100%; border-collapse:collapse; margin-top:12px; font-size:13px;}
+.lev-tabela th{
+  font-size:11px; text-transform:uppercase; color:var(--vr-text); text-align:left;
+  padding:8px 6px; border-bottom:2px solid var(--vr-gray-light);
+}
+.lev-tabela td{padding:8px 6px; border-bottom:1px solid var(--vr-gray-light); vertical-align:middle;}
+.lev-tabela td.acoes{text-align:right; white-space:nowrap;}
+.lev-vazio{color:var(--vr-text); font-size:13px; padding:10px 6px;}
+
+.lev-sit{display:inline-block; font-size:11px; font-weight:700; border-radius:6px; padding:3px 8px;
+  background:var(--orange-tint); color:var(--vr-orange-dark);}
+.lev-sit.cad{background:var(--vr-surface); color:var(--vr-gray-dark);}
+.lev-sit.fim{background:#E9F8EC; color:#2f8a3d;}
+.lev-sit.can{background:#fdf0f1; color:var(--danger);}
+
+.btn-sm{padding:5px 10px !important; font-size:12px !important;}
+
+.lev-aviso{background:var(--orange-tint); border-radius:6px; padding:8px 10px; font-size:12px; color:var(--vr-gray-dark); margin-top:4px;}
+.lev-bloqueio{
+  border:1px solid #f0b4ba; background:#fdf0f1; border-radius:8px; padding:10px 12px;
+  font-size:12.5px; color:var(--vr-gray-dark); margin-top:12px;
+}
+.lev-bloqueio b{color:var(--danger);}
+.lev-negado{padding:40px 0; color:var(--vr-gray-dark); font-size:14px;}

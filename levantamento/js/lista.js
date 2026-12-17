@@ -1,0 +1,168 @@
+/* ==========================================================================
+   lista.js - Projetos do Levantamento
+   --------------------------------------------------------------------------
+   Supervisor de MIGRACAO e admin: bloco "aguardando liberacao" + liberados.
+   Demais pessoas da MIGRACAO: so os projetos em que sao o responsavel.
+   A situacao de um projeto liberado e o nome da coluna do card no quadro.
+   ========================================================================== */
+
+import {
+  db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS
+} from "../../js/firebase-config.js";
+import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
+import {
+  escutarProjetos, escutarCardsMigracao, lerDepartamentoMigracao,
+  veTodosProjetos, entraNoLevantamento
+} from "./dados.js";
+import { situacaoNaLista, formatarCnpj, dataBr } from "./negocio.js";
+import { SIT_CADASTRADO } from "./modelo.js";
+
+const $ = (id) => document.getElementById(id);
+
+export const estado = {
+  logado: null,
+  projetos: [],
+  cards: {},
+  departamento: { nome: "MIGRACAO" }
+};
+
+function escapeHtml(str) {
+  return String(str == null ? "" : str)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+export function setStatus(msg, isErro = false) {
+  $("statusLine").textContent = msg;
+  $("statusLine").classList.toggle("error", !!isErro);
+  $("statusLine").style.display = msg ? "" : "none";
+}
+
+function classeSituacao(texto) {
+  if (texto === "Cadastrado") return "lev-sit cad";
+  if (texto === "Finalizado") return "lev-sit fim";
+  if (texto === "Cancelado") return "lev-sit can";
+  return "lev-sit";
+}
+
+function situacaoDe(p) {
+  return situacaoNaLista(p, p.kanbanCardId ? estado.cards[p.kanbanCardId] : null, estado.departamento);
+}
+
+function porRazao(a, b) {
+  return (a.razaoSocial || "").localeCompare(b.razaoSocial || "", "pt-BR");
+}
+
+// Linha da tabela. "extra" = conteudo da ultima coluna (botoes).
+function linha(p, responsavelHtml, extra) {
+  const sit = situacaoDe(p);
+  return `<tr data-id="${escapeHtml(p.id)}">
+    <td>${escapeHtml(p.razaoSocial)}</td>
+    <td>${escapeHtml(formatarCnpj(p.cnpj))}</td>
+    <td>${responsavelHtml}</td>
+    <td>${dataBr(p.dataInicio)}</td>
+    <td>${dataBr(p.dataPrevista)}</td>
+    <td><span class="${classeSituacao(sit)}">${escapeHtml(sit)}</span></td>
+    <td class="acoes">${extra}</td>
+  </tr>`;
+}
+
+// Bloco amarelo (so supervisor/admin). A Task de liberacao preenche os botoes
+// via estado.acoesEspera(p) quando existir.
+function renderEspera() {
+  const lista = estado.projetos.filter((p) => p.situacao === SIT_CADASTRADO).sort(porRazao);
+  $("nEspera").textContent = lista.length;
+  $("corpoEspera").innerHTML = lista.length
+    ? lista.map((p) => linha(p,
+        estado.responsavelEspera ? estado.responsavelEspera(p) : "—",
+        estado.acoesEspera ? estado.acoesEspera(p) : "")).join("")
+    : `<tr><td colspan="7" class="lev-vazio">Nenhum projeto aguardando liberação.</td></tr>`;
+}
+
+function renderLiberados() {
+  const todos = estado.projetos.filter((p) => p.situacao !== SIT_CADASTRADO);
+  preencherFiltros(todos);
+
+  const busca = $("filtroBusca").value.trim().toLowerCase();
+  const buscaDigitos = busca.replace(/\D/g, "");
+  const resp = $("filtroResp").value;
+  const sit = $("filtroSituacao").value;
+
+  const lista = todos.filter((p) => {
+    if (resp && p.responsavelEmail !== resp) return false;
+    if (sit && situacaoDe(p) !== sit) return false;
+    if (busca) {
+      const nome = (p.razaoSocial || "").toLowerCase();
+      const achou = nome.includes(busca) || (buscaDigitos && (p.cnpj || "").includes(buscaDigitos));
+      if (!achou) return false;
+    }
+    return true;
+  }).sort(porRazao);
+
+  $("nLiberados").textContent = lista.length;
+  $("corpoLiberados").innerHTML = lista.length
+    ? lista.map((p) => linha(p, escapeHtml(p.responsavelNome || p.responsavelEmail),
+        `<a class="btn-ghost btn-sm" href="projeto.html?id=${encodeURIComponent(p.id)}">Abrir</a>`)).join("")
+    : `<tr><td colspan="7" class="lev-vazio">Nenhum projeto.</td></tr>`;
+}
+
+// Opcoes dos filtros a partir dos dados, mantendo a escolha atual.
+function preencherFiltros(todos) {
+  const selResp = $("filtroResp");
+  const atualResp = selResp.value;
+  const pessoas = new Map();
+  todos.forEach((p) => { if (p.responsavelEmail) pessoas.set(p.responsavelEmail, p.responsavelNome || p.responsavelEmail); });
+  selResp.innerHTML = `<option value="">Todos os responsáveis</option>` +
+    [...pessoas].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))
+      .map(([email, nome]) => `<option value="${escapeHtml(email)}">${escapeHtml(nome)}</option>`).join("");
+  selResp.value = pessoas.has(atualResp) ? atualResp : "";
+
+  const selSit = $("filtroSituacao");
+  const atualSit = selSit.value;
+  const situacoes = [...new Set(todos.map(situacaoDe))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  selSit.innerHTML = `<option value="">Todas as situações</option>` +
+    situacoes.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
+  selSit.value = situacoes.includes(atualSit) ? atualSit : "";
+}
+
+export function render() {
+  if (veTodosProjetos(estado.logado.permissao)) renderEspera();
+  renderLiberados();
+}
+
+["filtroBusca", "filtroResp", "filtroSituacao"].forEach((id) =>
+  $(id).addEventListener(id === "filtroBusca" ? "input" : "change", renderLiberados));
+
+function falhou(erro) {
+  console.error("[levantamento] leitura falhou:", erro);
+  setStatus(`Não foi possível ler os projetos (${erro.code || erro.message}). Verifique a conexão.`, true);
+}
+
+export const pronto = protegerPagina().then(async (logado) => {
+  estado.logado = logado;
+  montarBarraUsuario($("barraUsuario"), logado);
+
+  if (!entraNoLevantamento(logado.permissao)) {
+    setStatus("");
+    $("negado").style.display = "";
+    return logado;
+  }
+
+  $("conteudo").style.display = "";
+  if (veTodosProjetos(logado.permissao)) $("blocoEspera").style.display = "";
+
+  try {
+    estado.departamento = await lerDepartamentoMigracao(db, COLECAO_DEPARTAMENTOS);
+  } catch (e) {
+    console.error("[levantamento] departamento:", e);
+  }
+
+  const quem = { permissao: logado.permissao, email: logado.email };
+  escutarCardsMigracao(db, COLECAO_CARDS, quem, (mapa) => { estado.cards = mapa; render(); }, falhou);
+  escutarProjetos(db, quem, (lista) => {
+    estado.projetos = lista;
+    setStatus("");
+    render();
+  }, falhou);
+  return logado;
+});

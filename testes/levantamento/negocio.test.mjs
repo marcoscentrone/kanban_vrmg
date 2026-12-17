@@ -163,3 +163,29 @@ test("emLotes", () => {
   assert.deepEqual(emLotes(Array.from({ length: 13 }, (_, i) => i)).map((l) => l.length), [6, 6, 1]);
   assert.deepEqual(emLotes([]), []);
 });
+
+import { nomeDoEmail, situacaoNaLista } from "../../levantamento/js/negocio.js";
+
+test("nomeDoEmail igual ao do quadro", () => {
+  assert.equal(nomeDoEmail("marcos.centrone@vr.com.br"), "Marcos Centrone");
+  assert.equal(nomeDoEmail(""), "");
+});
+
+test("situacaoNaLista: coluna do card, ou a situacao do projeto", () => {
+  const dep = { colunas: [{ id: "demanda", nome: "Demanda" }, { id: "fazendo", nome: "Fazendo" }] };
+  assert.equal(situacaoNaLista({ situacao: 1 }, { coluna: "fazendo" }, dep), "Fazendo");
+  assert.equal(situacaoNaLista({ situacao: 0 }, null, dep), "Cadastrado");
+  assert.equal(situacaoNaLista({ situacao: 2 }, null, dep), "Finalizado");
+  assert.equal(situacaoNaLista({ situacao: 3 }, null, dep), "Cancelado");
+  assert.equal(situacaoNaLista({ situacao: 1 }, null, dep), "—");
+  assert.equal(situacaoNaLista({ situacao: 1 }, { coluna: "sumiu" }, dep), "—");
+});
+
+import { formatarCnpj, dataBr } from "../../levantamento/js/negocio.js";
+
+test("formatarCnpj e dataBr", () => {
+  assert.equal(formatarCnpj("11222333000181"), "11.222.333/0001-81");
+  assert.equal(formatarCnpj("123"), "123");
+  assert.equal(dataBr("2027-01-20"), "20/01/2027");
+  assert.equal(dataBr(""), "—");
+});
