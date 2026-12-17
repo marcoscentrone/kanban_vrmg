@@ -93,8 +93,11 @@ Fluxo real, nas palavras do Marcos:
     Fazendo…; Finalizado/Cancelado quando arquivado). Busca por razão social/CNPJ, filtro por
     responsável e por situação. Botão Abrir.
 - **Pessoa comum** de MIGRACAO: a mesma tela, só com os projetos dela (sem o bloco amarelo).
-- Editar, excluir, finalizar e cancelar: quem criou, o responsável, supervisor de MIGRACAO, admin
-  (igual ao `podeMexer()`/`podeArquivar()` do Kanban).
+- **Ver, editar, finalizar e cancelar um projeto: o responsável, a supervisora de MIGRACAO e o
+  admin** — a mesma leitura que o Kanban faz dos cards (o Kanban só carrega para o usuário comum
+  os cards em que ele é o responsável). Quem criou mas não é o responsável não vê o projeto
+  (na prática só a supervisora cria para outra pessoa). Isso muda a regra da fase 1, que deixava
+  quem criou ver e editar. (Conferido com o Marcos.)
 
 ### Tela do projeto
 
@@ -185,9 +188,9 @@ Fluxo real, nas palavras do Marcos:
    `levantamentoId`; restaurar um card ligado reabre o projeto no mesmo lote.
 4. Trocar o responsável de um card ligado troca o do projeto; responsável vazio ou de fora da
    MIGRACAO é recusado.
-5. A leitura de card arquivado (`podeLerArquivo`) e do card ativo também vale para quem pode
-   ver o projeto ligado (ex.: quem criou o projeto), para a aba Atividades funcionar.
-   *(decisão minha)*
+5. A leitura dos cards (ativos e arquivados) **não muda**: responsável, supervisor do
+   departamento e admin — os mesmos que veem o projeto, então a aba Atividades sempre consegue
+   ler o card.
 
 ### Mudanças nos dados/regras em relação à fase 1
 
