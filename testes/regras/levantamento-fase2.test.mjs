@@ -8,7 +8,7 @@ import { negouPeloLimite } from "./veredito.mjs";
 import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_LEV, projetoBase, aplicarOps } from "./ambiente.mjs";
 import {
   opsCriarProjeto, opsLiberar, opsEditarProjeto, opsFinalizar, opsCancelar,
-  opsReabrir, opsTrocarResponsavelCard, opsExcluirCadastrado
+  opsReabrir, opsTrocarResponsavelCard, opsExcluirCadastrado, opsSalvarCardLigado
 } from "../../levantamento/js/operacoes.js";
 
 const R = "levantamento/dados";
@@ -186,6 +186,16 @@ caso("sup troca o responsavel do card para o beto (projeto junto)", true, () => 
 caso("trocar o responsavel do card ligado para vazio", false, () => trocar("sup", { email: "", nome: "" }));
 caso("trocar o responsavel do card ligado para a carla", false, () => trocar("sup", pessoa("carla")));
 caso("trocar o responsavel so no card, sem o projeto", false, () => trocar("sup", pessoa("beto"), { soCard: true }));
+
+// ---- Modal do Kanban salvo num card ligado (todos os campos num lote) ----
+const modalK1 = ({ id, levantamentoId, coluna, finalizadoEm, criadoPor, criadoEm, ...resto }) => resto;
+const salvarModal = (nome, extra) =>
+  aplicarOps(como(nome), opsSalvarCardLigado({ card: K1, dados: { ...modalK1(K1), descricao: "nova", ...extra }, col }));
+caso("ana salva o modal do card ligado sem trocar o responsavel", true, () => salvarModal("ana"));
+caso("sup salva o modal do card ligado trocando o responsavel para o beto", true, () =>
+  salvarModal("sup", { responsavel: "Beto", responsavelEmail: "beto" + D }));
+caso("sup salva o modal do card ligado com responsavel de fora da MIGRACAO", false, () =>
+  salvarModal("sup", { responsavel: "Carla", responsavelEmail: "carla" + D }));
 
 // ---- Card avulso nao se liga a projeto existente ----
 caso("criar card com levantamentoId de projeto existente", false, () =>

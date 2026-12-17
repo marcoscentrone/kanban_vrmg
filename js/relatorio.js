@@ -116,6 +116,8 @@ function mapCard(d, situacao) {
     criadoPor: (dados.criadoPor || "").toLowerCase(),
     criadoEm: dados.criadoEm || null,
     finalizadoEm: dados.finalizadoEm || null,
+    // Projeto do Levantamento ligado ("" = card sem projeto, como sempre).
+    levantamentoId: typeof dados.levantamentoId === "string" ? dados.levantamentoId : "",
     situacao
   };
 }
@@ -336,6 +338,12 @@ async function restaurarCard(card) {
   const idFinal = dep ? colunasDe(dep).slice(-1)[0].id : "";
   const finalizadoEmNovo = card.coluna === idFinal ? serverTimestamp() : null;
 
+  // Card ligado a um projeto do Levantamento: reabre o projeto no mesmo lote.
+  if (card.levantamentoId) {
+    await restaurarCardLigado(card, colArquivo, idFinal);
+    return;
+  }
+
   try {
     const lote = writeBatch(db);
     lote.set(doc(db, COLECAO_CARDS, card.id), {
@@ -361,6 +369,29 @@ async function restaurarCard(card) {
   } catch (e) {
     console.error("[relatorio] falha ao restaurar:", e);
     setStatus("Não foi possível restaurar a tarefa.", true);
+  }
+}
+
+// Restaurar um card ligado: card de volta, arquivo apagado e projeto reaberto
+// (situacao 1), tudo num lote (levantamento/js/operacoes.js). Os modulos do
+// Levantamento so carregam aqui, para o relatorio nao depender deles.
+async function restaurarCardLigado(card, colArquivo, idFinal) {
+  try {
+    const [{ opsReabrir }, { executarOps }] = await Promise.all([
+      import("../levantamento/js/operacoes.js"),
+      import("../levantamento/js/executar.js")
+    ]);
+    await executarOps(db, opsReabrir({
+      projetoId: card.levantamentoId, cardArquivado: card, colArquivo, colunaFinalId: idFinal,
+      col: { cards: COLECAO_CARDS, finalizados: COLECAO_FINALIZADOS, cancelados: COLECAO_CANCELADOS }
+    }));
+    registrarRestauracao(card, { email: usuario.email, nome: nomeDoEmail(usuario.email) });
+    setStatus(`"${card.titulo}" voltou para o quadro e o projeto do Levantamento foi reaberto.`);
+  } catch (e) {
+    console.error("[relatorio] falha ao restaurar card ligado:", e);
+    setStatus(e && e.code === "permission-denied"
+      ? "Não foi possível restaurar: a tarefa está ligada a um projeto do Levantamento que você não edita."
+      : "Não foi possível restaurar a tarefa.", true);
   }
 }
 

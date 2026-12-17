@@ -17,7 +17,7 @@ import {
   COLECAO_FINALIZADOS, COLECAO_CANCELADOS
 } from "./firebase-config.js";
 import { protegerPagina, montarBarraUsuario } from "./auth.js";
-import { COLUNAS_PADRAO, lerColunas, colunasDe } from "./colunas.js";
+import { COLUNAS_PADRAO, lerColunas, colunasDe, idColunaFinal } from "./colunas.js";
 import {
   registrarCriacao, registrarExclusao, registrarEdicao,
   registrarEstadoSubtarefa, registrarMovimento,
@@ -45,6 +45,26 @@ import {
   serverTimestamp,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { dadosParaArquivo } from "./arquivo.js";
+
+// Card ligado a um projeto do Levantamento (levantamentoId): finalizar,
+// cancelar e trocar o responsavel levam o projeto junto, no mesmo lote.
+// Os modulos do Levantamento so carregam quando um card ligado precisa deles:
+// o quadro dos cards sem projeto nao depende deles para abrir.
+let modulosLevantamento = null;
+function carregarLevantamento() {
+  if (!modulosLevantamento) {
+    modulosLevantamento = Promise.all([
+      import("../levantamento/js/modelo.js"),
+      import("../levantamento/js/negocio.js"),
+      import("../levantamento/js/operacoes.js"),
+      import("../levantamento/js/executar.js"),
+      import("../levantamento/js/dados.js")
+    ]).then(([modelo, negocio, operacoes, executar, dados]) => ({ ...modelo, ...negocio, ...operacoes, ...executar, ...dados }))
+      .catch((e) => { modulosLevantamento = null; throw e; });
+  }
+  return modulosLevantamento;
+}
 
 /* --------------------------------------------------------------------------
    1. Configuracao do quadro
@@ -413,7 +433,9 @@ function escutarQuadro() {
           criadoPor: (dados.criadoPor || "").toLowerCase(),
           subtarefas: lerSubtarefas(dados),
           criadoEm: dados.criadoEm || null,
-          atualizadoEm: dados.atualizadoEm || null
+          atualizadoEm: dados.atualizadoEm || null,
+          // Projeto do Levantamento ligado ("" = card sem projeto, como sempre).
+          levantamentoId: typeof dados.levantamentoId === "string" ? dados.levantamentoId : ""
         };
       });
 
@@ -1048,6 +1070,8 @@ function abrirModal(colunaId, cardId) {
     // Dono, responsavel ou admin alteram tudo; os demais so visualizam.
     const alteravel = podeAlterar(card);
     setModalSomenteLeitura(!alteravel);
+    // Card ligado a um projeto do Levantamento nao muda de departamento.
+    if (card.levantamentoId) $("fDepartamento").disabled = true;
     $("modalTitle").textContent = alteravel ? "Editar tarefa" : "Ver tarefa (somente leitura)";
     configurarBotaoSaida(card, alteravel);
     $("hintDono").textContent = !alteravel
@@ -1365,6 +1389,14 @@ async function salvarTarefa() {
     atualizadoEm: serverTimestamp()
   };
 
+  // Card ligado a um projeto do Levantamento: caminho proprio (o projeto vai
+  // junto quando o responsavel muda). Card sem projeto segue abaixo, como sempre.
+  const cardLigado = editando.cardId ? cardPorId(editando.cardId) : null;
+  if (cardLigado && cardLigado.levantamentoId) {
+    await salvarCardLigado(cardLigado, dados, subtarefas);
+    return;
+  }
+
   const btn = $("saveBtn");
   btn.disabled = true;
 
@@ -1398,24 +1430,8 @@ async function salvarTarefa() {
   }
 }
 
-// Campos do card copiados para a colecao de arquivo.
-function dadosParaArquivo(card) {
-  return {
-    titulo: card.titulo || "",
-    descricao: card.descricao || "",
-    coluna: card.coluna || "",
-    departamento: card.departamento || "",
-    responsavel: card.responsavel || "",
-    responsavelEmail: card.responsavelEmail || "",
-    prioridade: card.prioridade || "media",
-    inicioPrevisto: card.inicioPrevisto || "",
-    fimPrevisto: card.fimPrevisto || "",
-    finalizadoEm: card.finalizadoEm || null,
-    criadoPor: card.criadoPor || "",
-    criadoEm: card.criadoEm || null,
-    subtarefas: card.subtarefas || []
-  };
-}
+// Campos do card copiados para a colecao de arquivo: dadosParaArquivo, em
+// js/arquivo.js (compartilhado com o Levantamento).
 
 // Move a tarefa de kanban_cards para uma colecao de arquivo, num lote atomico:
 // ou grava o arquivo e apaga do quadro, ou nada acontece.
@@ -1438,6 +1454,7 @@ async function finalizarTarefa() {
     erroModal.textContent = "Só o dono, o responsável, o supervisor ou um administrador pode finalizar esta tarefa.";
     return;
   }
+  if (card.levantamentoId) { await finalizarCardLigado(card); return; }
   if (!confirm(`Finalizar a tarefa "${card.titulo}"?\n\nEla sai do quadro e passa a aparecer só no relatório.`)) return;
   try {
     await arquivarTarefa(card, COLECAO_FINALIZADOS, "finalizado");
@@ -1456,6 +1473,7 @@ async function cancelarTarefa() {
     erroModal.textContent = "Só o dono, o responsável, o supervisor ou um administrador pode excluir esta tarefa.";
     return;
   }
+  if (card.levantamentoId) { await cancelarCardLigado(card); return; }
   if (!confirm(`Excluir a tarefa "${card.titulo}"?\n\nEla sai do quadro e fica registrada como cancelada no relatório.`)) return;
   try {
     await arquivarTarefa(card, COLECAO_CANCELADOS, "cancelado");
@@ -1464,6 +1482,159 @@ async function cancelarTarefa() {
   } catch (e) {
     console.error("[kanban] falha ao cancelar:", e);
     erroModal.textContent = "Erro ao excluir. Tente novamente.";
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9b. Card ligado a um projeto do Levantamento (levantamentoId)
+   --------------------------------------------------------------------------
+   Finalizar, cancelar e trocar o responsavel mudam card e projeto no MESMO
+   lote (as regras exigem). As listas de gravacao vem de
+   levantamento/js/operacoes.js. Cards sem projeto nunca passam por aqui.
+   -------------------------------------------------------------------------- */
+
+const COL_KANBAN = { cards: COLECAO_CARDS, finalizados: COLECAO_FINALIZADOS, cancelados: COLECAO_CANCELADOS };
+const MSG_RESP_LIGADO = "Card ligado a um projeto do Levantamento precisa de um responsável da MIGRACAO.";
+
+// Le o projeto do card. Sem permissao (ou sem projeto), avisa no modal e
+// devolve null. verbo: "finalizar" ou "excluir".
+async function lerProjetoLigado(lev, card, verbo) {
+  let projeto;
+  try {
+    projeto = await lev.lerProjeto(db, card.levantamentoId);
+  } catch (e) {
+    if (e && e.code === "permission-denied") {
+      erroModal.textContent = `Você não pode ${verbo} esta tarefa: ela está ligada a um projeto do Levantamento que você não edita.`;
+      return null;
+    }
+    throw e;
+  }
+  if (!projeto) {
+    erroModal.textContent = "O projeto do Levantamento ligado a esta tarefa não foi encontrado.";
+    return null;
+  }
+  return projeto;
+}
+
+// Lista as pendencias no modal, uma por linha.
+function mostrarPendencias(pendencias) {
+  const MAX = 15;
+  erroModal.textContent = "Não é possível finalizar: o projeto do Levantamento ainda tem pendências.";
+  const linhas = pendencias.slice(0, MAX);
+  if (pendencias.length > MAX) linhas.push(`… e mais ${pendencias.length - MAX}`);
+  for (const texto of linhas) {
+    const div = document.createElement("div");
+    div.textContent = "• " + texto;
+    erroModal.appendChild(div);
+  }
+}
+
+// Id novo para o registro de auditoria do Levantamento (gravado no lote).
+function novoIdAuditoriaLev(lev) {
+  return doc(collection(db, `${lev.RAIZ}/${lev.colecao("auditoria")}`)).id;
+}
+
+async function finalizarCardLigado(card) {
+  const btn = $("deleteBtn");
+  btn.disabled = true;
+  erroModal.textContent = "";
+  try {
+    const lev = await carregarLevantamento();
+    const projeto = await lerProjetoLigado(lev, card, "finalizar");
+    if (!projeto) return;
+
+    const [{ itens, subitens }, catalogo] = await Promise.all([
+      lev.lerItensDoProjeto(db, card.levantamentoId),
+      lev.lerCatalogo(db)
+    ]);
+    const dep = DEPARTAMENTOS_FULL.find((d) => d.nome === card.departamento);
+    const pendencias = lev.pendenciasFinalizacao({
+      subtarefas: card.subtarefas, itens, subitens, catalogo,
+      colunaCard: card.coluna, colunaFinal: idColunaFinal(colunasDe(dep))
+    });
+    if (pendencias.length) { mostrarPendencias(pendencias); return; }
+
+    if (!confirm(`Finalizar a tarefa "${card.titulo}"?\n\nEla sai do quadro e passa a aparecer só no relatório.\nO projeto do Levantamento também será concluído.`)) return;
+    await lev.executarOps(db, lev.opsFinalizar({
+      projetoId: card.levantamentoId, projeto, card,
+      auditId: novoIdAuditoriaLev(lev), usuario: quemSouEu(), col: COL_KANBAN
+    }));
+    registrarFinalizacao(card, quemSouEu());
+    fecharModal();
+  } catch (e) {
+    console.error("[kanban] falha ao finalizar card ligado:", e);
+    erroModal.textContent = "Erro ao finalizar. Tente novamente.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function cancelarCardLigado(card) {
+  const btn = $("deleteBtn");
+  btn.disabled = true;
+  erroModal.textContent = "";
+  try {
+    const lev = await carregarLevantamento();
+    const projeto = await lerProjetoLigado(lev, card, "excluir");
+    if (!projeto) return;
+
+    if (!confirm(`Excluir a tarefa "${card.titulo}"?\n\nEla sai do quadro e fica registrada como cancelada no relatório.\nO projeto do Levantamento também será cancelado.`)) return;
+    await lev.executarOps(db, lev.opsCancelar({
+      projetoId: card.levantamentoId, projeto, card,
+      auditId: novoIdAuditoriaLev(lev), usuario: quemSouEu(), col: COL_KANBAN
+    }));
+    registrarCancelamento(card, quemSouEu());
+    fecharModal();
+  } catch (e) {
+    console.error("[kanban] falha ao cancelar card ligado:", e);
+    erroModal.textContent = "Erro ao excluir. Tente novamente.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Salvar o modal de um card ligado. dadosModal: os campos que salvarTarefa
+// montou (ja validados). Responsavel vazio ou de fora da MIGRACAO e recusado;
+// trocado, vai para o projeto no mesmo lote do card.
+async function salvarCardLigado(card, dadosModal, subtarefas) {
+  const { atualizadoEm, ...dados } = dadosModal;
+
+  if (dados.departamento !== card.departamento) {
+    erroModal.textContent = "Card ligado a um projeto do Levantamento não muda de departamento.";
+    return;
+  }
+
+  const btn = $("saveBtn");
+  btn.disabled = true;
+  try {
+    const lev = await carregarLevantamento();
+
+    // Mesmo nome de antes: o responsavel nao mudou (mantem o e-mail gravado).
+    const mesmo = !!dados.responsavel
+      && dados.responsavel.toLowerCase() === (card.responsavel || "").trim().toLowerCase();
+    if (mesmo) {
+      dados.responsavel = card.responsavel;
+      dados.responsavelEmail = card.responsavelEmail;
+    }
+    const pessoa = PESSOAS.find((p) => p.email === dados.responsavelEmail);
+    const daMigracao = mesmo
+      ? !!card.responsavelEmail
+      : !!(pessoa && (pessoa.departamentos || []).includes(lev.DEPARTAMENTO));
+    if (!dados.responsavel || !dados.responsavelEmail || !daMigracao) {
+      erroModal.textContent = MSG_RESP_LIGADO;
+      $("fAssignee").focus();
+      return;
+    }
+
+    const antes = { ...card };
+    await lev.executarOps(db, lev.opsSalvarCardLigado({ card, dados, col: COL_KANBAN }));
+    registrarEdicao(antes, { ...antes, ...dados, subtarefas }, quemSouEu(), nomeDaLista);
+    fecharModal();
+  } catch (e) {
+    console.error("[kanban] falha ao salvar card ligado:", e);
+    erroModal.textContent = "Erro ao salvar no Firestore. Verifique a conexão.";
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -1576,6 +1747,12 @@ setInterval(agendarRender, 60 * 60 * 1000);
 // tambem enquanto NENHUM administrador existir - senao o primeiro acesso nao
 // teria por onde entrar para se cadastrar.
 function mostrarAtalhoAdmin(logado) {
+  // Link para o Levantamento: so para admin e quem e da MIGRACAO.
+  const linkLev = $("linkLevantamento");
+  if (linkLev && (logado.permissao.admin || (logado.permissao.departamentos || []).includes("MIGRACAO"))) {
+    linkLev.style.display = "";
+  }
+
   const link = $("linkAdmin");
   if (!link) return;
 

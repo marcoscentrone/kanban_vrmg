@@ -162,6 +162,19 @@ export function opsTrocarResponsavelCard({ card, novo, col }) {
   ];
 }
 
+// Salvar o modal do Kanban num card ligado: todos os campos do modal num unico
+// update do card; responsavel trocado leva o projeto junto, no mesmo lote.
+//   dados: campos do modal (sem atualizadoEm; este entra como AGORA).
+export function opsSalvarCardLigado({ card, dados, col }) {
+  const noCard = { ...dados, atualizadoEm: AGORA };
+  if ((dados.responsavelEmail || "") === (card.responsavelEmail || "")) {
+    return [update(`${col.cards}/${card.id}`, noCard)];
+  }
+  const novo = { email: dados.responsavelEmail, nome: dados.responsavel || "" };
+  return opsTrocarResponsavelCard({ card, novo, col }).map((op) =>
+    op.caminho === `${col.cards}/${card.id}` ? update(op.caminho, { ...op.dados, ...noCard }) : op);
+}
+
 // Apagar de verdade so existe para projeto aguardando liberacao (sem card).
 export function opsExcluirCadastrado({ projetoId, itemIds = [], subitemIds = [] }) {
   return [

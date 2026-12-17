@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AGORA, opsCriarProjeto, opsLiberar, opsEditarProjeto, opsFinalizar, opsCancelar,
-  opsReabrir, opsTrocarResponsavelCard, opsExcluirCadastrado
+  opsReabrir, opsTrocarResponsavelCard, opsExcluirCadastrado, opsSalvarCardLigado
 } from "../../levantamento/js/operacoes.js";
 import { dadosParaArquivo } from "../../js/arquivo.js";
 
@@ -145,4 +145,29 @@ test("dadosParaArquivo sem levantamentoId nao cria o campo", () => {
   const { levantamentoId, ...semLigacao } = card;
   assert.ok(!("levantamentoId" in dadosParaArquivo(semLigacao)));
   assert.equal(dadosParaArquivo(card).levantamentoId, "p1");
+});
+
+// Modal do Kanban num card ligado.
+const modal = {
+  titulo: "Migração - CLIENTE LTDA", descricao: "obs", departamento: "MIGRACAO",
+  responsavel: "Ana", responsavelEmail: "ana@x", prioridade: "alta",
+  subtarefas: [], inicioPrevisto: "", fimPrevisto: ""
+};
+
+test("salvar card ligado sem trocar responsavel: so o card", () => {
+  const ops = opsSalvarCardLigado({ card, dados: modal, col });
+  assert.deepEqual(ops, [{ tipo: "update", caminho: "kanban_cards/k1", dados: { ...modal, atualizadoEm: AGORA } }]);
+});
+
+test("salvar card ligado trocando responsavel: card uma vez + projeto, no mesmo lote", () => {
+  const ops = opsSalvarCardLigado({ card, dados: { ...modal, responsavel: "Beto", responsavelEmail: "beto@x" }, col });
+  assert.equal(ops.length, 2);
+  assert.deepEqual(ops[0], {
+    tipo: "update", caminho: "kanban_cards/k1",
+    dados: { ...modal, responsavel: "Beto", responsavelEmail: "beto@x", atualizadoEm: AGORA }
+  });
+  assert.deepEqual(ops[1], {
+    tipo: "update", caminho: `${P}/p1`,
+    dados: { responsavelEmail: "beto@x", responsavelNome: "Beto", atualizadoEm: AGORA }
+  });
 });
