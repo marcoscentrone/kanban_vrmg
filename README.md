@@ -326,6 +326,21 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
   mesma regra de leitura dos cards). Projeto sem responsável fica "aguardando
   liberação" e só a supervisão vê.
 
+### Passar tarefa para um colega (com aceite)
+
+- **Passar para…:** no card (Kanban) ou no projeto (Levantamento), o responsável,
+  a supervisão do departamento ou o admin escolhe um colega do **mesmo
+  departamento** e escreve o motivo (até 200 caracteres). O card mostra
+  "aguardando aceite" e continua com o responsável atual até a resposta; quem
+  pediu pode **Desistir**.
+- **Para aceitar (n):** o colega vê os pedidos no topo do quadro (e no bloco
+  "Para aceitar" da lista de Projetos). **Aceitar** troca o responsável do card e,
+  se o card for ligado a um projeto, do projeto junto; **Recusar** não muda nada.
+- Trocar o responsável direto, mudar o departamento, finalizar, cancelar ou
+  excluir com pedido aberto fecha o pedido no mesmo lote (desistida ou cancelada).
+- Tudo fica em `teste_kanban_transferencias` (histórico no card/projeto) e no
+  relatório de auditoria.
+
 ## Testes
 
 Os testes rodam no **emulador** do Firestore (projeto `demo-kanban`): nada vai
