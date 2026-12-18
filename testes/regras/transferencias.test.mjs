@@ -263,3 +263,14 @@ caso("carla consulta os cadastros da MIGRACAO", false, () =>
   como("carla").collection("kanban_acessos").where("departamentos", "array-contains-any", ["MIGRACAO"]).get());
 caso("ana le o cadastro do beto", true, () => como("ana").doc(`kanban_acessos/beto${D}`).get());
 caso("pend (sem departamento) le o cadastro da ana", false, () => como("pend").doc(`kanban_acessos/ana${D}`).get());
+
+// ---- Auditoria do Kanban: as linhas dos passos do pedido passam na regra atual ----
+import { linhasAuditoriaTransferencia } from "../../js/transferencias.js";
+const pedidoAud = { cardId: "t1", cardTitulo: "Migração - T1", departamento: "MIGRACAO",
+  deEmail: "ana" + D, paraEmail: "beto" + D, motivo: "ferias" };
+const auditar = (nome, acao) => aplicarOps(como(nome), linhasAuditoriaTransferencia(pedidoAud, acao).map((l, i) => ({
+  tipo: "set", caminho: `kanban_auditoria/aud-${acao}-${i}`,
+  dados: { ...l, porEmail: nome + D, porNome: nome, em: AGORA }
+})));
+caso("ana grava a auditoria do pedido", true, () => auditar("ana", "pediu_transf"));
+caso("beto grava as duas linhas do aceite", true, () => auditar("beto", "aceitou_transf"));

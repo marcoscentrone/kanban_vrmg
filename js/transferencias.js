@@ -73,3 +73,41 @@ export function opsFecharTransferencia({ pedidoId, cardId, status, usuario, col 
   if (cardId) ops.push(update(`${col.cards}/${cardId}`, { transferenciaId: "", atualizadoEm: AGORA }));
   return ops;
 }
+
+// ---- Apoio as telas (puro) ----
+
+// Cadastros (kanban_acessos) -> colegas de um departamento: [{ email, nome }].
+// O nome vem de fora (nomeDoEmail) para este modulo nao depender da tela.
+export function filtrarColegas(docs, departamento, nomeDe = (email) => email) {
+  const mapa = new Map();
+  for (const d of docs || []) {
+    const email = String(d.email || d.id || "").toLowerCase();
+    if (!email.includes("@") || !(d.departamentos || []).includes(departamento)) continue;
+    mapa.set(email, { email, nome: nomeDe(email) });
+  }
+  return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+}
+
+// array-contains-any aceita no maximo 30 valores.
+export function fatiar30(lista) {
+  return (lista || []).slice(0, 30);
+}
+
+// Linhas da auditoria do Kanban para um passo do pedido. responsavelEmail e
+// quem tinha a tarefa; no aceite, uma segunda linha para o novo responsavel
+// (cada um ve a trilha das proprias tarefas).
+export function linhasAuditoriaTransferencia(pedido, acao) {
+  const linha = {
+    tarefaId: pedido.cardId,
+    tarefaTitulo: pedido.cardTitulo || "",
+    departamento: pedido.departamento || "",
+    responsavelEmail: String(pedido.deEmail || "").toLowerCase(),
+    acao,
+    alvo: "responsavel",
+    campo: "responsavel",
+    de: pedido.deEmail || "",
+    para: acao === "pediu_transf" ? `${pedido.paraEmail} — ${pedido.motivo || ""}` : (pedido.paraEmail || "")
+  };
+  if (acao !== "aceitou_transf") return [linha];
+  return [linha, { ...linha, responsavelEmail: String(pedido.paraEmail || "").toLowerCase() }];
+}
