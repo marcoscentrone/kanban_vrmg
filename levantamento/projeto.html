@@ -47,11 +47,16 @@
       </div>
       <div class="lev-acoes">
         <button class="btn-ghost btn-sm" type="button" id="editarBtn">Editar</button>
+        <button class="btn-ghost btn-sm" type="button" id="passarBtn" style="display:none;">Passar para…</button>
         <button class="btn-primary btn-sm" type="button" id="finalizarBtn">Finalizar</button>
         <button class="link-btn" type="button" id="cancelarBtn">Cancelar projeto</button>
       </div>
     </div>
     <div class="lev-bloqueio" id="pendencias" style="display:none;"></div>
+    <div class="lev-transf" id="transfFaixa" style="display:none;">
+      <span id="transfTexto"></span>
+      <button class="link-btn" type="button" id="desistirBtn" style="display:none;">Desistir</button>
+    </div>
 
     <h4 class="lev-sec">Dados do levantamento</h4>
     <div class="lev-dados" id="pDados"></div>
@@ -62,6 +67,11 @@
     </div>
     <section id="abaAtividades"></section>
     <section id="abaItens" style="display:none;"></section>
+
+    <details class="lev-historico" id="historicoBox" style="display:none;">
+      <summary>Histórico de transferências</summary>
+      <div id="historicoCorpo" class="lev-vazio">Carregando…</div>
+    </details>
   </main>
 </div>
 
@@ -110,6 +120,23 @@
       <div style="display:flex; gap:8px; margin-left:auto;">
         <button class="btn-ghost" type="button" id="fecharEditar">Cancelar</button>
         <button class="btn-primary" type="button" id="salvarEditar">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayPassar">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloPassar">
+    <h2 id="tituloPassar">Passar o projeto para…</h2>
+    <p class="sub">O colega precisa aceitar. Até lá, o projeto e o card continuam com o responsável atual.</p>
+    <div class="field"><label for="pColega">Colega</label><select id="pColega"></select></div>
+    <div class="field"><label for="pMotivo">Motivo</label><textarea id="pMotivo" rows="3" maxlength="200"></textarea></div>
+    <div class="modal-error" id="erroPassar"></div>
+    <div class="modal-actions">
+      <span></span>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-ghost" type="button" id="fecharPassar">Cancelar</button>
+        <button class="btn-primary" type="button" id="enviarPassar">Enviar pedido</button>
       </div>
     </div>
   </div>

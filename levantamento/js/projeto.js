@@ -15,6 +15,7 @@ import { ESTADO_INFO, lerSubtarefas } from "../../js/subtarefas.js";
 import { colunasDe, idColunaFinal } from "../../js/colunas.js";
 import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.js";
 import { linkDoQuadro } from "../../js/filtros-url.js";
+import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
 import {
   escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
@@ -435,7 +436,9 @@ async function salvarEditar() {
     return;
   }
 
-  const ops = opsEditarProjeto({ projetoId, antes, depois, col });
+  const pedidoJunto = comPedidoNaEdicao(opsEditarProjeto({ projetoId, antes, depois, col }), depois);
+  if (pedidoJunto.erro) { erroEl.textContent = pedidoJunto.erro; return; }
+  const ops = pedidoJunto.ops;
   const senha = $("eSenha").value;
   if (senha !== est.senha) ops.push({ tipo: "set", caminho: caminhoSenha(projetoId), dados: { valor: senha, atualizadoEm: AGORA } });
 
@@ -443,6 +446,7 @@ async function salvarEditar() {
   btn.disabled = true;
   try {
     await executarOps(db, ops);
+    pedidoJunto.aposGravar();
     est.senha = senha;
   } catch (e) {
     console.error("[levantamento] falha ao salvar o projeto:", e);
@@ -507,12 +511,14 @@ async function fechar(tipo, botao) {
     const pergunta = finalizar
       ? `Finalizar o projeto "${nome}"?\n\nO card sai do quadro e vai para os finalizados.`
       : `Cancelar o projeto "${nome}"?\n\nO card sai do quadro e vai para os cancelados.`;
-    if (!confirm(pergunta)) return;
+    if (!confirm(pergunta + (card.transferenciaId ? "\n\nO pedido de transferência aberto será cancelado." : ""))) return;
     const args = {
       projetoId, projeto: est.projeto, card, auditId: novoId(`${RAIZ}/${colecao("auditoria")}`),
       usuario: usuarioAtual(), col
     };
-    await executarOps(db, finalizar ? opsFinalizar(args) : opsCancelar(args));
+    const comPedido = comPedidoAoFechar(finalizar ? opsFinalizar(args) : opsCancelar(args), card);
+    await executarOps(db, comPedido.ops);
+    comPedido.aposGravar();
     if (finalizar) registrarFinalizacao(card, usuarioAtual()); else registrarCancelamento(card, usuarioAtual());
     est.marcarPend = false;
     await cardAtual();
@@ -535,6 +541,7 @@ function renderTudo() {
   renderDados();
   renderAtividades();
   renderItens();
+  renderTransferencia();
 }
 
 // Card do quadro em tempo real; fora do quadro (arquivo), uma leitura.
@@ -560,6 +567,7 @@ function abrirAba(nome) {
 
 document.querySelectorAll(".lev-abas button").forEach((b) => b.addEventListener("click", () => abrirAba(b.dataset.aba)));
 $("editarBtn").addEventListener("click", abrirEditar);
+iniciarTransferencias(est);
 $("fecharEditar").addEventListener("click", fecharEditar);
 $("salvarEditar").addEventListener("click", salvarEditar);
 $("finalizarBtn").addEventListener("click", (ev) => fechar("finalizar", ev.currentTarget));

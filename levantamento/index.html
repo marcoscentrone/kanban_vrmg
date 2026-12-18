@@ -40,6 +40,14 @@
   <div class="status-line" id="statusLine">Carregando projetos…</div>
 
   <div id="conteudo" style="display:none;">
+    <section class="lev-bloco aceitar" id="blocoAceitar" style="display:none;">
+      <h2>Projetos para você aceitar <span class="n" id="nAceitar">0</span></h2>
+      <p class="sub">Um colega quer passar estes projetos para você. Ao aceitar, o projeto e o card passam a ser seus.</p>
+      <table class="lev-tabela">
+        <thead><tr><th>Projeto</th><th>De</th><th>Motivo</th><th>Início</th><th>Previsão</th><th></th></tr></thead>
+        <tbody id="corpoAceitar"></tbody>
+      </table>
+    </section>
     <section class="lev-bloco espera" id="blocoEspera" style="display:none;">
       <h2>Cadastrados — aguardando liberação <span class="n" id="nEspera">0</span></h2>
       <p class="sub">Ainda não estão com ninguém. Ao liberar, o projeto vai para o responsável escolhido e o card aparece no Kanban dele.</p>
@@ -101,5 +109,6 @@
 
 <script type="module" src="js/lista.js"></script>
 <script type="module" src="js/novo.js"></script>
+<script type="module" src="js/aceitar.js"></script>
 </body>
 </html>

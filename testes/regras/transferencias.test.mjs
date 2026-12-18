@@ -330,3 +330,23 @@ caso("excluir o card ligado t5 (opsCancelar) com pedido aberto", true, () => {
   const ops = opsCancelar({ projetoId: "p5", projeto: projetoBase({ kanbanCardId: "t5" }), card: T5, auditId: db.collection("levantamento/dados/auditoria").doc().id, usuario: pessoa("ana"), col });
   return aplicarOps(db, comPedidoFechado(ops, { pedidoId: "x5", cardId: "t5", status: "cancelada", usuario: pessoa("ana"), col }));
 });
+
+// ---- Lotes exatos das telas do Levantamento (Task 5) ----
+import { opsEditarProjeto } from "../../levantamento/js/operacoes.js";
+
+const P5 = projetoBase({ responsavelEmail: "ana" + D, responsavelNome: "Ana", criadoPor: "sup" + D, kanbanCardId: "t5" });
+caso("levantamento: ana finaliza p5 pela tela (comPedidoFechado) com pedido aberto", true, () => {
+  const db = como("ana");
+  const ops = opsFinalizar({ projetoId: "p5", projeto: P5, card: T5, auditId: db.collection("levantamento/dados/auditoria").doc().id, usuario: pessoa("ana"), col });
+  return aplicarOps(db, comPedidoFechado(ops, { pedidoId: "x5", cardId: "t5", status: "cancelada", usuario: pessoa("ana"), col }));
+});
+const editarP5 = (nome, fechaPedido) => {
+  const depois = { ...P5, responsavelEmail: "beto" + D, responsavelNome: "Beto" };
+  const ops = opsEditarProjeto({ projetoId: "p5", antes: P5, depois, col });
+  const status = statusFechamentoJunto({ ...X5, id: "x5" }, { email: nome + D, permissao: PERM[nome] });
+  return aplicarOps(como(nome), fechaPedido
+    ? comPedidoFechado(ops, { pedidoId: "x5", cardId: "t5", status, usuario: pessoa(nome), col })
+    : ops);
+};
+caso("levantamento: sup edita p5 trocando o responsavel e cancela o pedido no lote", true, () => editarP5("sup", true));
+caso("levantamento: sup edita p5 trocando o responsavel sem fechar o pedido", false, () => editarP5("sup", false));
