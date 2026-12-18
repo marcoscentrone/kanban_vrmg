@@ -273,7 +273,7 @@ const auditar = (nome, acao) => aplicarOps(como(nome), linhasAuditoriaTransferen
   dados: { ...l, porEmail: nome + D, porNome: nome, em: AGORA }
 })));
 caso("ana grava a auditoria do pedido", true, () => auditar("ana", "pediu_transf"));
-caso("beto grava as duas linhas do aceite", true, () => auditar("beto", "aceitou_transf"));
+caso("beto grava a linha do aceite", true, () => auditar("beto", "aceitou_transf"));
 
 // ---- Lotes exatos das telas do Kanban (Task 4): comPedidoFechado ----
 import { comPedidoFechado, statusFechamentoJunto } from "../../js/transferencias.js";

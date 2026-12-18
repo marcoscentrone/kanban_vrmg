@@ -18,7 +18,7 @@
 
 import { db, COLECAO_AUDITORIA } from "./firebase-config.js";
 import { ESTADO_INFO } from "./subtarefas.js";
-import { linhasAuditoriaTransferencia } from "./transferencias.js";
+import { linhasAuditoriaTransferencia, textoTransferencia } from "./transferencias.js";
 import {
   collection, addDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
@@ -235,11 +235,11 @@ export function descrever(reg) {
     case "sub_del":    return `removeu a etapa "${reg.de}"`;
     case "sub_nome":   return `renomeou a etapa "${reg.de}" para "${reg.para}"`;
     case "sub_estado": return `marcou a etapa "${reg.campo}" como ${reg.para}`;
-    case "pediu_transf":    return `pediu para passar a tarefa de ${reg.de} para ${reg.para}`;
-    case "aceitou_transf":  return `aceitou a tarefa passada por ${reg.de}`;
-    case "recusou_transf":  return `recusou a tarefa passada por ${reg.de}`;
-    case "desistiu_transf": return `desistiu de passar a tarefa para ${reg.para}`;
-    case "cancelou_transf": return `cancelou o pedido de passar a tarefa para ${reg.para}`;
+    case "pediu_transf":
+    case "aceitou_transf":
+    case "recusou_transf":
+    case "desistiu_transf":
+    case "cancelou_transf": return textoTransferencia(reg);
     case "alterou":
       if (!reg.de) return `preencheu ${rotuloCampo} com "${reg.para}"`;
       if (!reg.para) return `limpou ${rotuloCampo} (era "${reg.de}")`;

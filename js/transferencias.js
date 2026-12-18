@@ -181,6 +181,26 @@ export function linhasAuditoriaTransferencia(pedido, acao) {
     de: pedido.deEmail || "",
     para: acao === "pediu_transf" ? `${pedido.paraEmail} — ${pedido.motivo || ""}` : (pedido.paraEmail || "")
   };
-  if (acao !== "aceitou_transf") return [linha];
-  return [linha, { ...linha, responsavelEmail: String(pedido.paraEmail || "").toLowerCase() }];
+  // O aceite fica no nome de quem aceitou (o novo responsavel): uma linha so.
+  if (acao === "aceitou_transf") linha.responsavelEmail = String(pedido.paraEmail || "").toLowerCase();
+  return [linha];
+}
+
+// Na tela da auditoria mostra so o nome antes do @ (o e-mail inteiro continua gravado).
+const antesDoArroba = (email) => String(email || "").split("@")[0];
+
+export function textoTransferencia(reg) {
+  switch (reg.acao) {
+    case "pediu_transf": {
+      const texto = String(reg.para || "");
+      const i = texto.indexOf(" — ");
+      const para = i < 0 ? antesDoArroba(texto) : antesDoArroba(texto.slice(0, i)) + texto.slice(i);
+      return `pediu para passar a tarefa de ${antesDoArroba(reg.de)} para ${para}`;
+    }
+    case "aceitou_transf":  return `aceitou a tarefa passada por ${antesDoArroba(reg.de)}`;
+    case "recusou_transf":  return `recusou a tarefa passada por ${antesDoArroba(reg.de)}`;
+    case "desistiu_transf": return `desistiu de passar a tarefa para ${antesDoArroba(reg.para)}`;
+    case "cancelou_transf": return `cancelou o pedido de passar a tarefa para ${antesDoArroba(reg.para)}`;
+    default: return null;
+  }
 }

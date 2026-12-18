@@ -99,11 +99,24 @@ test("auditoria: pedido leva o motivo; responsavelEmail e quem tinha a tarefa", 
     acao: "pediu_transf", alvo: "responsavel", campo: "responsavel", de: "ana@x.com", para: "beto@x.com — ferias" });
 });
 
-test("auditoria: aceite grava duas linhas (uma para cada responsavel)", () => {
+test("auditoria: aceite grava uma linha so, no nome do novo responsavel", () => {
   const linhas = linhasAuditoriaTransferencia(pedidoAud, "aceitou_transf");
-  assert.deepEqual(linhas.map((l) => l.responsavelEmail), ["ana@x.com", "beto@x.com"]);
-  assert.equal(linhas[1].para, "beto@x.com");
+  assert.equal(linhas.length, 1);
+  assert.equal(linhas[0].responsavelEmail, "beto@x.com");
+  assert.equal(linhas[0].de, "ana@x.com");
   assert.equal(linhasAuditoriaTransferencia(pedidoAud, "recusou_transf").length, 1);
+});
+
+import { textoTransferencia } from "../../js/transferencias.js";
+test("auditoria: texto da transferencia mostra so o nome antes do @", () => {
+  assert.equal(textoTransferencia({ acao: "pediu_transf", de: "ruan.esteves@vr.com.br", para: "marcos@vr.com.br — ferias da ana@x.com" }),
+    "pediu para passar a tarefa de ruan.esteves para marcos — ferias da ana@x.com");
+  assert.equal(textoTransferencia({ acao: "aceitou_transf", de: "ruan.esteves@vr.com.br", para: "marcos@vr.com.br" }),
+    "aceitou a tarefa passada por ruan.esteves");
+  assert.equal(textoTransferencia({ acao: "recusou_transf", de: "a@x.com" }), "recusou a tarefa passada por a");
+  assert.equal(textoTransferencia({ acao: "desistiu_transf", para: "b@x.com" }), "desistiu de passar a tarefa para b");
+  assert.equal(textoTransferencia({ acao: "cancelou_transf", para: "b@x.com" }), "cancelou o pedido de passar a tarefa para b");
+  assert.equal(textoTransferencia({ acao: "alterou" }), null);
 });
 
 // ---- Apoio as telas do Kanban (Task 4) ----
