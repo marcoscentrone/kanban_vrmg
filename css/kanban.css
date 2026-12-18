@@ -311,6 +311,10 @@ a.btn-ghost{text-decoration:none; display:inline-block;}
 }
 .tag-lev:hover{background:var(--vr-orange-dark); border-color:var(--vr-orange-dark);}
 /* Card pedido pelo link do Levantamento (some em 2 s). */
+/* Card ligado: departamento e Levantamento lado a lado, um pouco menores. */
+.task-tags.com-lev{flex-wrap:nowrap; gap:4px;}
+.task-tags.com-lev .tag-dept,
+.task-tags.com-lev .tag-lev{font-size:9px; letter-spacing:0.3px; padding:1px 5px; white-space:nowrap;}
 .task-card.destaque{box-shadow:0 0 0 3px var(--vr-orange); transition:box-shadow .3s;}
 .tag-dept{
   font-size:10px;

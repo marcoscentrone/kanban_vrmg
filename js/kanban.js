@@ -723,7 +723,7 @@ function renderCard(col, card) {
     <div class="task-title">${escapeHtml(card.titulo)}</div>
     ${card.descricao ? `<div class="task-desc">${escapeHtml(card.descricao)}</div>` : ""}
     ${card.departamento || card.levantamentoId
-      ? `<div class="task-tags">${card.departamento ? `<span class="tag-dept">${escapeHtml(card.departamento)}</span>` : ""}${card.levantamentoId
+      ? `<div class="task-tags${card.levantamentoId ? " com-lev" : ""}">${card.departamento ? `<span class="tag-dept">${escapeHtml(card.departamento)}</span>` : ""}${card.levantamentoId
           ? `<a class="tag-lev" href="levantamento/projeto.html?id=${encodeURIComponent(card.levantamentoId)}" draggable="false" title="Abrir o projeto no Levantamento">Levantamento</a>`
           : ""}</div>`
       : ""}
