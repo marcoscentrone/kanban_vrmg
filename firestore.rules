@@ -1083,6 +1083,14 @@ service cloud.firestore {
           || request.resource.data.get('transferenciaId', '') == '';
       }
 
+      // Com pedido aberto, o departamento do card so muda fechando o pedido no
+      // mesmo lote (senao o pedido ficaria preso ao departamento antigo).
+      function deptoComPedidoOk() {
+        return request.resource.data.get('departamento', '') == resource.data.get('departamento', '')
+          || resource.data.get('transferenciaId', '') == ''
+          || request.resource.data.get('transferenciaId', '') == '';
+      }
+
       // Aceite: o colega do pedido pendente muda SO o responsavel (para si) e
       // limpa o pedido, com o pedido 'aceita' no mesmo lote. Ele nao precisa
       // ler o card antes. A regra do pedido confere o departamento dele.
@@ -1122,7 +1130,7 @@ service cloud.firestore {
             && vinculoLevantamentoOk()
             && (podeMexer() || pegarParaMim())
             && responsavelLigadoOk()
-            && transferenciaIdOk() && trocaComPedidoOk())
+            && transferenciaIdOk() && trocaComPedidoOk() && deptoComPedidoOk())
         || (doDominio() && aceiteDoPedido() && responsavelLigadoOk())
         || (doDominio() && soFechaPedido());
       allow delete: if souDono()
@@ -1165,6 +1173,13 @@ service cloud.firestore {
               && c.get('responsavelEmail', '') in [meuEmail(), '']);
       }
 
+      // O retrato do card no pedido e fiel ao card ANTES do lote (o colega
+      // decide pelo pedido, sem ler o card). Ausente ou null no card = ''.
+      function igualAoCard(d, campo, antes, campoCard) {
+        let v = antes.get(campoCard, '');
+        return d[campo] == v || (d[campo] == '' && v == null);
+      }
+
       // Pedido novo: pendente, por quem pode mexer no card (responsavel,
       // supervisor do departamento ou admin), com o card SEM pedido antes do
       // lote e apontando para este pedido depois. O colega e do departamento
@@ -1179,7 +1194,11 @@ service cloud.firestore {
           && textoAte(d, 'cardTitulo', 200) && textoAte(d, 'deNome', 60) && textoAte(d, 'paraNome', 60)
           && textoAte(d, 'inicioPrevisto', 30) && textoAte(d, 'fimPrevisto', 30)
           && d.departamento == dep
-          && d.levantamentoId == antes.get('levantamentoId', '')
+          && igualAoCard(d, 'cardTitulo', antes, 'titulo')
+          && igualAoCard(d, 'inicioPrevisto', antes, 'inicioPrevisto')
+          && igualAoCard(d, 'fimPrevisto', antes, 'fimPrevisto')
+          && igualAoCard(d, 'deNome', antes, 'responsavel')
+          && igualAoCard(d, 'levantamentoId', antes, 'levantamentoId')
           && d.deEmail == antes.get('responsavelEmail', '') && d.deEmail != ''
           && d.paraEmail is string && d.paraEmail.size() <= 120 && d.paraEmail != d.deEmail
           && antes.get('transferenciaId', '') == ''

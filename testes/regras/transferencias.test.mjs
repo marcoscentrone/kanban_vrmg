@@ -111,6 +111,21 @@ caso("pedido em nome de outra pessoa (pedidoPor falso)", false, () => {
   const ops = opsPedirTransferencia({ pedidoId: novoId(db), card: T1, para: pessoa("beto"), motivo: "x", usuario: pessoa("sup"), col });
   return aplicarOps(db, ops);
 });
+// O retrato do card no pedido e fiel ao card (o colega decide pelo pedido).
+const pedirAlterado = (alterar) => {
+  const db = como("ana");
+  const ops = opsPedirTransferencia({ pedidoId: novoId(db), card: T1, para: pessoa("beto"), motivo: "x", usuario: pessoa("ana"), col });
+  Object.assign(ops[0].dados, alterar);
+  return aplicarOps(db, ops);
+};
+caso("pedido com o titulo de outro card", false, () => pedirAlterado({ cardTitulo: "Tarefa t2" }));
+caso("pedido com fimPrevisto diferente do card", false, () => pedirAlterado({ fimPrevisto: "2027-12-31" }));
+caso("pedido com inicioPrevisto diferente do card", false, () => pedirAlterado({ inicioPrevisto: "2026-01-01" }));
+caso("pedido com deNome diferente do card", false, () => pedirAlterado({ deNome: "Outra" }));
+caso("pedido de card antigo com datas null (viram '')", true, async () => {
+  await semearDocs(env, { "kanban_cards/t1": { ...semId(T1), inicioPrevisto: null, fimPrevisto: null } });
+  return pedir("ana", { ...T1, inicioPrevisto: null, fimPrevisto: null }, "beto");
+});
 caso("card aponta para pedido inexistente", false, () =>
   como("ana").doc("kanban_cards/t1").update({ transferenciaId: "nao-existe" }));
 caso("card nasce com transferenciaId", false, () =>
@@ -207,6 +222,17 @@ const finalizarT5 = (nome, fechaPedido) => {
 };
 caso("ana finaliza o projeto p5 (card t5 com pedido aberto) e fecha o pedido", true, () => finalizarT5("ana", true));
 caso("ana finaliza o projeto p5 sem fechar o pedido", false, () => finalizarT5("ana", false));
+
+// ---- Departamento travado com pedido aberto ----
+caso("ana muda o departamento de t4 com o pedido aberto sem fechar", false, () =>
+  como("ana").doc("kanban_cards/t4").update({ departamento: "COMERCIAL" }));
+caso("ana muda o departamento de t4 e desiste do pedido no lote", true, () =>
+  aplicarOps(como("ana"), [
+    { tipo: "update", caminho: "kanban_cards/t4", dados: { departamento: "COMERCIAL", transferenciaId: "", atualizadoEm: AGORA } },
+    ...opsFecharTransferencia({ pedidoId: "x4", cardId: null, status: "desistida", usuario: pessoa("ana"), col })
+  ]));
+caso("ana muda o departamento de t1 (sem pedido)", true, () =>
+  como("ana").doc("kanban_cards/t1").update({ departamento: "COMERCIAL" }));
 
 // ---- Card com pedido aberto continua editavel; card antigo como hoje ----
 caso("ana muda o titulo de t4 com o pedido aberto", true, () => como("ana").doc("kanban_cards/t4").update({ titulo: "Novo titulo" }));
