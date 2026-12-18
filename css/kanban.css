@@ -755,3 +755,66 @@ a.btn-ghost{text-decoration:none; display:inline-block;}
 /* Tarefa que o usuario so pode ver (nao e dono/responsavel/admin) */
 .task-card.so-leitura{cursor:default;}
 .task-card.so-leitura .sub{cursor:default;}
+
+/* ---------- Transferencia de responsavel com aceite ---------- */
+/* Selo no card: pedido aguardando o colega aceitar. */
+.tag-transf{
+  font-size:10px; font-weight:700; letter-spacing:0.3px;
+  color:var(--vr-black); background:var(--vr-amber); border:1px solid var(--vr-amber);
+  padding:2px 7px; border-radius:4px; white-space:nowrap;
+}
+/* Card ligado: os tres selos numa linha so; o de transferencia encolhe. */
+.task-tags.com-lev .tag-transf{
+  font-size:9px; letter-spacing:0; padding:1px 5px;
+  min-width:0; overflow:hidden; text-overflow:ellipsis;
+}
+
+/* Botao do topo "Para aceitar (n)": so aparece com pedidos. */
+.btn-aceitar{
+  background:var(--vr-orange); color:var(--vr-white);
+  border:1.5px solid var(--vr-orange); border-radius:6px;
+  padding:8px 14px; font-size:13px; font-weight:700;
+}
+.btn-aceitar:hover{background:var(--vr-orange-dark); border-color:var(--vr-orange-dark);}
+
+.btn-mini{padding:5px 10px; font-size:12px;}
+
+/* Modal da tarefa: faixa do pedido aberto, botao e historico */
+.transf-box{display:flex; flex-direction:column; align-items:flex-start; gap:8px;}
+.transf-faixa{
+  width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:var(--orange-tint); border-left:4px solid var(--vr-orange); border-radius:4px;
+  padding:7px 10px; font-size:12.5px; font-weight:600; color:var(--vr-black);
+  word-break:break-word;
+}
+.transf-faixa .btn-mini{flex:0 0 auto; background:var(--vr-white);}
+.transf-hist{width:100%; font-size:12px;}
+.transf-hist summary{cursor:pointer; font-size:11.5px; font-weight:600; color:var(--vr-gray-dark);}
+.transf-hist-item{border:1px solid var(--vr-gray-light); border-radius:4px; padding:6px 8px; margin-top:6px;}
+.transf-hist-linha{display:flex; justify-content:space-between; gap:8px; color:var(--vr-text); font-size:11px;}
+.transf-hist-quem{font-weight:600; color:var(--vr-black); margin-top:2px;}
+.transf-hist-motivo{color:var(--vr-gray-dark); margin-top:2px; word-break:break-word;}
+.transf-status{font-weight:700; text-transform:uppercase; font-size:10px; letter-spacing:0.4px;}
+.transf-status.s-pendente{color:var(--vr-orange-dark);}
+.transf-status.s-aceita{color:var(--live-green);}
+.transf-status.s-recusada, .transf-status.s-cancelada{color:var(--danger);}
+.transf-status.s-desistida{color:var(--vr-text);}
+.transf-vazio{margin:6px 0 0; color:var(--vr-text); font-style:italic;}
+.transf-tarefa{margin:-6px 0 12px; font-size:13px; font-weight:600; color:var(--vr-orange-dark); word-break:break-word;}
+
+/* Lista "Tarefas para voce aceitar" */
+.modal.modal-largo{max-width:480px;}
+.aceite-item{
+  border:1px solid var(--vr-gray-light); border-left:4px solid var(--vr-orange);
+  border-radius:6px; padding:10px 12px; margin-bottom:10px; font-size:12.5px;
+}
+.aceite-titulo{font-weight:700; color:var(--vr-black); margin-bottom:6px; word-break:break-word;}
+.aceite-item .task-tags{margin-bottom:6px;}
+.aceite-linha{color:var(--vr-gray-dark); margin-top:3px; word-break:break-word;}
+.aceite-apoio{color:var(--vr-text); font-size:11.5px;}
+.aceite-acoes{display:flex; justify-content:flex-end; gap:8px; margin-top:10px;}
+.aceite-acoes .btn-ghost, .aceite-acoes .btn-primary{padding:6px 14px; font-size:12.5px;}
+.tag-lev-info{
+  font-size:10px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase;
+  color:var(--vr-white); background:var(--vr-orange); padding:2px 7px; border-radius:4px;
+}

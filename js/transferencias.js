@@ -74,6 +74,79 @@ export function opsFecharTransferencia({ pedidoId, cardId, status, usuario, col 
   return ops;
 }
 
+// ---- Quem pode o que (espelha as regras; a regra e quem decide) ----
+// usuario: { email, permissao: { admin, supervisor, departamentos } }.
+
+function supervisiona(usuario, dep) {
+  const p = (usuario && usuario.permissao) || {};
+  return !!p.supervisor && !!dep && (p.departamentos || []).includes(dep);
+}
+
+function souAdminOuSupervisor(usuario, dep) {
+  return !!(usuario && usuario.permissao && usuario.permissao.admin) || supervisiona(usuario, dep);
+}
+
+// "Passar para...": card com responsavel e sem pedido; o responsavel, o
+// supervisor do departamento ou o admin.
+export function podePedirTransferencia(card, usuario) {
+  if (!card || !usuario || !card.responsavelEmail || card.transferenciaId) return false;
+  return card.responsavelEmail === usuario.email || souAdminOuSupervisor(usuario, card.departamento);
+}
+
+// Desistir: quem pediu, o responsavel (deEmail), o supervisor ou o admin.
+export function podeDesistir(pedido, usuario) {
+  if (!pedido || !usuario) return false;
+  return pedido.pedidoPor === usuario.email || pedido.deEmail === usuario.email
+    || souAdminOuSupervisor(usuario, pedido.departamento);
+}
+
+// Status com que o pedido fecha quando a mesma gravacao troca o responsavel
+// ou o departamento do card: supervisor/admin cancelam; quem pediu ou o
+// responsavel desistem; os demais nao podem (null).
+export function statusFechamentoJunto(pedido, usuario) {
+  if (!pedido || !usuario) return null;
+  if (souAdminOuSupervisor(usuario, pedido.departamento)) return "cancelada";
+  if (podeDesistir(pedido, usuario)) return "desistida";
+  return null;
+}
+
+// Acao da auditoria para cada status final.
+export function acaoDoFechamento(status) {
+  return { cancelada: "cancelou_transf", desistida: "desistiu_transf", recusada: "recusou_transf", aceita: "aceitou_transf" }[status];
+}
+
+// Salvar o card com pedido aberto e responsavel (e-mail) ou departamento
+// trocado: o pedido fecha no mesmo lote.
+export function precisaFecharPedido(card, dados) {
+  if (!card || !card.transferenciaId) return false;
+  return (dados.responsavelEmail || "") !== (card.responsavelEmail || "")
+    || (dados.departamento || "") !== (card.departamento || "");
+}
+
+// Card com pedido aberto salvo com o MESMO nome de responsavel: mantem o
+// responsavel gravado (nome e e-mail). Sem isto, quem nao le a lista de
+// cadastrados (usuario comum) gravaria o e-mail "" e o pedido fecharia sem
+// ninguem pedir. Card sem pedido: devolve os dados como vieram.
+export function manterResponsavelComPedido(card, dados) {
+  if (!card || !card.transferenciaId) return dados;
+  const nome = String(dados.responsavel || "").trim().toLowerCase();
+  if (!nome || nome !== String(card.responsavel || "").trim().toLowerCase()) return dados;
+  return { ...dados, responsavel: card.responsavel, responsavelEmail: card.responsavelEmail };
+}
+
+// Junta o fechamento do pedido a um lote que ja mexe no card, com UMA escrita
+// por card: o transferenciaId "" entra no update/set do card; se o lote apaga
+// o card, so o pedido entra; se o lote nao toca o card, entra o fechamento
+// completo (pedido + card). Nao altera a lista recebida.
+export function comPedidoFechado(ops, { pedidoId, cardId, status, usuario, col }) {
+  const caminhoCard = `${col.cards}/${cardId}`;
+  const doCard = ops.find((op) => op.caminho === caminhoCard);
+  const saida = ops.map((op) => (op === doCard && op.tipo !== "delete")
+    ? { ...op, dados: { ...op.dados, transferenciaId: "" } }
+    : op);
+  return [...saida, ...opsFecharTransferencia({ pedidoId, cardId: doCard ? null : cardId, status, usuario, col })];
+}
+
 // ---- Apoio as telas (puro) ----
 
 // Cadastros (kanban_acessos) -> colegas de um departamento: [{ email, nome }].

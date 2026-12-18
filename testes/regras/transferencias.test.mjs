@@ -274,3 +274,59 @@ const auditar = (nome, acao) => aplicarOps(como(nome), linhasAuditoriaTransferen
 })));
 caso("ana grava a auditoria do pedido", true, () => auditar("ana", "pediu_transf"));
 caso("beto grava as duas linhas do aceite", true, () => auditar("beto", "aceitou_transf"));
+
+// ---- Lotes exatos das telas do Kanban (Task 4): comPedidoFechado ----
+import { comPedidoFechado, statusFechamentoJunto } from "../../js/transferencias.js";
+import { opsCancelar, opsSalvarCardLigado } from "../../levantamento/js/operacoes.js";
+
+const PERM = {
+  sup: { admin: false, supervisor: true, departamentos: ["MIGRACAO"] },
+  ana: { admin: false, supervisor: false, departamentos: ["MIGRACAO"] },
+  admin: { admin: true, supervisor: false, departamentos: [] }
+};
+// Os campos que salvarTarefa grava ao salvar o modal.
+const dadosModal = (c, mudar) => ({
+  titulo: c.titulo, descricao: c.descricao, departamento: c.departamento,
+  responsavel: c.responsavel, responsavelEmail: c.responsavelEmail, prioridade: c.prioridade,
+  subtarefas: c.subtarefas, inicioPrevisto: c.inicioPrevisto, fimPrevisto: c.fimPrevisto,
+  atualizadoEm: AGORA, ...mudar
+});
+const salvarModal = (nome, c, mudar) => {
+  const status = statusFechamentoJunto({ ...X4, id: c.transferenciaId }, { email: nome + D, permissao: PERM[nome] });
+  const ops = comPedidoFechado([{ tipo: "update", caminho: `kanban_cards/${c.id}`, dados: dadosModal(c, mudar) }],
+    { pedidoId: c.transferenciaId, cardId: c.id, status, usuario: pessoa(nome), col });
+  return aplicarOps(como(nome), ops);
+};
+caso("modal: sup troca o responsavel de t4 (pedido aberto) e cancela no lote", true, () =>
+  salvarModal("sup", T4, { responsavel: "Sup", responsavelEmail: "sup" + D }));
+caso("modal: admin troca o responsavel de t4 e cancela no lote", true, () =>
+  salvarModal("admin", T4, { responsavel: "Beto", responsavelEmail: "beto" + D }));
+caso("modal: ana (responsavel) muda o departamento de t4 e desiste no lote", true, () =>
+  salvarModal("ana", T4, { departamento: "COMERCIAL" }));
+caso("modal: sup muda o departamento de t4 e cancela no lote", true, () =>
+  salvarModal("sup", T4, { departamento: "COMERCIAL" }));
+caso("modal: ana tira o responsavel de t4 (fica sem) e desiste no lote", true, () =>
+  salvarModal("ana", T4, { responsavel: "", responsavelEmail: "" }));
+
+caso("modal ligado: sup troca o responsavel de t5 e cancela no lote", true, () => {
+  const { atualizadoEm, ...dados } = dadosModal(T5, { responsavel: "Beto", responsavelEmail: "beto" + D });
+  const ops = comPedidoFechado(opsSalvarCardLigado({ card: T5, dados, col }),
+    { pedidoId: "x5", cardId: "t5", status: "cancelada", usuario: pessoa("sup"), col });
+  return aplicarOps(como("sup"), ops);
+});
+
+caso("finalizar t4 pela tela (comPedidoFechado) com pedido aberto", true, () =>
+  aplicarOps(como("ana"), comPedidoFechado([
+    { tipo: "set", caminho: "cards_finalizados/t4", dados: { ...dadosParaArquivo(T4), status: "finalizado", arquivadoEm: AGORA, arquivadoPor: "ana" + D } },
+    { tipo: "delete", caminho: "kanban_cards/t4" }
+  ], { pedidoId: "x4", cardId: "t4", status: "cancelada", usuario: pessoa("ana"), col })));
+caso("excluir t4 pela tela (cards_cancelados) com pedido aberto", true, () =>
+  aplicarOps(como("sup"), comPedidoFechado([
+    { tipo: "set", caminho: "cards_cancelados/t4", dados: { ...dadosParaArquivo(T4), status: "cancelado", arquivadoEm: AGORA, arquivadoPor: "sup" + D } },
+    { tipo: "delete", caminho: "kanban_cards/t4" }
+  ], { pedidoId: "x4", cardId: "t4", status: "cancelada", usuario: pessoa("sup"), col })));
+caso("excluir o card ligado t5 (opsCancelar) com pedido aberto", true, () => {
+  const db = como("ana");
+  const ops = opsCancelar({ projetoId: "p5", projeto: projetoBase({ kanbanCardId: "t5" }), card: T5, auditId: db.collection("levantamento/dados/auditoria").doc().id, usuario: pessoa("ana"), col });
+  return aplicarOps(db, comPedidoFechado(ops, { pedidoId: "x5", cardId: "t5", status: "cancelada", usuario: pessoa("ana"), col }));
+});

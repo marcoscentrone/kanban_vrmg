@@ -105,3 +105,104 @@ test("auditoria: aceite grava duas linhas (uma para cada responsavel)", () => {
   assert.equal(linhas[1].para, "beto@x.com");
   assert.equal(linhasAuditoriaTransferencia(pedidoAud, "recusou_transf").length, 1);
 });
+
+// ---- Apoio as telas do Kanban (Task 4) ----
+import {
+  podePedirTransferencia, podeDesistir, statusFechamentoJunto, precisaFecharPedido,
+  comPedidoFechado, acaoDoFechamento
+} from "../../js/transferencias.js";
+
+const quem = (email, permissao = {}) => ({ email, permissao: { admin: false, supervisor: false, departamentos: ["MIGRACAO"], ...permissao } });
+const anaU = quem("ana@x.com");
+const betoU = quem("beto@x.com");
+const supU = quem("sup@x.com", { supervisor: true });
+const supOutro = quem("sc@x.com", { supervisor: true, departamentos: ["COMERCIAL"] });
+const adminU = quem("adm@x.com", { admin: true, departamentos: [] });
+
+test("podePedirTransferencia: responsavel, supervisor do depto ou admin; com responsavel e sem pedido", () => {
+  assert.equal(podePedirTransferencia(card, anaU), true);
+  assert.equal(podePedirTransferencia(card, supU), true);
+  assert.equal(podePedirTransferencia(card, adminU), true);
+  assert.equal(podePedirTransferencia(card, betoU), false);
+  assert.equal(podePedirTransferencia(card, supOutro), false);
+  assert.equal(podePedirTransferencia({ ...card, responsavelEmail: "" }, adminU), false);
+  assert.equal(podePedirTransferencia({ ...card, transferenciaId: "t9" }, anaU), false);
+  assert.equal(podePedirTransferencia(card, null), false);
+});
+
+const pedidoAberto = { id: "t1", cardId: "c1", departamento: "MIGRACAO", deEmail: "ana@x.com", paraEmail: "beto@x.com", pedidoPor: "sup@x.com" };
+
+test("podeDesistir: quem pediu, o responsavel, o supervisor do depto ou o admin", () => {
+  assert.equal(podeDesistir(pedidoAberto, anaU), true);
+  assert.equal(podeDesistir(pedidoAberto, supU), true);
+  assert.equal(podeDesistir(pedidoAberto, adminU), true);
+  assert.equal(podeDesistir({ ...pedidoAberto, pedidoPor: "zeca@x.com" }, quem("zeca@x.com")), true);
+  assert.equal(podeDesistir(pedidoAberto, betoU), false);
+  assert.equal(podeDesistir(pedidoAberto, supOutro), false);
+  assert.equal(podeDesistir(null, anaU), false);
+});
+
+test("statusFechamentoJunto: supervisor/admin cancelam; quem pediu ou o responsavel desistem; os demais nao", () => {
+  assert.equal(statusFechamentoJunto(pedidoAberto, supU), "cancelada");
+  assert.equal(statusFechamentoJunto(pedidoAberto, adminU), "cancelada");
+  assert.equal(statusFechamentoJunto(pedidoAberto, anaU), "desistida");
+  assert.equal(statusFechamentoJunto(pedidoAberto, betoU), null);
+});
+
+test("acaoDoFechamento: status -> acao da auditoria", () => {
+  assert.equal(acaoDoFechamento("cancelada"), "cancelou_transf");
+  assert.equal(acaoDoFechamento("desistida"), "desistiu_transf");
+  assert.equal(acaoDoFechamento("recusada"), "recusou_transf");
+});
+
+test("precisaFecharPedido: so com pedido aberto e responsavel (e-mail) ou departamento trocado", () => {
+  const com = { ...card, transferenciaId: "t1" };
+  assert.equal(precisaFecharPedido(card, { responsavelEmail: "beto@x.com", departamento: "MIGRACAO" }), false);
+  assert.equal(precisaFecharPedido(com, { responsavelEmail: "ana@x.com", departamento: "MIGRACAO" }), false);
+  assert.equal(precisaFecharPedido(com, { responsavelEmail: "beto@x.com", departamento: "MIGRACAO" }), true);
+  assert.equal(precisaFecharPedido(com, { responsavelEmail: "", departamento: "MIGRACAO" }), true);
+  assert.equal(precisaFecharPedido(com, { responsavelEmail: "ana@x.com", departamento: "SUPORTE" }), true);
+});
+
+test("comPedidoFechado: limpa o transferenciaId na MESMA escrita do card e fecha o pedido sem tocar no card", () => {
+  const args = { pedidoId: "t1", cardId: "c1", status: "cancelada", usuario: supU, col };
+  const fechar = { tipo: "update", caminho: "kanban_transferencias/t1", dados: { status: "cancelada", respondidoPor: "sup@x.com", respondidoEm: AGORA } };
+
+  // update do card (troca direta / departamento)
+  const upd = [{ tipo: "update", caminho: "kanban_cards/c1", dados: { responsavel: "Beto", atualizadoEm: AGORA } }];
+  assert.deepEqual(comPedidoFechado(upd, args), [
+    { tipo: "update", caminho: "kanban_cards/c1", dados: { responsavel: "Beto", atualizadoEm: AGORA, transferenciaId: "" } },
+    fechar
+  ]);
+  assert.equal(upd[0].dados.transferenciaId, undefined, "nao altera a lista recebida");
+
+  // card apagado (finalizar/cancelar): so o pedido entra
+  const arq = [
+    { tipo: "set", caminho: "cards_finalizados/c1", dados: { titulo: "x" } },
+    { tipo: "delete", caminho: "kanban_cards/c1" }
+  ];
+  const r = comPedidoFechado(arq, args);
+  assert.equal(r.length, 3);
+  assert.deepEqual(r.slice(0, 2), arq);
+  assert.deepEqual(r[2], fechar);
+  assert.equal(r.filter((o) => o.caminho === "kanban_cards/c1").length, 1);
+
+  // lote sem o card: entra o fechamento completo (pedido + card)
+  const sem = comPedidoFechado([], args);
+  assert.deepEqual(sem.map((o) => o.caminho), ["kanban_transferencias/t1", "kanban_cards/c1"]);
+});
+
+import { manterResponsavelComPedido } from "../../js/transferencias.js";
+
+test("manterResponsavelComPedido: com pedido e mesmo nome, mantem o responsavel gravado (e-mail incluso)", () => {
+  const com = { ...card, transferenciaId: "t1" };
+  // usuario comum: a lista de cadastrados nao carrega e o e-mail viria ""
+  assert.deepEqual(manterResponsavelComPedido(com, { titulo: "N", responsavel: " ana ", responsavelEmail: "" }),
+    { titulo: "N", responsavel: "Ana", responsavelEmail: "ana@x.com" });
+  // nome trocado: nao mexe
+  const trocado = { responsavel: "Beto", responsavelEmail: "beto@x.com" };
+  assert.deepEqual(manterResponsavelComPedido(com, trocado), trocado);
+  // card sem pedido: exatamente como hoje
+  const igual = { responsavel: "Ana", responsavelEmail: "" };
+  assert.deepEqual(manterResponsavelComPedido(card, igual), igual);
+});

@@ -34,6 +34,8 @@
         <select id="filtroResponsavel"></select>
       </div>
 
+      <button type="button" class="btn-aceitar" id="paraAceitarBtn" style="display:none;" title="Tarefas que colegas querem passar para você">Para aceitar (<span id="paraAceitarN">0</span>)</button>
+
       <a class="btn-ghost" href="levantamento/" id="linkLevantamento" style="display:none;" title="Levantamento — projetos de migração">Levantamento</a>
 
       <a class="icone-admin" href="admin.html" id="linkAdmin" style="display:none;" title="Administração — departamentos e acessos" aria-label="Área administrativa">⚙</a>
@@ -121,6 +123,19 @@
       <p class="field-hint" id="hintDono">Quem criou a tarefa. Só o dono pode excluí-la.</p>
     </div>
 
+    <!-- Transferencia de responsavel com aceite (so em tarefa existente) -->
+    <div class="field transf-box" id="transfBox" style="display:none;">
+      <div class="transf-faixa" id="transfFaixa" style="display:none;">
+        <span id="transfFaixaTexto"></span>
+        <button type="button" class="btn-ghost btn-mini" id="desistirBtn">Desistir</button>
+      </div>
+      <button type="button" class="btn-ghost btn-mini" id="passarBtn" style="display:none;">Passar para…</button>
+      <details class="transf-hist" id="transfHist">
+        <summary>Histórico de transferências</summary>
+        <div id="transfHistLista"></div>
+      </details>
+    </div>
+
     <div class="campo-finalizado" id="fFinalizadoBox" style="display:none;"></div>
 
     <div class="modal-error" id="modalError"></div>
@@ -131,6 +146,51 @@
         <button class="btn-primary" id="pegarBtn" style="display:none;">Pegar para mim</button>
         <button class="btn-ghost" id="cancelBtn">Cancelar</button>
         <button class="btn-primary" id="saveBtn">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Passar a tarefa para um colega (abre por cima do modal da tarefa) -->
+<div class="overlay" id="overlayPassar">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pTitulo">
+    <h2 id="pTitulo">Passar tarefa para…</h2>
+    <p class="transf-tarefa" id="pTarefa"></p>
+
+    <div class="field">
+      <label for="pColega">Colega do departamento</label>
+      <select id="pColega"></select>
+    </div>
+
+    <div class="field">
+      <div class="label-linha">
+        <label for="pMotivo">Motivo</label>
+        <span class="contador-sub" id="pConta">0/200</span>
+      </div>
+      <textarea id="pMotivo" maxlength="200" placeholder="Ex.: férias da supervisora"></textarea>
+    </div>
+    <p class="field-hint">A tarefa só muda de responsável quando o colega aceitar.</p>
+
+    <div class="modal-error" id="pErro"></div>
+
+    <div class="modal-actions">
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button type="button" class="btn-ghost" id="pCancelar">Cancelar</button>
+        <button type="button" class="btn-primary" id="pEnviar">Enviar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pedidos para eu aceitar -->
+<div class="overlay" id="overlayAceitar">
+  <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="aTitulo">
+    <h2 id="aTitulo">Tarefas para você aceitar</h2>
+    <div id="listaAceitar"></div>
+    <div class="modal-error" id="aceitarErro"></div>
+    <div class="modal-actions">
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button type="button" class="btn-ghost" id="aceitarFechar">Fechar</button>
       </div>
     </div>
   </div>
