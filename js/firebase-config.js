@@ -59,6 +59,8 @@ export const COLECAO_AUDITORIA = "kanban_auditoria";
 // Guardam os mesmos campos do card + status, arquivadoEm e arquivadoPor.
 export const COLECAO_FINALIZADOS = "cards_finalizados";
 export const COLECAO_CANCELADOS = "cards_cancelados";
+// Pedidos de transferencia de responsavel (com aceite do colega).
+export const COLECAO_TRANSFERENCIAS = "kanban_transferencias";
 
 // Ambiente atual - usado so para exibir um aviso discreto na tela.
 // Troque para "producao" quando apontar para o Firebase da empresa.
