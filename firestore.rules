@@ -883,6 +883,17 @@ service cloud.firestore {
       ));
     }
 
+    // ---- Transferencia de responsavel com aceite (kanban_transferencias) ----
+    // O card guarda em transferenciaId o pedido PENDENTE ('' ou ausente = sem
+    // pedido). Card sem pedido nao passa por nada disto.
+    function caminhoCard(id) {
+      return /databases/$(database)/documents/teste_kanban_cards/$(id);
+    }
+
+    function caminhoTransf(id) {
+      return /databases/$(database)/documents/teste_kanban_transferencias/$(id);
+    }
+
     // ---------------- Tarefas ----------------
     match /teste_kanban_cards/{cardId} {
 
@@ -1026,9 +1037,11 @@ service cloud.firestore {
       // ja criar atribuindo a OUTRA pessoa (so a si mesmo ou sem responsavel).
       // Quem esta aguardando liberacao (sem departamento) nao cria.
       // Card ligado ao Levantamento: ver criacaoLigadaOk acima.
+      // Card nunca nasce com pedido aberto.
       allow create: if souDono()
         || (doDominio() && temAcesso() && cardValido() && naoAtribuiAOutro()
-            && criacaoLigadaOk());
+            && criacaoLigadaOk()
+            && request.resource.data.get('transferenciaId', '') == '');
 
       // Alterar: quem pode mexer (dono/responsavel/admin/supervisor/sem-dono) OU
       // o usuario comum pegando para si uma tarefa sem responsavel. Em todos os
@@ -1041,12 +1054,181 @@ service cloud.firestore {
           && (antes == '' || request.resource.data.get('departamento', '') == resource.data.get('departamento', ''));
       }
 
+      // ---- Pedido de transferencia (transferenciaId) ----
+      // O pedido tid, como fica DEPOIS do lote, e deste card e esta num dos status.
+      function pedidoDoCardDepois(tid, status) {
+        let p = getAfter(caminhoTransf(tid));
+        return p != null && p.data.get('cardId', '') == cardId && p.data.get('status', '') in status;
+      }
+
+      // transferenciaId so muda junto com o pedido, no mesmo lote:
+      //   . '' -> id: o pedido nasce pendente no lote (nao existia antes);
+      //   . id -> '': o pedido fecha no lote (sai de pendente).
+      // Card antigo sem o campo conta como ''.
+      function transferenciaIdOk() {
+        let antes = resource.data.get('transferenciaId', '');
+        let novo = request.resource.data.get('transferenciaId', '');
+        return novo == antes
+          || (antes == '' && novo is string && novo.size() >= 1 && novo.size() <= 100
+              && !exists(caminhoTransf(novo)) && pedidoDoCardDepois(novo, ['pendente']))
+          || (antes != '' && novo == ''
+              && pedidoDoCardDepois(antes, ['aceita', 'recusada', 'desistida', 'cancelada']));
+      }
+
+      // Com pedido aberto, trocar o responsavel direto (supervisor/admin) so
+      // fechando o pedido no mesmo lote (transferenciaIdOk confere o pedido).
+      function trocaComPedidoOk() {
+        return request.resource.data.get('responsavelEmail', '') == resource.data.get('responsavelEmail', '')
+          || resource.data.get('transferenciaId', '') == ''
+          || request.resource.data.get('transferenciaId', '') == '';
+      }
+
+      // Aceite: o colega do pedido pendente muda SO o responsavel (para si) e
+      // limpa o pedido, com o pedido 'aceita' no mesmo lote. Ele nao precisa
+      // ler o card antes. A regra do pedido confere o departamento dele.
+      function aceiteDoPedido() {
+        let tid = resource.data.get('transferenciaId', '');
+        let d = request.resource.data;
+        let p = tid != '' ? getAfter(caminhoTransf(tid)) : null;
+        return p != null
+          && d.diff(resource.data).affectedKeys().hasOnly(['responsavel', 'responsavelEmail', 'transferenciaId', 'atualizadoEm'])
+          && d.get('responsavelEmail', '') == meuEmail()
+          && d.get('transferenciaId', '') == ''
+          && d.get('responsavel', '') is string && d.get('responsavel', '').size() <= 60
+          && p.data.get('cardId', '') == cardId
+          && p.data.get('status', '') == 'aceita'
+          && p.data.get('paraEmail', '') == meuEmail()
+          && get(caminhoTransf(tid)).data.get('status', '') == 'pendente';
+      }
+
+      // Recusar/desistir/cancelar: so limpa o transferenciaId, com o pedido
+      // fechado no mesmo lote. Quem pode fechar e a regra do pedido que decide.
+      function soFechaPedido() {
+        let tid = resource.data.get('transferenciaId', '');
+        return tid != ''
+          && request.resource.data.get('transferenciaId', '') == ''
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['transferenciaId', 'atualizadoEm'])
+          && pedidoDoCardDepois(tid, ['recusada', 'desistida', 'cancelada']);
+      }
+
+      // Sair do quadro (finalizar/cancelar/excluir) so com o pedido fechado.
+      function semPedidoAberto() {
+        let tid = resource.data.get('transferenciaId', '');
+        return tid == '' || pedidoDoCardDepois(tid, ['aceita', 'recusada', 'desistida', 'cancelada']);
+      }
+
       allow update: if souDono()
         || (doDominio() && temAcesso() && cardValido() && naoAtribuiAOutro()
             && vinculoLevantamentoOk()
             && (podeMexer() || pegarParaMim())
-            && responsavelLigadoOk());
-      allow delete: if souDono() || (doDominio() && temAcesso() && podeMexer() && exclusaoLigadaOk());
+            && responsavelLigadoOk()
+            && transferenciaIdOk() && trocaComPedidoOk())
+        || (doDominio() && aceiteDoPedido() && responsavelLigadoOk())
+        || (doDominio() && soFechaPedido());
+      allow delete: if souDono()
+        || (doDominio() && temAcesso() && podeMexer() && exclusaoLigadaOk() && semPedidoAberto());
+    }
+
+    // ---------------- Transferencias de responsavel ----------------
+    // Um documento por pedido; nunca e apagado (e o registro). Desenho:
+    // docs/superpowers/specs/2026-12-18-transferencia-responsavel-design.md.
+    // Acessos a documentos por lote (limite de 20; contando cada documento uma
+    // vez por estado, antes/depois do lote):
+    //   pedir          : cadastro de quem pede, card (antes e depois), pedido
+    //                    (antes e depois), cadastro do colega = 6;
+    //   aceitar        : cadastro de quem aceita, pedido (antes e depois), card
+    //                    (antes e depois) = 5; card ligado: + projeto (depois) = 6;
+    //   recusar/desistir: cadastro, pedido (depois), card (depois) = 3;
+    //   cancelar com troca direta: os da troca + pedido (depois) = ate 5;
+    //   cancelar ao finalizar/excluir: cadastro, card (antes e depois), pedido
+    //                    (depois), arquivo e projeto (depois) = ate 6.
+    match /teste_kanban_transferencias/{transfId} {
+
+      function camposPedido() {
+        return ['cardId', 'cardTitulo', 'departamento', 'inicioPrevisto', 'fimPrevisto',
+                'levantamentoId', 'deEmail', 'deNome', 'paraEmail', 'paraNome', 'motivo',
+                'pedidoPor', 'pedidoEm', 'status', 'respondidoPor', 'respondidoEm'];
+      }
+
+      // O colega (e-mail) esta cadastrado e tem o departamento.
+      function temDepto(email, dep) {
+        let caminho = /databases/$(database)/documents/teste_kanban_acessos/$(email);
+        return exists(caminho) && dep in get(caminho).data.get('departamentos', []);
+      }
+
+      // Pode ler o card do pedido (a mesma leitura de kanban_cards): para o
+      // historico do card, consultado por cardId.
+      function podeLerCardDoPedido(cid) {
+        let c = get(caminhoCard(cid)).data;
+        return supervisionaDepto(c.get('departamento', ''))
+          || (temCadastro() && c.get('departamento', '') in meusDeps()
+              && c.get('responsavelEmail', '') in [meuEmail(), '']);
+      }
+
+      // Pedido novo: pendente, por quem pode mexer no card (responsavel,
+      // supervisor do departamento ou admin), com o card SEM pedido antes do
+      // lote e apontando para este pedido depois. O colega e do departamento
+      // do card e nao e o responsavel atual.
+      function criacaoPedidoOk(d) {
+        let antes = get(caminhoCard(d.cardId)).data;
+        let dep = antes.get('departamento', '');
+        return d.keys().hasAll(camposPedido()) && d.keys().hasOnly(camposPedido())
+          && d.status == 'pendente' && d.respondidoPor == '' && d.respondidoEm == null
+          && d.pedidoPor == meuEmail() && d.pedidoEm == request.time
+          && d.motivo is string && d.motivo.trim().size() >= 1 && d.motivo.size() <= 200
+          && textoAte(d, 'cardTitulo', 200) && textoAte(d, 'deNome', 60) && textoAte(d, 'paraNome', 60)
+          && textoAte(d, 'inicioPrevisto', 30) && textoAte(d, 'fimPrevisto', 30)
+          && d.departamento == dep
+          && d.levantamentoId == antes.get('levantamentoId', '')
+          && d.deEmail == antes.get('responsavelEmail', '') && d.deEmail != ''
+          && d.paraEmail is string && d.paraEmail.size() <= 120 && d.paraEmail != d.deEmail
+          && antes.get('transferenciaId', '') == ''
+          && getAfter(caminhoCard(d.cardId)).data.get('transferenciaId', '') == transfId
+          && (souAdmin() || d.deEmail == meuEmail() || supervisionaDepto(dep))
+          && temDepto(d.paraEmail, dep);
+      }
+
+      // So sai de pendente, para um status final, e so status/respondido*
+      // mudam. No lote o card fica sem pedido (transferenciaId '') ou sai do
+      // quadro. Quem pode:
+      //   aceita   : o colega, ainda do departamento do card, que vira o
+      //              responsavel do card no lote;
+      //   recusada : o colega;
+      //   desistida: quem pediu, o responsavel de antes, supervisor ou admin;
+      //   cancelada: supervisor ou admin (troca direta), ou quem pode mexer no
+      //              card quando ele sai do quadro no lote (finalizar/cancelar).
+      function fechamentoOk(antes, d) {
+        let st = d.get('status', '');
+        let c = getAfter(caminhoCard(antes.cardId));
+        return antes.status == 'pendente'
+          && d.diff(antes).affectedKeys().hasOnly(['status', 'respondidoPor', 'respondidoEm'])
+          && d.respondidoPor == meuEmail() && d.respondidoEm == request.time
+          && (c == null || c.data.get('transferenciaId', '') == '')
+          && ((st == 'aceita' && antes.paraEmail == meuEmail() && c != null
+                && c.data.get('responsavelEmail', '') == meuEmail()
+                && temDepto(meuEmail(), c.data.get('departamento', '')))
+            || (st == 'recusada' && antes.paraEmail == meuEmail())
+            || (st == 'desistida'
+                && (antes.pedidoPor == meuEmail() || antes.deEmail == meuEmail()
+                    || souAdmin() || supervisionaDepto(antes.departamento)))
+            || (st == 'cancelada'
+                && (souAdmin() || supervisionaDepto(antes.departamento)
+                    || (c == null && podeArquivar(get(caminhoCard(antes.cardId)).data)))));
+      }
+
+      // Ler: participantes (de, para, quem pediu), supervisor do departamento,
+      // admin, e quem pode ler o card (historico consultado por cardId).
+      allow read: if souDono()
+        || (doDominio() && (
+              resource.data.deEmail == meuEmail()
+              || resource.data.paraEmail == meuEmail()
+              || resource.data.pedidoPor == meuEmail()
+              || souAdmin()
+              || supervisionaDepto(resource.data.departamento)
+              || podeLerCardDoPedido(resource.data.cardId)));
+      allow create: if doDominio() && temAcesso() && criacaoPedidoOk(request.resource.data);
+      allow update: if doDominio() && fechamentoOk(resource.data, request.resource.data);
+      allow delete: if false;
     }
 
     // ---------------- Departamentos ----------------
@@ -1133,9 +1315,13 @@ service cloud.firestore {
 
       // Ler: so o proprio documento, admin e supervisor. Isso evita que um
       // funcionario comum liste todos os e-mails e quem e admin/supervisor.
-      // (Usuario comum nao precisa ler a tabela - ele nao atribui responsaveis.)
+      // Transferencia de responsavel: o usuario comum tambem le o cadastro de
+      // quem tem um departamento em comum com ele, para escolher o colega
+      // (consulta array-contains-any nos departamentos dele). Fica exposto:
+      // e-mail, departamentos e as marcas admin/supervisor desses colegas.
       allow read:  if souDono()
-        || (doDominio() && (souAdmin() || ehSupervisor() || email == meuEmail()));
+        || (doDominio() && (souAdmin() || ehSupervisor() || email == meuEmail()
+            || (temCadastro() && resource.data.departamentos.hasAny(meusDeps()))));
 
       // Criar: admin (qualquer); supervisor (dentro do escopo dele); ou a
       // PROPRIA pessoa no primeiro acesso, so como pedido: sem departamento,
@@ -1464,6 +1650,28 @@ service cloud.firestore {
           && (!('kanbanCardId' in mudou) || (antes.situacao == 0 && d.situacao == 1));
       }
 
+      // Aceite de uma transferencia do card ligado: o colega (que ainda nao
+      // edita o projeto) passa o Responsavel para si, e so ele. O card, antes
+      // do lote, aponta para um pedido que fica 'aceita' no lote, para ele e
+      // deste projeto; depois do lote o card tem o mesmo Responsavel.
+      function aceiteProjetoOk(a, antes, d) {
+        let mudou = d.diff(antes).affectedKeys();
+        let tid = get(/databases/$(database)/documents/teste_kanban_cards/$(antes.kanbanCardId)).data.get('transferenciaId', '');
+        let p = tid != '' ? getAfter(/databases/$(database)/documents/teste_kanban_transferencias/$(tid)) : null;
+        return entraNoLevantamento(a)
+          && antes.situacao == 1
+          && mudou.hasOnly(['responsavelEmail', 'responsavelNome', 'atualizadoEm'])
+          && d.responsavelEmail == meuEmail()
+          && projetoCamposOk(d, mudou)
+          && p != null
+          && p.data.get('status', '') == 'aceita'
+          && p.data.get('paraEmail', '') == meuEmail()
+          && p.data.get('cardId', '') == antes.kanbanCardId
+          && p.data.get('levantamentoId', '') == projetoId
+          && cardDepois(d) != null
+          && cardDepois(d).data.get('responsavelEmail', '') == d.responsavelEmail;
+      }
+
       // Acessos a documentos por lote (limite de 20 em producao, 10 por
       // gravacao; o emulador nao aplica). Contando cada documento uma vez por
       // estado (antes/depois do lote); o cadastro de quem grava entra em todas:
@@ -1476,10 +1684,17 @@ service cloud.firestore {
       //                    arquivo (depois) = 4;
       //   reabrir        : cadastro, projeto (depois), card (depois) = 3;
       //   trocar Responsavel (no card ou no projeto): cadastro, cadastro do
-      //                    novo Responsavel, card (depois), projeto (depois) = 4.
+      //                    novo Responsavel, card (antes e depois), projeto
+      //                    (depois) = 5; com pedido aberto, + pedido (depois) = 6;
+      //   aceite da transferencia (card ligado): cadastro de quem aceita,
+      //                    pedido (antes e depois), card (antes e depois),
+      //                    projeto (depois) = 6 (o colega e o proprio cadastro);
+      //   finalizar/cancelar com pedido aberto: + card (antes), pedido
+      //                    (depois) = 6.
       allow read: if podeVerProjeto(meuAcessoLev(), resource.data);
       allow create: if criacaoOk(meuAcessoLev(), request.resource.data);
-      allow update: if atualizacaoOk(meuAcessoLev(), resource.data, request.resource.data);
+      allow update: if atualizacaoOk(meuAcessoLev(), resource.data, request.resource.data)
+        || aceiteProjetoOk(meuAcessoLev(), resource.data, request.resource.data);
       // Apagar de verdade so o projeto aguardando liberacao (cadastro errado,
       // ainda sem card), e so supervisor de MIGRACAO/admin. O resto e Cancelar.
       allow delete: if resource.data.situacao == 0 && veTodosProjetos(meuAcessoLev());

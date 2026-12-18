@@ -15,7 +15,7 @@ export const PREFIXO = "teste_";
 // Todas as colecoes e subcolecoes usadas pelo Kanban e pelo Levantamento.
 export const COLECOES = [
   "kanban_cards", "kanban_departamentos", "kanban_acessos", "kanban_auditoria",
-  "cards_finalizados", "cards_cancelados",
+  "kanban_transferencias", "cards_finalizados", "cards_cancelados",
   "levantamento", "projetos", "atividades", "itens", "subitens", "privado",
   "tiposProjeto", "atividadesModelo", "sistemas", "padraoItens", "padraoSubitens",
   "catalogoItens", "catalogoSubitens", "auditoria"
@@ -71,7 +71,7 @@ export function prefixarIndices(indices) {
 export function prefixarConfigJs(texto) {
   let n = 0;
   const r = texto.replace(/(export const COLECAO_\w+ = ")(\w+)(")/g, (_, a, nome, c) => { n++; return a + PREFIXO + nome + c; });
-  if (n !== 6) throw new Error(`firebase-config.js: esperava 6 colecoes, achei ${n}.`);
+  if (n !== 7) throw new Error(`firebase-config.js: esperava 7 colecoes, achei ${n}.`);
   return r;
 }
 

@@ -1,0 +1,239 @@
+// Regras da transferencia de responsavel com aceite (kanban_transferencias).
+// Executa as MESMAS listas de operacoes que as telas gravam (js/transferencias.js
+// e levantamento/js/operacoes.js).
+import { test, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
+import { negouPeloLimite } from "./veredito.mjs";
+import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_LEV, projetoBase, aplicarOps } from "./ambiente.mjs";
+import { opsPedirTransferencia, opsAceitarTransferencia, opsFecharTransferencia } from "../../js/transferencias.js";
+import { opsFinalizar, opsTrocarResponsavelCard, AGORA } from "../../levantamento/js/operacoes.js";
+import { dadosParaArquivo } from "../../js/arquivo.js";
+
+const PROJ = "levantamento/dados/projetos";
+const col = { cards: "kanban_cards", transferencias: "kanban_transferencias", finalizados: "cards_finalizados", cancelados: "cards_cancelados" };
+const pessoa = (nome) => ({ email: nome + D, nome: nome[0].toUpperCase() + nome.slice(1) });
+let env;
+const como = (nome) => comoEm(env, nome);
+
+const card = (id, extra) => ({
+  id, titulo: `Tarefa ${id}`, descricao: "", coluna: "demanda", departamento: "MIGRACAO",
+  responsavel: "Ana", responsavelEmail: "ana" + D, prioridade: "media", inicioPrevisto: "2026-12-20", fimPrevisto: "2027-01-10",
+  finalizadoEm: null, criadoPor: "sup" + D, criadoEm: null, subtarefas: [], ...extra
+});
+const semId = ({ id, ...resto }) => resto;
+
+// t1: comum, da ana, sem o campo transferenciaId (card antigo).
+// t2: ligado ao projeto p1. t3: sem responsavel.
+// t4: comum, com o pedido x4 (ana -> beto) aberto.
+// t5: ligado ao p5, com o pedido x5 (ana -> beto) aberto.
+const T1 = card("t1");
+const T2 = card("t2", { levantamentoId: "p1" });
+const T3 = card("t3", { responsavel: "", responsavelEmail: "" });
+const T4 = card("t4", { transferenciaId: "x4" });
+const T5 = card("t5", { levantamentoId: "p5", transferenciaId: "x5" });
+
+// O pedido como a tela grava (pedidoEm vira uma data fixa na semente).
+function pedidoSemente(pedidoId, c, para, extra) {
+  const dados = opsPedirTransferencia({ pedidoId, card: { ...c, transferenciaId: "" }, para, motivo: "Ferias da supervisora", usuario: pessoa("ana"), col })[0].dados;
+  return { ...dados, pedidoEm: new Date("2026-12-18T12:00:00Z"), ...extra };
+}
+const X4 = pedidoSemente("x4", T4, pessoa("beto"));
+const X5 = pedidoSemente("x5", T5, pessoa("beto"));
+
+before(async () => { env = await iniciarAmbiente(); });
+after(async () => { await env.cleanup(); });
+beforeEach(async () => {
+  await env.clearFirestore();
+  await semearAcessos(env, ACESSOS_LEV);
+  await semearDocs(env, {
+    "kanban_cards/t1": semId(T1),
+    "kanban_cards/t2": semId(T2),
+    "kanban_cards/t3": semId(T3),
+    "kanban_cards/t4": semId(T4),
+    "kanban_cards/t5": semId(T5),
+    [`${PROJ}/p1`]: projetoBase({ responsavelEmail: "ana" + D, responsavelNome: "Ana", criadoPor: "sup" + D, kanbanCardId: "t2" }),
+    [`${PROJ}/p5`]: projetoBase({ responsavelEmail: "ana" + D, responsavelNome: "Ana", criadoPor: "sup" + D, kanbanCardId: "t5" }),
+    "kanban_transferencias/x4": X4,
+    "kanban_transferencias/x5": X5,
+    // x9: pedido antigo do t1, ja aceito.
+    "kanban_transferencias/x9": pedidoSemente("x9", T1, pessoa("beto"), { status: "aceita", respondidoPor: "beto" + D, respondidoEm: new Date() })
+  });
+});
+
+const caso = (descricao, deve, fn) =>
+  test(`${deve ? "PERMITE" : "NEGA"} ${descricao}`, async () => {
+    if (deve) { await assertSucceeds(fn()); return; }
+    const erro = await assertFails(fn());
+    assert.equal(negouPeloLimite(erro.message), false, `negou pelo limite de expressoes, nao pela regra: ${erro.message}`);
+  });
+
+const novoId = (db) => db.collection(col.transferencias).doc().id;
+
+function pedir(nome, c, para, { motivo = "Ferias da supervisora", soPedido = false, pedidoId } = {}) {
+  const db = como(nome);
+  let ops = opsPedirTransferencia({ pedidoId: pedidoId || novoId(db), card: c, para: pessoa(para), motivo, usuario: pessoa(nome), col });
+  if (soPedido) ops = ops.slice(0, 1);
+  return aplicarOps(db, ops);
+}
+
+const aceitar = (nome, pedidoId, pedido, ajustar = (ops) => ops) =>
+  aplicarOps(como(nome), ajustar(opsAceitarTransferencia({ pedido: { id: pedidoId, ...pedido }, usuario: pessoa(nome), col })));
+
+const fechar = (nome, pedidoId, cardId, status) =>
+  aplicarOps(como(nome), opsFecharTransferencia({ pedidoId, cardId, status, usuario: pessoa(nome), col }));
+
+// ---- Pedido ----
+caso("ana pede t1 -> beto", true, () => pedir("ana", T1, "beto"));
+caso("sup pede t1 -> beto", true, () => pedir("sup", T1, "beto"));
+caso("ana pede o card ligado t2 -> beto", true, () => pedir("ana", T2, "beto"));
+caso("beto pede t1 (nao e o responsavel)", false, () => pedir("beto", T1, "sup"));
+caso("ana pede t1 -> carla (outro departamento)", false, () => pedir("ana", T1, "carla"));
+caso("ana pede t1 -> ana", false, () => pedir("ana", T1, "ana"));
+caso("ana pede t3 (sem responsavel)", false, () => pedir("ana", T3, "beto"));
+caso("segundo pedido com o card ja tendo transferenciaId", false, () => pedir("ana", { ...T4, transferenciaId: "" }, "sup"));
+caso("dois pedidos seguidos para o mesmo card: o segundo", false, async () => {
+  await pedir("ana", T1, "beto");
+  return pedir("sup", T1, "sup");
+});
+caso("pedido sem atualizar o card no lote", false, () => pedir("ana", T1, "beto", { soPedido: true }));
+caso("pedido com motivo vazio", false, () => pedir("ana", T1, "beto", { motivo: "   " }));
+caso("pedido com motivo de 201 caracteres", false, () => pedir("ana", T1, "beto", { motivo: "m".repeat(201) }));
+caso("pedido com motivo de 200 caracteres", true, () => pedir("ana", T1, "beto", { motivo: "m".repeat(200) }));
+caso("pedido ja nascendo aceito", false, () => {
+  const db = como("ana");
+  const ops = opsPedirTransferencia({ pedidoId: novoId(db), card: T1, para: pessoa("beto"), motivo: "x", usuario: pessoa("ana"), col });
+  ops[0].dados.status = "aceita";
+  return aplicarOps(db, ops);
+});
+caso("pedido em nome de outra pessoa (pedidoPor falso)", false, () => {
+  const db = como("ana");
+  const ops = opsPedirTransferencia({ pedidoId: novoId(db), card: T1, para: pessoa("beto"), motivo: "x", usuario: pessoa("sup"), col });
+  return aplicarOps(db, ops);
+});
+caso("card aponta para pedido inexistente", false, () =>
+  como("ana").doc("kanban_cards/t1").update({ transferenciaId: "nao-existe" }));
+caso("card nasce com transferenciaId", false, () =>
+  como("ana").doc("kanban_cards/tn").set({ titulo: "Novo", departamento: "MIGRACAO", responsavelEmail: "ana" + D, criadoPor: "ana" + D, transferenciaId: "x4" }));
+
+// ---- Aceite ----
+caso("beto aceita", true, async () => {
+  await aceitar("beto", "x4", X4);
+  const c = await como("beto").doc("kanban_cards/t4").get();
+  assert.equal(c.data().responsavelEmail, "beto" + D);
+  assert.equal(c.data().transferenciaId, "");
+});
+caso("ana pede t1 e beto aceita (fluxo completo)", true, async () => {
+  const pedidoId = novoId(como("ana"));
+  await pedir("ana", T1, "beto", { pedidoId });
+  const p = await como("beto").doc(`kanban_transferencias/${pedidoId}`).get();
+  return aceitar("beto", pedidoId, p.data());
+});
+caso("carla aceita o pedido do beto", false, () =>
+  aplicarOps(como("carla"), opsAceitarTransferencia({ pedido: { id: "x4", ...X4, paraEmail: "carla" + D }, usuario: pessoa("carla"), col })));
+caso("sup aceita o pedido do beto", false, () =>
+  aplicarOps(como("sup"), opsAceitarTransferencia({ pedido: { id: "x4", ...X4 }, usuario: pessoa("sup"), col })));
+caso("beto aceita mudando tambem o titulo do card", false, () =>
+  aceitar("beto", "x4", X4, (ops) => { ops[1].dados.titulo = "Outro"; return ops; }));
+caso("beto aceita, mas foi tirado da MIGRACAO depois do pedido", false, async () => {
+  await semearAcessos(env, { ["beto" + D]: { admin: false, supervisor: false, departamentos: ["COMERCIAL"] } });
+  return aceitar("beto", "x4", X4);
+});
+caso("beto aceita o card ligado t5 com o projeto p5 no lote", true, async () => {
+  await aceitar("beto", "x5", X5);
+  const p = await como("beto").doc(`${PROJ}/p5`).get();
+  assert.equal(p.data().responsavelEmail, "beto" + D);
+});
+caso("beto aceita t5 sem o projeto no lote", false, () => aceitar("beto", "x5", X5, (ops) => ops.slice(0, 2)));
+caso("beto aceita so o pedido, sem o card", false, () => aceitar("beto", "x4", X4, (ops) => ops.slice(0, 1)));
+caso("beto pega o card apontando para um pedido ja aceito antes do lote", false, async () => {
+  await semearDocs(env, { "kanban_cards/t1": { ...semId(T1), transferenciaId: "x9" } });
+  return como("beto").doc("kanban_cards/t1").update({ responsavel: "Beto", responsavelEmail: "beto" + D, transferenciaId: "" });
+});
+caso("beto muda o projeto p1 para si sem pedido", false, () =>
+  como("beto").doc(`${PROJ}/p1`).update({ responsavelEmail: "beto" + D, responsavelNome: "Beto" }));
+
+// ---- Fechar o pedido ----
+caso("beto recusa", true, () => fechar("beto", "x4", "t4", "recusada"));
+caso("ana desiste", true, () => fechar("ana", "x4", "t4", "desistida"));
+caso("sup desiste de pedido da ana", true, () => fechar("sup", "x4", "t4", "desistida"));
+caso("beto desiste", false, () => fechar("beto", "x4", "t4", "desistida"));
+caso("ana recusa (so o colega recusa)", false, () => fechar("ana", "x4", "t4", "recusada"));
+caso("ana cancela com o card ainda no quadro", false, () => fechar("ana", "x4", "t4", "cancelada"));
+caso("desistir sem limpar o card", false, () => fechar("ana", "x4", null, "desistida"));
+caso("ana limpa o transferenciaId sem fechar o pedido", false, () =>
+  como("ana").doc("kanban_cards/t4").update({ transferenciaId: "" }));
+caso("pedido aceito volta para pendente", false, () =>
+  como("admin").doc("kanban_transferencias/x9").update({ status: "pendente" }));
+caso("ana apaga um pedido", false, () => como("ana").doc("kanban_transferencias/x4").delete());
+caso("admin apaga um pedido", false, () => como("admin").doc("kanban_transferencias/x9").delete());
+caso("ana muda o motivo do pedido", false, () => como("ana").doc("kanban_transferencias/x4").update({ motivo: "outro" }));
+
+// ---- Junto com outras acoes ----
+const trocaDireta = (nome, { fechaPedido = true, limpaCard = true } = {}) => {
+  const ops = [{ tipo: "update", caminho: "kanban_cards/t4", dados: {
+    responsavel: "Sup", responsavelEmail: "sup" + D, ...(limpaCard ? { transferenciaId: "" } : {}), atualizadoEm: AGORA
+  } }];
+  if (fechaPedido) ops.push(...opsFecharTransferencia({ pedidoId: "x4", cardId: null, status: "cancelada", usuario: pessoa(nome), col }));
+  return aplicarOps(como(nome), ops);
+};
+caso("sup troca o responsavel de t4 direto e cancela o pedido no lote", true, () => trocaDireta("sup"));
+caso("sup troca o responsavel de t4 direto sem fechar o pedido", false, () => trocaDireta("sup", { fechaPedido: false, limpaCard: false }));
+caso("sup troca o responsavel e limpa o card sem fechar o pedido", false, () => trocaDireta("sup", { fechaPedido: false }));
+caso("sup troca o responsavel do ligado t5 direto e cancela o pedido", true, () => {
+  const ops = opsTrocarResponsavelCard({ card: T5, novo: pessoa("sup"), col });
+  ops[0].dados.transferenciaId = "";
+  ops.push(...opsFecharTransferencia({ pedidoId: "x5", cardId: null, status: "cancelada", usuario: pessoa("sup"), col }));
+  return aplicarOps(como("sup"), ops);
+});
+
+const finalizarT4 = (nome, fechaPedido) => {
+  const ops = [
+    { tipo: "set", caminho: "cards_finalizados/t4", dados: { ...dadosParaArquivo(T4), status: "finalizado", arquivadoEm: AGORA, arquivadoPor: nome + D } },
+    { tipo: "delete", caminho: "kanban_cards/t4" }
+  ];
+  if (fechaPedido) ops.push(...opsFecharTransferencia({ pedidoId: "x4", cardId: null, status: "cancelada", usuario: pessoa(nome), col }));
+  return aplicarOps(como(nome), ops);
+};
+caso("ana finaliza t4 com pedido aberto e fecha o pedido no lote", true, () => finalizarT4("ana", true));
+caso("ana finaliza t4 com pedido aberto sem fechar o pedido", false, () => finalizarT4("ana", false));
+caso("beto cancela o pedido finalizando t4 (nao pode mexer no card)", false, () => finalizarT4("beto", true));
+
+const finalizarT5 = (nome, fechaPedido) => {
+  const db = como(nome);
+  const ops = opsFinalizar({ projetoId: "p5", projeto: projetoBase({ kanbanCardId: "t5" }), card: T5, auditId: db.collection("levantamento/dados/auditoria").doc().id, usuario: pessoa(nome), col });
+  if (fechaPedido) ops.push(...opsFecharTransferencia({ pedidoId: "x5", cardId: null, status: "cancelada", usuario: pessoa(nome), col }));
+  return aplicarOps(db, ops);
+};
+caso("ana finaliza o projeto p5 (card t5 com pedido aberto) e fecha o pedido", true, () => finalizarT5("ana", true));
+caso("ana finaliza o projeto p5 sem fechar o pedido", false, () => finalizarT5("ana", false));
+
+// ---- Card com pedido aberto continua editavel; card antigo como hoje ----
+caso("ana muda o titulo de t4 com o pedido aberto", true, () => como("ana").doc("kanban_cards/t4").update({ titulo: "Novo titulo" }));
+caso("ana muda o titulo de t1 (sem o campo transferenciaId)", true, () => como("ana").doc("kanban_cards/t1").update({ titulo: "Novo titulo" }));
+caso("ana apaga t1 (sem pedido)", true, () => como("ana").doc("kanban_cards/t1").delete());
+
+// ---- Leitura ----
+caso("ana le o pedido", true, () => como("ana").doc("kanban_transferencias/x4").get());
+caso("beto le o pedido", true, () => como("beto").doc("kanban_transferencias/x4").get());
+caso("sup le o pedido", true, () => como("sup").doc("kanban_transferencias/x4").get());
+caso("admin le o pedido", true, () => como("admin").doc("kanban_transferencias/x4").get());
+caso("carla le o pedido", false, () => como("carla").doc("kanban_transferencias/x4").get());
+caso("supcom (supervisor de outro departamento) le o pedido", false, () => como("supcom").doc("kanban_transferencias/x4").get());
+caso("beto consulta os pedidos pendentes para ele", true, () =>
+  como("beto").collection(col.transferencias).where("paraEmail", "==", "beto" + D).where("status", "==", "pendente").get());
+caso("ana consulta os pedidos pendentes para o beto", false, () =>
+  como("ana").collection(col.transferencias).where("paraEmail", "==", "beto" + D).where("status", "==", "pendente").get());
+caso("ana consulta o historico de t4 (le o card)", true, () =>
+  como("ana").collection(col.transferencias).where("cardId", "==", "t4").orderBy("pedidoEm", "desc").get());
+caso("sup consulta o historico de t4", true, () =>
+  como("sup").collection(col.transferencias).where("cardId", "==", "t4").orderBy("pedidoEm", "desc").get());
+caso("carla consulta o historico de t4", false, () =>
+  como("carla").collection(col.transferencias).where("cardId", "==", "t4").orderBy("pedidoEm", "desc").get());
+caso("ana consulta os colegas da MIGRACAO em kanban_acessos", true, () =>
+  como("ana").collection("kanban_acessos").where("departamentos", "array-contains-any", ["MIGRACAO"]).get());
+caso("carla (COMERCIAL) le o cadastro da ana", false, () => como("carla").doc(`kanban_acessos/ana${D}`).get());
+caso("carla consulta os cadastros da MIGRACAO", false, () =>
+  como("carla").collection("kanban_acessos").where("departamentos", "array-contains-any", ["MIGRACAO"]).get());
+caso("ana le o cadastro do beto", true, () => como("ana").doc(`kanban_acessos/beto${D}`).get());
+caso("pend (sem departamento) le o cadastro da ana", false, () => como("pend").doc(`kanban_acessos/ana${D}`).get());

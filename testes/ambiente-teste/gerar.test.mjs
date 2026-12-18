@@ -69,17 +69,17 @@ test("indices: os de producao continuam e os de teste sao acrescentados", () => 
   assert.equal(ind.indexes.length, 1, "nao altera o objeto original");
 });
 
-test("firebase-config.js: as 6 colecoes ganham o prefixo", () => {
+test("firebase-config.js: as 7 colecoes ganham o prefixo", () => {
   const js = `export const COLECAO_CARDS = "kanban_cards";\nexport const COLECAO_DEPARTAMENTOS = "kanban_departamentos";
 export const COLECAO_ACESSOS = "kanban_acessos";\nexport const COLECAO_AUDITORIA = "kanban_auditoria";
-export const COLECAO_FINALIZADOS = "cards_finalizados";\nexport const COLECAO_CANCELADOS = "cards_cancelados";\nconst x = "kanban_cards";`;
+export const COLECAO_FINALIZADOS = "cards_finalizados";\nexport const COLECAO_CANCELADOS = "cards_cancelados";\nexport const COLECAO_TRANSFERENCIAS = "kanban_transferencias";\nconst x = "kanban_cards";`;
   const r = prefixarConfigJs(js);
-  assert.equal((r.match(/= "teste_/g) || []).length, 6);
+  assert.equal((r.match(/= "teste_/g) || []).length, 7);
   assert.match(r, /const x = "kanban_cards";/);
 });
 
 test("firebase-config.js com colecao faltando e recusado", () => {
-  assert.throws(() => prefixarConfigJs(`export const COLECAO_CARDS = "kanban_cards";`), /6 colecoes/);
+  assert.throws(() => prefixarConfigJs(`export const COLECAO_CARDS = "kanban_cards";`), /7 colecoes/);
 });
 
 test("modelo.js: PREFIXO trocado uma vez", () => {
