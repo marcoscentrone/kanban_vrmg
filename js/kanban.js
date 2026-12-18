@@ -1909,9 +1909,7 @@ async function abrirPassar() {
   overlayPassar.classList.add("show");
 
   try {
-    // Admin pode nao ter o departamento do card no cadastro: consulta por ele.
-    const meus = usuario.permissao.admin ? [card.departamento] : (usuario.permissao.departamentos || []);
-    const colegas = await colegasDoDepartamento(db, COLECAO_ACESSOS, card.departamento, meus, nomeDoEmail);
+    const colegas = await colegasDoDepartamento(db, COLECAO_ACESSOS, card.departamento, nomeDoEmail);
     colegasPassar = colegas.filter((p) => p.email !== card.responsavelEmail);
     sel.innerHTML = colegasPassar.length
       ? '<option value="">— escolha o colega —</option>' +

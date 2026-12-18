@@ -258,6 +258,10 @@ caso("carla consulta o historico de t4", false, () =>
   como("carla").collection(col.transferencias).where("cardId", "==", "t4").orderBy("pedidoEm", "desc").get());
 caso("ana consulta os colegas da MIGRACAO em kanban_acessos", true, () =>
   como("ana").collection("kanban_acessos").where("departamentos", "array-contains-any", ["MIGRACAO"]).get());
+caso("admin (sem a MIGRACAO no cadastro) consulta os colegas da MIGRACAO", true, () =>
+  como("admin").collection("kanban_acessos").where("departamentos", "array-contains-any", ["MIGRACAO"]).get());
+caso("sup consulta os colegas da MIGRACAO (so o departamento do card)", true, () =>
+  como("sup").collection("kanban_acessos").where("departamentos", "array-contains-any", ["MIGRACAO"]).get());
 caso("carla (COMERCIAL) le o cadastro da ana", false, () => como("carla").doc(`kanban_acessos/ana${D}`).get());
 caso("carla consulta os cadastros da MIGRACAO", false, () =>
   como("carla").collection("kanban_acessos").where("departamentos", "array-contains-any", ["MIGRACAO"]).get());

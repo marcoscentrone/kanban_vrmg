@@ -107,8 +107,7 @@ async function abrirPassar() {
   $("overlayPassar").classList.add("show");
   try {
     if (!colegas) {
-      colegas = await colegasDoDepartamento(db, COLECAO_ACESSOS, DEPARTAMENTO,
-        est.logado.permissao.departamentos || [], nomeDoEmail);
+      colegas = await colegasDoDepartamento(db, COLECAO_ACESSOS, DEPARTAMENTO, nomeDoEmail);
     }
     const lista = colegas.filter((c) => c.email !== card.responsavelEmail);
     $("pColega").innerHTML = `<option value="">Escolha…</option>` +

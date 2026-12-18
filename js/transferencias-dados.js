@@ -8,7 +8,7 @@
 import {
   doc, getDoc, getDocs, collection, onSnapshot, query, where
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import { filtrarColegas, fatiar30 } from "./transferencias.js";
+import { filtrarColegas } from "./transferencias.js";
 
 const comId = (d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) });
 const maisNovoPrimeiro = (a, b) => tempo(b.pedidoEm) - tempo(a.pedidoEm);
@@ -55,10 +55,10 @@ export async function lerHistorico(db, col, cardId, { email }) {
   return [...mapa.values()].sort(maisNovoPrimeiro);
 }
 
-// Colegas de um departamento: [{ email, nome }]. Usuario comum so le o
-// cadastro de quem divide um departamento com ele (no maximo 30 na consulta).
-export async function colegasDoDepartamento(db, colAcessos, departamento, meusDepartamentos, nomeDe) {
-  const deps = fatiar30(meusDepartamentos && meusDepartamentos.length ? meusDepartamentos : [departamento]);
-  const snap = await getDocs(query(collection(db, colAcessos), where("departamentos", "array-contains-any", deps)));
+// Colegas de um departamento: [{ email, nome }]. Consulta so pelo departamento
+// do card (a regra deixa o usuario comum ler quem divide um departamento com ele;
+// admin le todos), sem depender dos departamentos de quem abre a tela.
+export async function colegasDoDepartamento(db, colAcessos, departamento, nomeDe) {
+  const snap = await getDocs(query(collection(db, colAcessos), where("departamentos", "array-contains-any", [departamento])));
   return filtrarColegas(snap.docs.map((d) => ({ id: d.id, ...d.data() })), departamento, nomeDe);
 }
