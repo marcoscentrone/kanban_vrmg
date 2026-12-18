@@ -354,3 +354,18 @@ const editarP5 = (nome, fechaPedido) => {
 };
 caso("levantamento: sup edita p5 trocando o responsavel e cancela o pedido no lote", true, () => editarP5("sup", true));
 caso("levantamento: sup edita p5 trocando o responsavel sem fechar o pedido", false, () => editarP5("sup", false));
+
+// ---- Renomear departamento com pedido aberto (tela de configuracao) ----
+// (cards ligados ao Levantamento nao mudam de departamento: a tela recusa antes)
+import { opsRenomearDepartamento } from "../../js/transferencias.js";
+const colRen = { ...col, departamentos: "kanban_departamentos", acessos: "kanban_acessos" };
+const renomearMigracao = async (nome, fechaPedidos) => {
+  await semearDocs(env, { "kanban_departamentos/dm": { nome: "MIGRACAO" } });
+  const cards = [T1, T3, T4];
+  const acessos = Object.entries(ACESSOS_LEV).map(([id, a]) => ({ id, ...a }));
+  const ops = opsRenomearDepartamento({ depId: "dm", de: "MIGRACAO", para: "IMPLANTACAO",
+    cards: fechaPedidos ? cards : cards.map((c) => ({ ...c, transferenciaId: "" })), acessos, usuario: pessoa(nome), col: colRen });
+  return aplicarOps(como(nome), ops);
+};
+caso("admin renomeia o departamento com pedido aberto e cancela o pedido no lote", true, () => renomearMigracao("admin", true));
+caso("admin renomeia o departamento com pedido aberto sem fechar o pedido", false, () => renomearMigracao("admin", false));

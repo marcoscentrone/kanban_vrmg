@@ -21,8 +21,12 @@
    ========================================================================== */
 
 import {
-  db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS, COLECAO_ACESSOS, ADMIN_ABERTO
+  db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS, COLECAO_ACESSOS, COLECAO_TRANSFERENCIAS, ADMIN_ABERTO
 } from "./firebase-config.js";
+import { opsRenomearDepartamento, erroRenomearDepartamento } from "./transferencias.js";
+import { lerPedido } from "./transferencias-dados.js";
+import { registrarTransferencia } from "./auditoria.js";
+import { executarOps } from "../levantamento/js/executar.js";
 import { protegerPagina, montarBarraUsuario, ajustarSubmenu } from "./auth.js";
 import {
   MAX_COLUNAS, COLUNAS_PADRAO, lerColunas, colunasDe, gerarIdColuna
@@ -47,7 +51,7 @@ import {
 
 let departamentos = [];   // [{id, nome}]
 let acessos = [];         // [{id, email, departamentos:[nomes]}]
-let cards = [];           // so para saber quantas tarefas usam cada departamento
+let cards = [];           // para saber quantas tarefas usam cada departamento (e o renomear)
 
 let editandoDepartamento = null; // id
 let editandoAcesso = null;       // id (= e-mail)
@@ -167,7 +171,11 @@ function escutarTudo() {
     cards = snap.docs.map((d) => ({
       id: d.id,
       departamento: d.data().departamento || "",
-      coluna: d.data().coluna || ""
+      coluna: d.data().coluna || "",
+      titulo: d.data().titulo || "",
+      responsavelEmail: d.data().responsavelEmail || "",
+      levantamentoId: d.data().levantamentoId || "",
+      transferenciaId: d.data().transferenciaId || ""
     }));
     renderDepartamentos();
     renderColunas();
@@ -285,6 +293,8 @@ $("formDepartamento").addEventListener("submit", async (e) => {
 });
 
 // Renomear propaga para as tarefas e os acessos, porque ambos guardam o NOME.
+let usuarioLogado = null; // quem esta na tela (para a auditoria do renomear)
+
 async function renomearDepartamento(dep) {
   const novo = prompt(
     `Renomear "${dep.nome}" para:
@@ -301,32 +311,42 @@ async function renomearDepartamento(dep) {
     return;
   }
 
+  const bloqueio = erroRenomearDepartamento(dep.nome, cards);
+  if (bloqueio) {
+    $("erroDepartamento").textContent = bloqueio;
+    return;
+  }
+
   const tarefas = cards.filter((c) => c.departamento === dep.nome);
   const vinculos = acessos.filter((a) => a.departamentos.includes(dep.nome));
+  // Pedido de transferencia aberto apontaria o nome antigo: e cancelado no lote.
+  const comPedido = tarefas.filter((c) => c.transferenciaId);
+  if (comPedido.length && !confirm(
+    `${comPedido.length} tarefa(s) de "${dep.nome}" têm pedido de transferência aberto. Os pedidos serão cancelados. Continuar?`
+  )) return;
 
   try {
-    const lote = writeBatch(db);
-    lote.update(doc(db, COLECAO_DEPARTAMENTOS, dep.id), {
-      nome,
-      atualizadoEm: serverTimestamp()
+    const pedidos = await Promise.all(comPedido.map((c) =>
+      lerPedido(db, { transferencias: COLECAO_TRANSFERENCIAS }, c.transferenciaId).catch(() => null)));
+    const usuario = { email: usuarioLogado.email, nome: (usuarioLogado.user && usuarioLogado.user.displayName) || usuarioLogado.email };
+    await executarOps(db, opsRenomearDepartamento({
+      depId: dep.id, de: dep.nome, para: nome, cards, acessos, usuario,
+      col: { cards: COLECAO_CARDS, transferencias: COLECAO_TRANSFERENCIAS, departamentos: COLECAO_DEPARTAMENTOS, acessos: COLECAO_ACESSOS }
+    }));
+    comPedido.forEach((c, i) => {
+      const base = pedidos[i] || { id: c.transferenciaId, cardId: c.id, cardTitulo: c.titulo, departamento: dep.nome,
+        deEmail: c.responsavelEmail || "", paraEmail: "" };
+      registrarTransferencia(base, "cancelou_transf", usuario);
     });
-    tarefas.forEach((c) =>
-      lote.update(doc(db, COLECAO_CARDS, c.id), { departamento: nome })
-    );
-    vinculos.forEach((a) =>
-      lote.update(doc(db, COLECAO_ACESSOS, a.id), {
-        departamentos: a.departamentos.map((n) => (n === dep.nome ? nome : n)),
-        atualizadoEm: serverTimestamp()
-      })
-    );
-    await lote.commit();
 
     setStatus(
       `Renomeado para "${nome}" — ${tarefas.length} tarefa(s) e ${vinculos.length} acesso(s) atualizados.`
     );
   } catch (err) {
     console.error("[admin] falha ao renomear:", err);
-    $("erroDepartamento").textContent = "Erro ao renomear.";
+    $("erroDepartamento").textContent = err.code === "permission-denied"
+      ? "O Firestore recusou a renomeação (confira se alguma tarefa do departamento está ligada ao Levantamento)."
+      : "Erro ao renomear. Verifique a conexão.";
   }
 }
 
@@ -1039,6 +1059,7 @@ async function aprovarPedido(ac) {
 // usuario autenticado consegue entrar e se cadastrar - senao o cadastro nasceria
 // trancado, sem ninguem capaz de abrir.
 protegerPagina({ exigirAdmin: false }).then((logado) => {
+  usuarioLogado = logado;
   const ehSupervisor = logado.permissao.supervisor === true;
   // So admin e supervisor abrem a configuracao. Em modo aberto (setup inicial),
   // qualquer logado entra para cadastrar o primeiro administrador. O dono entra

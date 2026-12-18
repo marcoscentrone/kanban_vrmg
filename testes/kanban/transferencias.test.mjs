@@ -219,3 +219,42 @@ test("manterResponsavelComPedido: com pedido e mesmo nome, mantem o responsavel 
   const igual = { responsavel: "Ana", responsavelEmail: "" };
   assert.deepEqual(manterResponsavelComPedido(card, igual), igual);
 });
+
+// ---- Renomear departamento com pedido aberto ----
+import { opsRenomearDepartamento } from "../../js/transferencias.js";
+const colR = { cards: "kc", transferencias: "kt", departamentos: "kd", acessos: "ka" };
+const AGORA_R = (await import("../../levantamento/js/operacoes.js")).AGORA;
+
+test("renomear departamento: atualiza o nome, as tarefas e os acessos", () => {
+  const ops = opsRenomearDepartamento({
+    depId: "d1", de: "MIGRACAO", para: "IMPLANTACAO",
+    cards: [{ id: "c1", departamento: "MIGRACAO" }, { id: "c2", departamento: "COMERCIAL" }],
+    acessos: [{ id: "a@x.com", departamentos: ["COMERCIAL", "MIGRACAO"] }, { id: "b@x.com", departamentos: ["COMERCIAL"] }],
+    usuario: { email: "adm@x.com" }, col: colR
+  });
+  assert.deepEqual(ops, [
+    { tipo: "update", caminho: "kd/d1", dados: { nome: "IMPLANTACAO", atualizadoEm: AGORA_R } },
+    { tipo: "update", caminho: "kc/c1", dados: { departamento: "IMPLANTACAO" } },
+    { tipo: "update", caminho: "ka/a@x.com", dados: { departamentos: ["COMERCIAL", "IMPLANTACAO"], atualizadoEm: AGORA_R } }
+  ]);
+});
+
+test("renomear departamento: card com pedido aberto cancela o pedido no mesmo lote", () => {
+  const ops = opsRenomearDepartamento({
+    depId: "d1", de: "MIGRACAO", para: "IMPLANTACAO",
+    cards: [{ id: "c1", departamento: "MIGRACAO", transferenciaId: "p1" }, { id: "c2", departamento: "MIGRACAO", transferenciaId: "" }],
+    acessos: [], usuario: { email: "adm@x.com" }, col: colR
+  });
+  assert.deepEqual(ops.find((o) => o.caminho === "kc/c1").dados, { departamento: "IMPLANTACAO", transferenciaId: "" });
+  assert.deepEqual(ops.find((o) => o.caminho === "kc/c2").dados, { departamento: "IMPLANTACAO" });
+  assert.deepEqual(ops.filter((o) => o.caminho.startsWith("kt/")),
+    [{ tipo: "update", caminho: "kt/p1", dados: { status: "cancelada", respondidoPor: "adm@x.com", respondidoEm: AGORA_R } }]);
+  assert.equal(ops.filter((o) => o.caminho === "kc/c1").length, 1);
+});
+
+import { erroRenomearDepartamento } from "../../js/transferencias.js";
+test("renomear departamento: recusa se houver tarefa ligada ao Levantamento", () => {
+  assert.equal(erroRenomearDepartamento("MIGRACAO", [{ departamento: "MIGRACAO", levantamentoId: "p1" }, { departamento: "MIGRACAO" }]),
+    "\"MIGRACAO\" não pode ser renomeado: 1 tarefa(s) estão ligadas a projetos do Levantamento.");
+  assert.equal(erroRenomearDepartamento("MIGRACAO", [{ departamento: "COMERCIAL", levantamentoId: "p1" }, { departamento: "MIGRACAO", levantamentoId: "" }]), null);
+});

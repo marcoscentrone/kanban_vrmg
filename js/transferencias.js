@@ -204,3 +204,27 @@ export function textoTransferencia(reg) {
     default: return null;
   }
 }
+
+// Renomear um departamento propaga o NOME para as tarefas e os acessos. Um card
+// com pedido aberto teria o departamento trocado com o pedido ainda apontando o
+// nome antigo: o pedido e cancelado no mesmo lote.
+// col: { cards, transferencias, departamentos, acessos }.
+export function opsRenomearDepartamento({ depId, de, para, cards, acessos, usuario, col }) {
+  let ops = [update(`${col.departamentos}/${depId}`, { nome: para, atualizadoEm: AGORA })];
+  const tarefas = (cards || []).filter((c) => c.departamento === de);
+  ops.push(...tarefas.map((c) => update(`${col.cards}/${c.id}`, { departamento: para })));
+  for (const c of tarefas) {
+    if (!c.transferenciaId) continue;
+    ops = comPedidoFechado(ops, { pedidoId: c.transferenciaId, cardId: c.id, status: "cancelada", usuario, col });
+  }
+  ops.push(...(acessos || []).filter((a) => (a.departamentos || []).includes(de)).map((a) =>
+    update(`${col.acessos}/${a.id}`, { departamentos: a.departamentos.map((n) => (n === de ? para : n)), atualizadoEm: AGORA })));
+  return ops;
+}
+
+// Card ligado a um projeto do Levantamento nao muda de departamento (regra):
+// o renomear e recusado antes, com o motivo.
+export function erroRenomearDepartamento(de, cards) {
+  const ligadas = (cards || []).filter((c) => c.departamento === de && c.levantamentoId).length;
+  return ligadas ? `"${de}" não pode ser renomeado: ${ligadas} tarefa(s) estão ligadas a projetos do Levantamento.` : null;
+}

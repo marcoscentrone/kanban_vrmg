@@ -334,10 +334,12 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
   "aguardando aceite" e continua com o responsável atual até a resposta; quem
   pediu pode **Desistir**.
 - **Para aceitar (n):** o colega vê os pedidos no topo do quadro (e no bloco
-  "Para aceitar" da lista de Projetos). **Aceitar** troca o responsável do card e,
+  "Projetos para você aceitar" da lista de Projetos). **Aceitar** troca o responsável do card e,
   se o card for ligado a um projeto, do projeto junto; **Recusar** não muda nada.
 - Trocar o responsável direto, mudar o departamento, finalizar, cancelar ou
   excluir com pedido aberto fecha o pedido no mesmo lote (desistida ou cancelada).
+  Renomear o departamento (configuração) cancela os pedidos abertos dele; um
+  departamento com tarefas ligadas ao Levantamento não pode ser renomeado.
 - Tudo fica em `teste_kanban_transferencias` (histórico no card/projeto) e no
   relatório de auditoria.
 
