@@ -46,6 +46,7 @@ import {
   writeBatch
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { dadosParaArquivo } from "./arquivo.js";
+import { filtrosDaUrl } from "./filtros-url.js";
 
 // Card ligado a um projeto do Levantamento (levantamentoId): finalizar,
 // cancelar e trocar o responsavel levam o projeto junto, no mesmo lote.
@@ -97,6 +98,9 @@ let editando = { colunaId: null, cardId: null }; // alvo do modal
 let arrastando = null;                           // id do card em drag
 let filtroDepartamento = "";   // departamento de trabalho (sempre um)
 let filtroResponsavel = "";    // e-mail do responsavel filtrado ("" = todos)
+// Filtros pedidos pela URL (link do Levantamento). Cada um e aplicado quando o
+// dado que ele precisa chega (departamentos, pessoas, card) e depois zerado.
+let pedidoUrl = { departamento: "", responsavel: "", cardId: "" };
 let unsubCards = null;          // cancela a assinatura dos cards do depto atual
 let departamentoAssinado = null;
 let usuario = null;   // { user, email, permissao } - preenchido no boot
@@ -637,6 +641,18 @@ function render() {
     gDiv.appendChild(colsDiv);
     groupsEl.appendChild(gDiv);
   });
+  destacarCardPedido();
+}
+
+// Card pedido pela URL: rola ate ele e destaca por 2 s (uma vez so).
+function destacarCardPedido() {
+  if (!pedidoUrl.cardId || pedidoUrl.departamento) return;
+  const el = groupsEl.querySelector(`[data-id="${CSS.escape(pedidoUrl.cardId)}"]`);
+  if (!el) return;
+  pedidoUrl.cardId = "";
+  el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+  el.classList.add("destaque");
+  setTimeout(() => el.classList.remove("destaque"), 2000);
 }
 
 function renderColuna(col) {
@@ -706,8 +722,10 @@ function renderCard(col, card) {
     ${renderBolinha(card, col)}
     <div class="task-title">${escapeHtml(card.titulo)}</div>
     ${card.descricao ? `<div class="task-desc">${escapeHtml(card.descricao)}</div>` : ""}
-    ${card.departamento
-      ? `<div class="task-tags"><span class="tag-dept">${escapeHtml(card.departamento)}</span></div>`
+    ${card.departamento || card.levantamentoId
+      ? `<div class="task-tags">${card.departamento ? `<span class="tag-dept">${escapeHtml(card.departamento)}</span>` : ""}${card.levantamentoId
+          ? `<a class="tag-lev" href="levantamento/projeto.html?id=${encodeURIComponent(card.levantamentoId)}" draggable="false" title="Abrir o projeto no Levantamento">Levantamento</a>`
+          : ""}</div>`
       : ""}
     ${renderDatas(card, col)}
     ${renderRetencao(card, col)}
@@ -744,6 +762,9 @@ function renderCard(col, card) {
     arrastando = null;
     div.classList.remove("dragging");
   });
+
+  const linkLev = div.querySelector(".tag-lev");
+  if (linkLev) linkLev.addEventListener("click", (e) => e.stopPropagation());
 
   div.querySelector('[data-action="edit"]').onclick = () => abrirModal(col.id, card.id);
   div.querySelector('[data-action="left"]').onclick  = () => moverColunaVizinha(card.id, -1);
@@ -995,6 +1016,15 @@ function preencherSelectResponsavel() {
   filtroRespSel.innerHTML = '<option value="">Todos</option>' +
     pessoas.map((p) => `<option value="${escapeHtml(p.email)}">${escapeHtml(p.nome)}</option>`).join("");
 
+  // Responsavel pedido pela URL: vale depois do departamento, quando a pessoa
+  // aparece na lista dele.
+  if (pedidoUrl.responsavel && !pedidoUrl.departamento
+      && pessoas.some((p) => p.email === pedidoUrl.responsavel)) {
+    filtroResponsavel = pedidoUrl.responsavel;
+    pedidoUrl.responsavel = "";
+    agendarRender();
+  }
+
   // Mantem a selecao se o responsavel ainda existe na lista; senao, "Todos".
   if (filtroResponsavel && pessoas.some((p) => p.email === filtroResponsavel)) {
     filtroRespSel.value = filtroResponsavel;
@@ -1012,6 +1042,13 @@ function preencherSelectsDepartamento() {
   filtroSel.innerHTML = lista.length
     ? lista.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")
     : '<option value="">— nenhum departamento —</option>';
+
+  // Departamento pedido pela URL, se a pessoa o tiver.
+  if (pedidoUrl.departamento && lista.includes(pedidoUrl.departamento)) {
+    filtroDepartamento = pedidoUrl.departamento;
+    pedidoUrl.departamento = "";
+    lembrarDepartamento();
+  }
 
   // mantem o que ja estava escolhido; senao, o primeiro da lista
   if (lista.includes(filtroDepartamento)) filtroSel.value = filtroDepartamento;
@@ -1684,6 +1721,7 @@ $("fDepartamento").addEventListener("change", () => {
 });
 
 filtroSel.addEventListener("change", () => {
+  pedidoUrl = { departamento: "", responsavel: "", cardId: "" }; // a pessoa escolheu outro
   filtroDepartamento = filtroSel.value;
   filtroResponsavel = "";            // novo departamento = outras pessoas
   aplicarFluxoDoDepartamento();
@@ -1786,6 +1824,11 @@ protegerPagina().then((logado) => {
   mostrarAtalhoAdmin(logado);
 
   recuperarDepartamento();
+  // Link do Levantamento: ?dep=&resp=&card=. Limpa a URL para um F5 voltar ao normal.
+  pedidoUrl = filtrosDaUrl(location.search, { soVeProprias: soVeProprias() });
+  if (pedidoUrl.departamento || pedidoUrl.cardId) {
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
   preencherSelectsDepartamento();
   preencherSelectResponsavel();
   escutarDepartamentos();

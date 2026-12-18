@@ -303,6 +303,15 @@ a.btn-ghost{text-decoration:none; display:inline-block;}
 .task-desc{color:var(--vr-text); font-size:12px; margin-bottom:8px; word-break:break-word; white-space:pre-wrap;}
 
 .task-tags{display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px;}
+/* Card ligado a um projeto do Levantamento: atalho para a tela do projeto. */
+.tag-lev{
+  font-size:10px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase;
+  color:var(--vr-white); background:var(--vr-orange); border:1px solid var(--vr-orange);
+  padding:2px 7px; border-radius:4px; text-decoration:none; cursor:pointer;
+}
+.tag-lev:hover{background:var(--vr-orange-dark); border-color:var(--vr-orange-dark);}
+/* Card pedido pelo link do Levantamento (some em 2 s). */
+.task-card.destaque{box-shadow:0 0 0 3px var(--vr-orange); transition:box-shadow .3s;}
 .tag-dept{
   font-size:10px;
   font-weight:700;

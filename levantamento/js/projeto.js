@@ -14,6 +14,7 @@ import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
 import { ESTADO_INFO, lerSubtarefas } from "../../js/subtarefas.js";
 import { colunasDe, idColunaFinal } from "../../js/colunas.js";
 import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.js";
+import { linkDoQuadro } from "../../js/filtros-url.js";
 import {
   escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
@@ -26,7 +27,7 @@ import {
   pendenciasFinalizacao, aplicarPadraoSistema, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista
 } from "./negocio.js";
 import {
-  RAIZ, colecao, caminhoSenha, normalizarCnpj, validarCnpj,
+  RAIZ, colecao, caminhoSenha, DEPARTAMENTO, normalizarCnpj, validarCnpj,
   SIT_CADASTRADO, SIT_LIBERADO, RESP_SIM, RESP_NAO, RESP_VERIFICAR,
   RESPOSTAS, MODELOS_BANCO, PERIODOS, REGIMES
 } from "./modelo.js";
@@ -72,6 +73,10 @@ const novoId = (caminhoColecao) => doc(collection(db, caminhoColecao)).id;
 const usuarioAtual = () => ({ email: est.logado.email, nome: nomeDoEmail(est.logado.email) });
 const descricaoDe = (lista, id) => (lista.find((x) => x.id === id) || {}).descricao || "—";
 const editavel = () => !!est.projeto && (est.projeto.situacao === SIT_CADASTRADO || est.projeto.situacao === SIT_LIBERADO);
+// Quadro ja filtrado no departamento e no responsavel do projeto, com o card destacado.
+const linkCard = () => linkDoQuadro({
+  departamento: DEPARTAMENTO, responsavelEmail: est.projeto.responsavelEmail, cardId: est.card ? est.card.id : ""
+});
 const cardNoQuadro = () => (est.card && est.card.ondeEsta === "quadro" ? est.card : null);
 
 function opcoes(lista, atual, vazio = "—") {
@@ -101,7 +106,7 @@ function renderCabecalho() {
     `CNPJ ${escapeHtml(formatarCnpj(p.cnpj))}`,
     `Responsável: ${escapeHtml(p.responsavelNome || p.responsavelEmail || "—")}`,
     `<span class="${classeSituacao(sit)}">${escapeHtml(sit)}</span>`,
-    cardNoQuadro() ? `<a href="../index.html">Ver card no Kanban →</a>` : ""
+    cardNoQuadro() ? `<a href="${escapeHtml(linkCard())}">Ver card no Kanban →</a>` : ""
   ].filter(Boolean).join(" · ");
 
   const pode = editavel();
@@ -149,7 +154,7 @@ function renderAtividades() {
   }
   const subs = lerSubtarefas(est.card);
   const feitas = subs.filter((s) => s.estado === "feito").length;
-  const onde = est.card.ondeEsta === "quadro" ? `<a href="../index.html">Abrir o card no Kanban →</a>`
+  const onde = est.card.ondeEsta === "quadro" ? `<a href="${escapeHtml(linkCard())}">Abrir o card no Kanban →</a>`
     : `<span>Card ${est.card.ondeEsta === "finalizado" ? "finalizado" : "cancelado"} (no arquivo)</span>`;
   alvo.innerHTML = `<div class="lev-resumo"><span>Feitas: <b>${feitas}</b> de ${subs.length}</span>${onde}</div>` +
     (subs.length ? subs.map((s) => {
