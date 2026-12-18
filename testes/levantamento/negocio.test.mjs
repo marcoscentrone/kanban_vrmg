@@ -189,3 +189,13 @@ test("formatarCnpj e dataBr", () => {
   assert.equal(dataBr("2027-01-20"), "20/01/2027");
   assert.equal(dataBr(""), "—");
 });
+
+import { mostrarNosLiberados } from "../../levantamento/js/negocio.js";
+
+test("liberados: finalizado e cancelado saem da lista, salvo se escolhidos no filtro", () => {
+  assert.equal(mostrarNosLiberados("Fazendo", ""), true);
+  assert.equal(mostrarNosLiberados("Finalizado", ""), false);
+  assert.equal(mostrarNosLiberados("Cancelado", ""), false);
+  assert.equal(mostrarNosLiberados("Finalizado", "Finalizado"), true);
+  assert.equal(mostrarNosLiberados("Fazendo", "Finalizado"), false);
+});

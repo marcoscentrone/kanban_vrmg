@@ -137,3 +137,11 @@ export function dataBr(iso) {
   const [a, m, d] = iso.split("-");
   return `${d}/${m}/${a}`;
 }
+
+// Lista de liberados: projeto finalizado ou cancelado sai dela. Ele so aparece
+// quando a situacao dele e escolhida no filtro.
+const ENCERRADOS = ["Finalizado", "Cancelado"];
+export function mostrarNosLiberados(textoSituacao, filtroSituacao) {
+  if (filtroSituacao) return textoSituacao === filtroSituacao;
+  return !ENCERRADOS.includes(textoSituacao);
+}

@@ -14,7 +14,7 @@ import {
   escutarProjetos, escutarCardsMigracao, lerDepartamentoMigracao,
   veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
-import { situacaoNaLista, formatarCnpj, dataBr } from "./negocio.js";
+import { situacaoNaLista, formatarCnpj, dataBr, mostrarNosLiberados } from "./negocio.js";
 import { SIT_CADASTRADO } from "./modelo.js";
 
 const $ = (id) => document.getElementById(id);
@@ -90,7 +90,7 @@ function renderLiberados() {
 
   const lista = todos.filter((p) => {
     if (resp && p.responsavelEmail !== resp) return false;
-    if (sit && situacaoDe(p) !== sit) return false;
+    if (!mostrarNosLiberados(situacaoDe(p), sit)) return false;
     if (busca) {
       const nome = (p.razaoSocial || "").toLowerCase();
       const achou = nome.includes(busca) || (buscaDigitos && (p.cnpj || "").includes(buscaDigitos));
@@ -120,7 +120,7 @@ function preencherFiltros(todos) {
   const selSit = $("filtroSituacao");
   const atualSit = selSit.value;
   const situacoes = [...new Set(todos.map(situacaoDe))].sort((a, b) => a.localeCompare(b, "pt-BR"));
-  selSit.innerHTML = `<option value="">Todas as situações</option>` +
+  selSit.innerHTML = `<option value="">Todas em andamento</option>` +
     situacoes.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
   selSit.value = situacoes.includes(atualSit) ? atualSit : "";
 }
