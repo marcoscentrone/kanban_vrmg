@@ -316,9 +316,13 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
 
 - **Entrar:** na barra do topo (Quadros | Projetos), a aba **Projetos** aparece para o admin e
   para quem é da MIGRACAO (ou direto em `https://kanbanvr-teste.web.app/levantamento/`).
-- **Telas:** Projetos (lista, novo projeto, liberar), o projeto (dados, Atividades
-  = subtarefas do card, Itens do sistema, finalizar/cancelar), Sistemas e Itens e
-  Subitens (cadastros: só supervisão de MIGRACAO e admin alteram).
+- **Projetos (início):** só os projetos em que a pessoa logada é a responsável, o
+  "+ Novo projeto" e os pedidos para ela aceitar. Vale também para supervisão e admin.
+- **Configurações › Projetos** (`levantamento/gestao.html`): os cadastrados
+  aguardando liberação, os liberados de todos, Sistemas e Itens e Subitens. Só
+  supervisão de MIGRACAO e admin veem todos e alteram os cadastros.
+- **O projeto:** dados, Atividades (subtarefas do card), Itens do sistema,
+  finalizar/cancelar.
 - **Primeiro uso:** cadastre os itens em "Itens e Subitens" e depois os sistemas
   com o padrão de cada um; ao informar o sistema num projeto, os itens ainda não
   preenchidos recebem esse padrão.
@@ -329,8 +333,8 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
   projetos abertos com aquele CNPJ (nome, com quem está ou aguardando liberação) e
   pergunta se quer continuar. Finalizados e cancelados não contam. A equipe lê só esse resumo
   (`levantamento/dados/resumosCnpj`), não a ficha. O resumo é atualizado a cada
-  gravação do projeto; **na primeira vez, um admin ou a supervisão precisa abrir a
-  lista de Projetos**, que cria os resumos dos projetos que já existiam.
+  gravação do projeto; **na primeira vez, um admin ou a supervisão precisa abrir
+  Configurações › Projetos**, que cria os resumos dos projetos que já existiam.
 
 ### Passar tarefa para um colega (com aceite)
 

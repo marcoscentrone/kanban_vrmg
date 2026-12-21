@@ -19,14 +19,23 @@
 
 <div class="board-shell">
 
+  <div class="topo">
+    <nav class="abas" aria-label="Configurações">
+      <a href="admin.html" id="abaQuadros" class="ativa" aria-current="true">Quadros</a>
+      <a href="levantamento/gestao.html" id="abaProjetos" style="display:none;">Projetos</a>
+    </nav>
+    <div class="topo-dir">
+      <a class="btn-ghost btn-config" href="index.html">← Voltar ao quadro</a>
+      <div id="barraUsuario"></div>
+    </div>
+  </div>
+
   <div class="topbar">
     <div>
       <h1>Relatório de <span>Tarefas</span></h1>
       <p>VR Software — Unidade Minas Gerais · tarefas e etapas por período</p>
     </div>
     <div class="actions-row">
-      <a class="btn-ghost" href="index.html">← Voltar ao quadro</a>
-      <div id="barraUsuario"></div>
       <div class="live-badge" id="liveBadge">
         <span class="live-dot"></span>
         <span id="liveText">conectando…</span>

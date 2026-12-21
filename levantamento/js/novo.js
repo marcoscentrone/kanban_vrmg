@@ -10,7 +10,7 @@ import {
   db, COLECAO_CARDS, COLECAO_FINALIZADOS, COLECAO_CANCELADOS, COLECAO_ACESSOS
 } from "../../js/firebase-config.js";
 import { doc, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import { estado, render, pronto } from "./lista.js";
+import { estado, render, pronto, GESTAO } from "./lista.js";
 import { pessoasDaMigracao, veTodosProjetos, entraNoLevantamento } from "./dados.js";
 import { opsCriarProjeto, opsLiberar, opsExcluirCadastrado } from "./operacoes.js";
 import { executarOps } from "./executar.js";
@@ -47,7 +47,7 @@ function abrirNovo() {
     $("fRespFixo").style.display = "none";
     $("fResp").innerHTML = `<option value="${SEM_RESP}">— deixar aguardando liberação —</option>` +
       pessoas.map((p) => `<option value="${escapeHtml(p.email)}">${escapeHtml(p.nome)}</option>`).join("");
-    $("hintResp").textContent = "Sem responsável, o projeto fica aguardando liberação (sem card).";
+    $("hintResp").textContent = "Sem responsável, o projeto fica aguardando liberação (sem card), em Configurações › Projetos.";
   } else {
     $("fResp").style.display = "none";
     $("fRespFixo").style.display = "";
@@ -173,7 +173,7 @@ async function excluir(id, botao) {
   }
 }
 
-$("corpoEspera").addEventListener("click", (ev) => {
+if (GESTAO) $("corpoEspera").addEventListener("click", (ev) => {
   const lib = ev.target.closest("[data-liberar]");
   if (lib) { liberar(lib.dataset.liberar, lib); return; }
   const exc = ev.target.closest("[data-excluir]");

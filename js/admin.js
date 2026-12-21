@@ -28,6 +28,7 @@ import { lerPedido } from "./transferencias-dados.js";
 import { registrarTransferencia } from "./auditoria.js";
 import { executarOps } from "../levantamento/js/executar.js";
 import { protegerPagina, montarBarraUsuario, ajustarSubmenu } from "./auth.js";
+import { montarTopo } from "./topo.js";
 import {
   MAX_COLUNAS, COLUNAS_PADRAO, lerColunas, colunasDe, gerarIdColuna
 } from "./colunas.js";
@@ -1088,6 +1089,7 @@ protegerPagina({ exigirAdmin: false }).then((logado) => {
   permissaoAtual = logado.permissao;
   montarBarraUsuario($("barraUsuario"), logado);
   ajustarSubmenu(logado.permissao);
+  montarTopo(logado.permissao, { aberto: ADMIN_ABERTO });
 
   // Supervisor (que nao e admin) so gerencia listas/subtarefas dos deps dele:
   // esconde os paineis de Departamentos e de Acessos.

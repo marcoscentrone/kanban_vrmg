@@ -33,18 +33,12 @@
   <div class="topbar">
     <div>
       <h1>Levantamento de <span>Migração</span></h1>
-      <p>VR Software — Unidade Minas Gerais · projetos cadastrados e liberados</p>
+      <p>VR Software — Unidade Minas Gerais · seus projetos</p>
     </div>
     <div class="actions-row">
       <button class="btn-primary" type="button" id="novoProjetoBtn" style="display:none;">+ Novo projeto</button>
     </div>
   </div>
-
-  <nav class="submenu">
-    <a href="index.html" class="ativo" aria-current="page">Projetos</a>
-    <a href="sistemas.html">Sistemas</a>
-    <a href="itens.html">Itens e Subitens</a>
-  </nav>
 
   <div class="status-line" id="statusLine">Carregando projetos…</div>
 
@@ -57,23 +51,12 @@
         <tbody id="corpoAceitar"></tbody>
       </table>
     </section>
-    <section class="lev-bloco espera" id="blocoEspera" style="display:none;">
-      <h2>Cadastrados — aguardando liberação <span class="n" id="nEspera">0</span></h2>
-      <p class="sub">Ainda não estão com ninguém. Ao liberar, o projeto vai para o responsável escolhido e o card aparece no Kanban dele.</p>
-      <table class="lev-tabela">
-        <thead>
-          <tr><th>Razão social</th><th>CNPJ</th><th>Responsável</th><th>Início</th><th>Prevista</th><th>Situação</th><th></th></tr>
-        </thead>
-        <tbody id="corpoEspera"></tbody>
-      </table>
-    </section>
 
     <section class="lev-bloco liberado">
       <h2>Liberados <span class="n" id="nLiberados">0</span></h2>
-      <p class="sub">Já estão com um responsável e têm card no Kanban.</p>
+      <p class="sub">Projetos com você como responsável. Cada um tem um card no Kanban.</p>
       <div class="lev-filtros">
         <input id="filtroBusca" type="search" placeholder="Buscar razão social ou CNPJ">
-        <select id="filtroResp"><option value="">Todos os responsáveis</option></select>
         <select id="filtroSituacao"><option value="">Todas em andamento</option></select>
       </div>
       <table class="lev-tabela">

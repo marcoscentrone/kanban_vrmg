@@ -13,6 +13,7 @@ import {
   COLECAO_FINALIZADOS, COLECAO_CANCELADOS
 } from "./firebase-config.js";
 import { protegerPagina, montarBarraUsuario, ajustarSubmenu } from "./auth.js";
+import { montarTopo } from "./topo.js";
 import { colunasDe, lerColunas } from "./colunas.js";
 import { lerSubtarefas, ESTADO_INFO, progresso } from "./subtarefas.js";
 import {
@@ -589,6 +590,7 @@ protegerPagina().then((logado) => {
   usuario = logado;
   montarBarraUsuario($("barraUsuario"), logado);
   ajustarSubmenu(logado.permissao);
+  montarTopo(logado.permissao);
   montarFiltroDepartamento();
   escutar();
 });

@@ -1,5 +1,7 @@
-// Barra do topo (Quadro e telas do Levantamento): abas Quadros e Projetos e o
-// atalho de Configurações. O usuario logado entra por montarBarraUsuario (auth.js).
+// Barra do topo. No inicio (Quadro e Projetos): abas e o atalho de Configurações.
+// Na area de Configurações (admin, relatorio, auditoria e a gestao dos projetos):
+// as mesmas duas abas, cada uma com a configuracao da sua parte.
+// O usuario logado entra por montarBarraUsuario (auth.js).
 import { DEPARTAMENTO } from "../levantamento/js/modelo.js";
 
 // O que a pessoa ve. `aberto`: modo aberto (setup inicial), em que qualquer
@@ -23,7 +25,12 @@ export function linksDoTopo(permissao, aberto = false) {
 export function montarTopo(permissao, { raiz = "", aberto = false } = {}) {
   const { projetos, atalho } = linksDoTopo(permissao, aberto);
   document.getElementById("abaProjetos").style.display = projetos ? "" : "none";
-  const link = document.getElementById("linkAdmin");
+  // Aba Quadros das Configurações: o usuario comum so tem Relatorio e Auditoria.
+  const quadros = document.getElementById("abaQuadros");
+  if (quadros) quadros.href = raiz + atalho.pagina;
+
+  const link = document.getElementById("linkAdmin"); // so no inicio
+  if (!link) return;
   link.href = raiz + atalho.pagina;
   link.textContent = `⚙ ${atalho.rotulo}`;
   link.title = atalho.primeiroAcesso

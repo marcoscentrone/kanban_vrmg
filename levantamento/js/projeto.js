@@ -38,6 +38,8 @@ import {
 const $ = (id) => document.getElementById(id);
 const col = { cards: COLECAO_CARDS, finalizados: COLECAO_FINALIZADOS, cancelados: COLECAO_CANCELADOS };
 const projetoId = new URLSearchParams(location.search).get("id") || "";
+// Aberto pela gestao (Configurações): o "← Projetos" volta para la.
+if (new URLSearchParams(location.search).get("de") === "gestao") $("voltarProjetos").href = "gestao.html";
 
 const est = {
   logado: null,

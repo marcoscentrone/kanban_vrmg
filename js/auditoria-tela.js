@@ -10,6 +10,7 @@
 
 import { db, COLECAO_AUDITORIA, COLECAO_DEPARTAMENTOS } from "./firebase-config.js";
 import { protegerPagina, montarBarraUsuario, ajustarSubmenu } from "./auth.js";
+import { montarTopo } from "./topo.js";
 import { descrever } from "./auditoria.js";
 import { formatarDataISO } from "./cronograma.js";
 import {
@@ -313,6 +314,7 @@ protegerPagina().then((logado) => {
   usuario = logado;
   montarBarraUsuario($("barraUsuario"), logado);
   ajustarSubmenu(logado.permissao);
+  montarTopo(logado.permissao);
   montarFiltroDepartamento();
   escutar();
 });

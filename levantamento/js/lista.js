@@ -1,8 +1,10 @@
 /* ==========================================================================
-   lista.js - Projetos do Levantamento
+   lista.js - Projetos do Levantamento (duas telas)
    --------------------------------------------------------------------------
-   Supervisor de MIGRACAO e admin: bloco "aguardando liberacao" + liberados.
-   Demais pessoas da MIGRACAO: so os projetos em que sao o responsavel.
+   index.html (inicio): so os projetos em que a pessoa logada e o responsavel,
+     inclusive para supervisor e admin.
+   gestao.html (Configurações): supervisor de MIGRACAO e admin veem "aguardando
+     liberacao" + todos os liberados; os demais, so os deles.
    A situacao de um projeto liberado e o nome da coluna do card no quadro.
    ========================================================================== */
 
@@ -20,6 +22,11 @@ import { situacaoNaLista, formatarCnpj, dataBr, mostrarNosLiberados } from "./ne
 import { SIT_CADASTRADO } from "./modelo.js";
 
 const $ = (id) => document.getElementById(id);
+
+// Tela de gestao (Configurações) ou a do inicio.
+export const GESTAO = !!$("blocoEspera");
+// Ve e mexe em todos os projetos NESTA tela.
+const veTodosAqui = (permissao) => GESTAO && veTodosProjetos(permissao);
 
 export const estado = {
   logado: null,
@@ -87,7 +94,7 @@ function renderLiberados() {
 
   const busca = $("filtroBusca").value.trim().toLowerCase();
   const buscaDigitos = busca.replace(/\D/g, "");
-  const resp = $("filtroResp").value;
+  const resp = GESTAO ? $("filtroResp").value : "";
   const sit = $("filtroSituacao").value;
 
   const lista = todos.filter((p) => {
@@ -104,20 +111,13 @@ function renderLiberados() {
   $("nLiberados").textContent = lista.length;
   $("corpoLiberados").innerHTML = lista.length
     ? lista.map((p) => linha(p, escapeHtml(p.responsavelNome || p.responsavelEmail),
-        `<a class="btn-ghost btn-sm" href="projeto.html?id=${encodeURIComponent(p.id)}">Abrir</a>`)).join("")
+        `<a class="btn-ghost btn-sm" href="projeto.html?id=${encodeURIComponent(p.id)}${GESTAO ? "&de=gestao" : ""}">Abrir</a>`)).join("")
     : `<tr><td colspan="7" class="lev-vazio">Nenhum projeto.</td></tr>`;
 }
 
 // Opcoes dos filtros a partir dos dados, mantendo a escolha atual.
 function preencherFiltros(todos) {
-  const selResp = $("filtroResp");
-  const atualResp = selResp.value;
-  const pessoas = new Map();
-  todos.forEach((p) => { if (p.responsavelEmail) pessoas.set(p.responsavelEmail, p.responsavelNome || p.responsavelEmail); });
-  selResp.innerHTML = `<option value="">Todos os responsáveis</option>` +
-    [...pessoas].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))
-      .map(([email, nome]) => `<option value="${escapeHtml(email)}">${escapeHtml(nome)}</option>`).join("");
-  selResp.value = pessoas.has(atualResp) ? atualResp : "";
+  if (GESTAO) preencherResponsaveis(todos);
 
   const selSit = $("filtroSituacao");
   const atualSit = selSit.value;
@@ -127,12 +127,23 @@ function preencherFiltros(todos) {
   selSit.value = situacoes.includes(atualSit) ? atualSit : "";
 }
 
+function preencherResponsaveis(todos) {
+  const selResp = $("filtroResp");
+  const atualResp = selResp.value;
+  const pessoas = new Map();
+  todos.forEach((p) => { if (p.responsavelEmail) pessoas.set(p.responsavelEmail, p.responsavelNome || p.responsavelEmail); });
+  selResp.innerHTML = `<option value="">Todos os responsáveis</option>` +
+    [...pessoas].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))
+      .map(([email, nome]) => `<option value="${escapeHtml(email)}">${escapeHtml(nome)}</option>`).join("");
+  selResp.value = pessoas.has(atualResp) ? atualResp : "";
+}
+
 export function render() {
-  if (veTodosProjetos(estado.logado.permissao)) renderEspera();
+  if (veTodosAqui(estado.logado.permissao)) renderEspera();
   renderLiberados();
 }
 
-["filtroBusca", "filtroResp", "filtroSituacao"].forEach((id) =>
+["filtroBusca", "filtroResp", "filtroSituacao"].filter($).forEach((id) =>
   $(id).addEventListener(id === "filtroBusca" ? "input" : "change", renderLiberados));
 
 function falhou(erro) {
@@ -152,7 +163,7 @@ export const pronto = protegerPagina().then(async (logado) => {
   }
 
   $("conteudo").style.display = "";
-  if (veTodosProjetos(logado.permissao)) $("blocoEspera").style.display = "";
+  if (veTodosAqui(logado.permissao)) $("blocoEspera").style.display = "";
 
   try {
     estado.departamento = await lerDepartamentoMigracao(db, COLECAO_DEPARTAMENTOS);
@@ -160,9 +171,10 @@ export const pronto = protegerPagina().then(async (logado) => {
     console.error("[levantamento] departamento:", e);
   }
 
-  const quem = { permissao: logado.permissao, email: logado.email };
+  // No inicio a consulta e sempre a de "so os meus", mesmo para quem ve todos.
+  const quem = { permissao: GESTAO ? logado.permissao : {}, email: logado.email };
   escutarCardsMigracao(db, COLECAO_CARDS, quem, (mapa) => { estado.cards = mapa; render(); }, falhou);
-  let conferido = !veTodosProjetos(logado.permissao); // so quem ve todos confere
+  let conferido = !veTodosAqui(logado.permissao); // so quem ve todos confere
   escutarProjetos(db, quem, (lista) => {
     estado.projetos = lista;
     if (!conferido) {
