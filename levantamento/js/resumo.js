@@ -1,16 +1,13 @@
 // Resumo por CNPJ: nome, responsavel e situacao de cada projeto, lido por toda a
 // equipe da MIGRACAO para avisar CNPJ repetido. A ficha do projeto continua so
 // para o responsavel, a supervisao e o admin. Modulo puro (sem Firebase).
-import {
-  caminhoProjeto, normalizarCnpj, SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO
-} from "./modelo.js";
+import { caminhoProjeto, normalizarCnpj, SIT_CADASTRADO, SIT_LIBERADO } from "./modelo.js";
 
 const CAMPOS = ["cnpj", "razaoSocial", "responsavelNome", "situacao"];
-const SITUACAO = {
+// Situacoes que contam como CNPJ repetido: so projeto aberto.
+const ABERTOS = {
   [SIT_CADASTRADO]: "aguardando liberação",
-  [SIT_LIBERADO]: "em andamento",
-  [SIT_CONCLUIDO]: "finalizado",
-  [SIT_CANCELADO]: "cancelado"
+  [SIT_LIBERADO]: "em andamento"
 };
 
 export function resumoDoProjeto(p) {
@@ -41,14 +38,14 @@ export function corrigirResumos(projetos, resumos) {
   return { gravar, apagar: resumos.filter((r) => !existe.has(r.id)).map((r) => r.id) };
 }
 
-// Texto da confirmacao, ou null se nenhum outro projeto usa o CNPJ. So avisa: o
-// cliente pode ter uma segunda migracao.
+// Texto da confirmacao, ou null se nenhum outro projeto ABERTO usa o CNPJ
+// (finalizado e cancelado nao contam). So avisa, nao bloqueia.
 export function avisoCnpjRepetido(resumos, cnpj, ignorarId = "") {
   const alvo = normalizarCnpj(cnpj);
   if (!alvo) return null;
-  const iguais = resumos.filter((r) => r.id !== ignorarId && normalizarCnpj(r.cnpj) === alvo);
+  const iguais = resumos.filter((r) => r.id !== ignorarId && r.situacao in ABERTOS && normalizarCnpj(r.cnpj) === alvo);
   if (!iguais.length) return null;
   const linhas = iguais.map((r) =>
-    `- ${r.razaoSocial} — ${SITUACAO[r.situacao] || "situação desconhecida"}, ${r.responsavelNome ? `com ${r.responsavelNome}` : "sem responsável"}`);
-  return `Já existe projeto com este CNPJ:\n${linhas.join("\n")}\n\nDeseja continuar?`;
+    `- ${r.razaoSocial} — ${ABERTOS[r.situacao]}, ${r.responsavelNome ? `com ${r.responsavelNome}` : "sem responsável"}`);
+  return `Já existe projeto aberto com este CNPJ:\n${linhas.join("\n")}\n\nDeseja continuar?`;
 }

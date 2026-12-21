@@ -326,8 +326,8 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
   mesma regra de leitura dos cards). Projeto sem responsável fica "aguardando
   liberação" e só a supervisão vê.
 - **CNPJ repetido:** ao criar um projeto ou trocar o CNPJ, a tela mostra os outros
-  projetos com aquele CNPJ (nome, com quem está e a situação, inclusive finalizados
-  e cancelados) e pergunta se quer continuar. A equipe lê só esse resumo
+  projetos abertos com aquele CNPJ (nome, com quem está ou aguardando liberação) e
+  pergunta se quer continuar. Finalizados e cancelados não contam. A equipe lê só esse resumo
   (`levantamento/dados/resumosCnpj`), não a ficha. O resumo é atualizado a cada
   gravação do projeto; **na primeira vez, um admin ou a supervisão precisa abrir a
   lista de Projetos**, que cria os resumos dos projetos que já existiam.

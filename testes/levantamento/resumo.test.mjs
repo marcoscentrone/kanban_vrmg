@@ -32,18 +32,18 @@ test("corrigir: cria o que falta, refaz o diferente e apaga o orfao", () => {
   assert.deepEqual(r.apagar, ["p9"]);
 });
 
-test("aviso: nome, com quem esta e a situacao, em todas as situacoes", () => {
+test("aviso: nome, com quem esta e a situacao; finalizado e cancelado nao entram", () => {
   assert.equal(avisoCnpjRepetido([
     proj(),
     proj({ id: "p2", razaoSocial: "FILIAL", situacao: 0, responsavelNome: "" }),
     proj({ id: "p3", razaoSocial: "ANTIGO", situacao: 2, responsavelNome: "Beto" }),
     proj({ id: "p4", razaoSocial: "OUTRO", situacao: 3, responsavelNome: "" })
   ], "11.222.333/0001-81"),
-  "Já existe projeto com este CNPJ:\n" +
+  "Já existe projeto aberto com este CNPJ:\n" +
   "- ACME — em andamento, com Ana\n" +
   "- FILIAL — aguardando liberação, sem responsável\n" +
-  "- ANTIGO — finalizado, com Beto\n" +
-  "- OUTRO — cancelado, sem responsável\n\nDeseja continuar?");
+  "\nDeseja continuar?");
+  assert.equal(avisoCnpjRepetido([proj({ situacao: 2 }), proj({ situacao: 3 })], CNPJ), null);
 });
 
 test("aviso: ignora o proprio projeto, outro CNPJ e CNPJ vazio", () => {
