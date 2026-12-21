@@ -58,6 +58,7 @@ import {
 import { dadosParaArquivo } from "./arquivo.js";
 import { filtrosDaUrl } from "./filtros-url.js";
 import { emailParaGravar, camposMudados } from "./responsavel.js";
+import { $, escapeHtml, nomeDoEmail, criarStatus } from "./util.js";
 
 // Card ligado a um projeto do Levantamento (levantamentoId): finalizar,
 // cancelar e trocar o responsavel levam o projeto junto, no mesmo lote.
@@ -134,8 +135,6 @@ const cardsRef = collection(db, COLECAO_CARDS);
    3. Atalhos de DOM
    -------------------------------------------------------------------------- */
 
-const $ = (id) => document.getElementById(id);
-
 const groupsEl   = $("groups");
 const statusEl   = $("statusLine");
 const liveBadge  = $("liveBadge");
@@ -150,29 +149,12 @@ const erroModal  = $("modalError");
    4. Utilidades
    -------------------------------------------------------------------------- */
 
-function setStatus(msg, isErro = false) {
-  statusEl.textContent = msg;
-  statusEl.classList.toggle("error", !!isErro);
-}
+const setStatus = criarStatus(statusEl);
 
 function setLive(ligado, texto) {
   liveBadge.classList.toggle("on", ligado);
   liveBadge.classList.toggle("off", !ligado);
   liveText.textContent = texto;
-}
-
-function escapeHtml(str) {
-  // Escapa tambem " e ' de proposito. O truque textContent->innerHTML escapa
-  // so < > & - o suficiente para TEXTO, mas NAO para dentro de um atributo
-  // (title="...", value="...", data-x="..."). Como varios desses atributos
-  // recebem dado do usuario, uma aspa nao escapada quebra o atributo e injeta
-  // um manipulador de evento (XSS armazenado). Escapar as aspas fecha isso.
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function iniciais(nome) {
@@ -250,7 +232,6 @@ function finalizadaEm(card) {
   return ts && typeof ts.toDate === "function" ? ts.toDate() : null;
 }
 
-
 // Cards de uma coluna, sempre na mesma ordem: os mais perto de vencer no topo,
 // os folgados abaixo, e os SEM data de termino sempre por ultimo. Nao existe
 // ordem manual - a posicao e consequencia do prazo, e se reorganiza sozinha
@@ -318,17 +299,6 @@ function cardsVisiveis(colunaId) {
     return true;
   });
 }
-
-// "marcos.centrone@vrbelohorizonte.com.br" -> "Marcos Centrone"
-function nomeDoEmail(email) {
-  return (email || "")
-    .split("@")[0]
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((p) => p[0].toUpperCase() + p.slice(1))
-    .join(" ");
-}
-
 
 /* --------------------------------------------------------------------------
    5. Leitura em tempo real (onSnapshot)

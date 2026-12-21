@@ -15,21 +15,11 @@ import { opsSalvarItemCatalogo } from "./operacoes.js";
 import { opsCatalogoPronto, comItem } from "./catalogo.js";
 import { executarOps } from "./executar.js";
 import { RAIZ, colecao, caminhoCatalogoItem, TIPOS_ITEM } from "./modelo.js";
+import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const $ = (id) => document.getElementById(id);
 const est = { podeGravar: false, itens: [], editando: null, subs: [] };
 
-function escapeHtml(str) {
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
-function setStatus(msg, isErro = false) {
-  $("statusLine").textContent = msg;
-  $("statusLine").classList.toggle("error", !!isErro);
-  $("statusLine").style.display = msg ? "" : "none";
-}
+const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 
 const novoId = (caminho) => doc(collection(db, caminho)).id;
 const tipoTexto = (id) => (TIPOS_ITEM.find((t) => t.id === id) || TIPOS_ITEM[0]).descricao;

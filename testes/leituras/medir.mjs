@@ -44,8 +44,16 @@ addEventListener("unhandledrejection", (e) => (window.__erros = [...(window.__er
 window.confirm = () => true; window.alert = () => {};
 const P = new URLSearchParams(location.search);
 for (const [k, v] of Object.entries(JSON.parse(P.get("ls") || "{}"))) localStorage.setItem(k, v === "hoje" ? new Date().toLocaleDateString("sv") : v);
-setTimeout(() => (P.get("c") || "").split("|").filter(Boolean).forEach((s) => document.querySelector(s)?.click()), 1500);
-setTimeout(() => fetch("/fim/" + P.get("n"), { method: "POST", body: JSON.stringify({ leituras: window.__leituras || {}, escritas: (window.__escritas || []).length, erros: window.__erros || [], texto: document.body.innerText, status: document.getElementById("statusLine")?.textContent || "" }) }), 3500);
+// Clica em cada seletor assim que ele aparece na tela; envia o resultado 2 s depois.
+const fila = (P.get("c") || "").split("|").filter(Boolean);
+const enviar = () => fetch("/fim/" + P.get("n"), { method: "POST", body: JSON.stringify({ leituras: window.__leituras || {}, escritas: (window.__escritas || []).length, erros: window.__erros || [], texto: document.body.innerText, status: document.getElementById("statusLine")?.textContent || "" }) });
+const clicar = () => {
+  if (!fila.length) return setTimeout(enviar, 2000);
+  const el = document.querySelector(fila[0]);
+  if (el && el.offsetParent && !el.disabled) { fila.shift(); el.click(); }
+  setTimeout(clicar, 300);
+};
+setTimeout(clicar, 1000);
 </script>`;
 
 const servidor = http.createServer((req, res) => {

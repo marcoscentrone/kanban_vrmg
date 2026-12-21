@@ -34,8 +34,8 @@ import {
   SIT_CADASTRADO, SIT_LIBERADO, RESP_SIM, RESP_NAO, RESP_VERIFICAR,
   RESPOSTAS, MODELOS_BANCO, PERIODOS, REGIMES
 } from "./modelo.js";
+import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const $ = (id) => document.getElementById(id);
 const col = { cards: COLECAO_CARDS, finalizados: COLECAO_FINALIZADOS, cancelados: COLECAO_CANCELADOS };
 const projetoId = new URLSearchParams(location.search).get("id") || "";
 // Aberto pela gestao (Configurações): o "← Projetos" volta para la.
@@ -62,17 +62,7 @@ let pararCard = null;
 
 /* ---------------- Utilitarios ---------------- */
 
-function escapeHtml(str) {
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
-function setStatus(msg, isErro = false) {
-  $("statusLine").textContent = msg;
-  $("statusLine").classList.toggle("error", !!isErro);
-  $("statusLine").style.display = msg ? "" : "none";
-}
+const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 
 const novoId = (caminhoColecao) => doc(collection(db, caminhoColecao)).id;
 const usuarioAtual = () => ({ email: est.logado.email, nome: nomeDoEmail(est.logado.email) });

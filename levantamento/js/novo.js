@@ -17,8 +17,8 @@ import { executarOps } from "./executar.js";
 import { nomeDoEmail } from "./negocio.js";
 import { confirmarCnpj } from "./resumo-dados.js";
 import { RAIZ, colecao, normalizarCnpj, validarCnpj, tituloCard, caminhoProjeto } from "./modelo.js";
+import { $, escapeHtml } from "../../js/util.js";
 
-const $ = (id) => document.getElementById(id);
 const col = { cards: COLECAO_CARDS, finalizados: COLECAO_FINALIZADOS, cancelados: COLECAO_CANCELADOS };
 const SEM_RESP = "";
 
@@ -26,12 +26,6 @@ let pessoas = [];          // [{email, nome}] da MIGRACAO (so supervisor/admin l
 let supervisor = false;
 
 const novoId = (caminhoColecao) => doc(collection(db, caminhoColecao)).id;
-
-function escapeHtml(str) {
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
 
 function usuarioAtual() {
   return { email: estado.logado.email, nome: nomeDoEmail(estado.logado.email) };

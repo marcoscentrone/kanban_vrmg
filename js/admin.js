@@ -49,6 +49,7 @@ import {
   query,
   where
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { $, escapeHtml, criarStatus } from "./util.js";
 
 /* -------------------------------------------------------------------------- */
 /* Estado                                                                     */
@@ -69,30 +70,11 @@ const refDepartamentos = collection(db, COLECAO_DEPARTAMENTOS);
 const refAcessos = collection(db, COLECAO_ACESSOS);
 const refCards = collection(db, COLECAO_CARDS);
 
-const $ = (id) => document.getElementById(id);
-
 /* -------------------------------------------------------------------------- */
 /* Utilidades                                                                 */
 /* -------------------------------------------------------------------------- */
 
-function escapeHtml(str) {
-  // Escapa tambem " e ' de proposito. O truque textContent->innerHTML escapa
-  // so < > & - o suficiente para TEXTO, mas NAO para dentro de um atributo
-  // (title="...", value="...", data-x="..."). Como varios desses atributos
-  // recebem dado do usuario, uma aspa nao escapada quebra o atributo e injeta
-  // um manipulador de evento (XSS armazenado). Escapar as aspas fecha isso.
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function setStatus(msg, isErro = false) {
-  $("statusLine").textContent = msg;
-  $("statusLine").classList.toggle("error", !!isErro);
-}
+const setStatus = criarStatus($("statusLine"));
 
 function setLive(ligado, texto) {
   $("liveBadge").classList.toggle("on", ligado);
@@ -1129,7 +1111,6 @@ async function aprovarPedido(ac) {
 /* -------------------------------------------------------------------------- */
 /* Boot                                                                       */
 /* -------------------------------------------------------------------------- */
-
 
 // Esta pagina exige permissao de administrador (campo `admin` em kanban_acessos).
 // Excecao de primeiro acesso: se NENHUM administrador existir ainda, o primeiro

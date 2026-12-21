@@ -105,14 +105,7 @@ export function emLotes(lista, tamanho = 6) {
 }
 
 // Nome a partir do e-mail, igual ao quadro ("marcos.centrone@..." -> "Marcos Centrone").
-export function nomeDoEmail(email) {
-  return (email || "")
-    .split("@")[0]
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((p) => p[0].toUpperCase() + p.slice(1))
-    .join(" ");
-}
+export { nomeDoEmail } from "../../js/util.js";
 
 // Situacao mostrada na lista de projetos: a coluna onde o card esta no quadro,
 // ou a situacao do projeto quando ele nao esta no quadro.

@@ -19,8 +19,8 @@ import { registrarTransferencia } from "../../js/auditoria.js";
 import { executarOps } from "./executar.js";
 import { nomeDoEmail } from "./negocio.js";
 import { DEPARTAMENTO, SIT_LIBERADO } from "./modelo.js";
+import { $, escapeHtml } from "../../js/util.js";
 
-const $ = (id) => document.getElementById(id);
 export const colTransf = { cards: COLECAO_CARDS, transferencias: COLECAO_TRANSFERENCIAS };
 
 let est = null;             // estado da tela do projeto (projeto.js)
@@ -28,12 +28,6 @@ let pedido = null;          // pedido aberto do card (lido pelo transferenciaId)
 let pedidoLido = "";        // id ja lido (evita reler a cada render)
 let historicoDe = "";       // card cujo historico ja foi carregado
 let colegas = null;
-
-function escapeHtml(str) {
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
 
 const eu = () => ({ email: est.logado.email, nome: nomeDoEmail(est.logado.email), permissao: est.logado.permissao });
 const cardNoQuadro = () => (est.card && est.card.ondeEsta === "quadro" ? est.card : null);

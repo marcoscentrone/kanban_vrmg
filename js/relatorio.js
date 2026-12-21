@@ -25,6 +25,7 @@ import {
   collection, onSnapshot, query, where, doc, writeBatch, serverTimestamp, getDocs, orderBy
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { registrarRestauracao } from "./auditoria.js";
+import { $, escapeHtml, nomeDoEmail, criarStatus } from "./util.js";
 
 /* -------------------------------------------------------------------------- */
 /* Estado                                                                     */
@@ -44,26 +45,7 @@ const DIAS_ARQUIVO = 90;
 let arquivoDesde = null;     // Date: o arquivo carregado vai ate aqui para tras
 let leituraArquivo = 0;      // descarta leituras de um departamento anterior
 
-const $ = (id) => document.getElementById(id);
-
-function escapeHtml(str) {
-  // Escapa tambem " e ' de proposito. O truque textContent->innerHTML escapa
-  // so < > & - o suficiente para TEXTO, mas NAO para dentro de um atributo
-  // (title="...", value="...", data-x="..."). Como varios desses atributos
-  // recebem dado do usuario, uma aspa nao escapada quebra o atributo e injeta
-  // um manipulador de evento (XSS armazenado). Escapar as aspas fecha isso.
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function setStatus(msg, isErro = false) {
-  $("statusLine").textContent = msg;
-  $("statusLine").classList.toggle("error", !!isErro);
-}
+const setStatus = criarStatus($("statusLine"));
 
 function setLive(ligado, texto) {
   $("liveBadge").classList.toggle("on", ligado);
@@ -433,12 +415,6 @@ async function restaurarCardLigado(card, colArquivo, idFinal) {
       ? "Não foi possível restaurar: a tarefa está ligada a um projeto do Levantamento que você não edita."
       : "Não foi possível restaurar a tarefa.", true);
   }
-}
-
-// "fulano@..." -> "Fulano" (para a autoria do registro de auditoria).
-function nomeDoEmail(email) {
-  return (email || "").split("@")[0].split(/[._-]+/).filter(Boolean)
-    .map((p) => p[0].toUpperCase() + p.slice(1)).join(" ");
 }
 
 function render() {

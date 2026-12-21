@@ -21,8 +21,7 @@ import {
 } from "./dados.js";
 import { situacaoNaLista, formatarCnpj, dataBr, mostrarNosLiberados } from "./negocio.js";
 import { SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO } from "./modelo.js";
-
-const $ = (id) => document.getElementById(id);
+import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
 // Tela de gestao (Configurações) ou a do inicio.
 export const GESTAO = !!$("blocoEspera");
@@ -38,17 +37,7 @@ export const estado = {
   departamento: { nome: "MIGRACAO" }
 };
 
-function escapeHtml(str) {
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
-export function setStatus(msg, isErro = false) {
-  $("statusLine").textContent = msg;
-  $("statusLine").classList.toggle("error", !!isErro);
-  $("statusLine").style.display = msg ? "" : "none";
-}
+export const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 
 function classeSituacao(texto) {
   if (texto === "Cadastrado") return "lev-sit cad";

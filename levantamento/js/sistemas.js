@@ -17,21 +17,11 @@ import { opsSalvarSistema } from "./operacoes.js";
 import { executarOps } from "./executar.js";
 import { emLotes } from "./negocio.js";
 import { RAIZ, colecao, RESPOSTAS, RESP_SIM, RESP_NAO, RESP_VERIFICAR } from "./modelo.js";
+import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const $ = (id) => document.getElementById(id);
 const est = { podeGravar: false, sistemas: [], contagens: {}, catalogo: [], editando: null, antes: null };
 
-function escapeHtml(str) {
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
-
-function setStatus(msg, isErro = false) {
-  $("statusLine").textContent = msg;
-  $("statusLine").classList.toggle("error", !!isErro);
-  $("statusLine").style.display = msg ? "" : "none";
-}
+const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 
 const novoId = (caminho) => doc(collection(db, caminho)).id;
 const classePossui = (v) => (v === RESP_SIM ? "sim" : v === RESP_NAO ? "nao" : v === RESP_VERIFICAR ? "ver" : "");

@@ -13,18 +13,12 @@ import { executarOps } from "./executar.js";
 import { pronto } from "./lista.js";
 import { entraNoLevantamento } from "./dados.js";
 import { nomeDoEmail, dataBr } from "./negocio.js";
+import { $, escapeHtml } from "../../js/util.js";
 
-const $ = (id) => document.getElementById(id);
 const col = { cards: COLECAO_CARDS, transferencias: COLECAO_TRANSFERENCIAS };
 let pedidos = [];
 let eu = null;
 const ocupados = new Set(); // pedidos com aceite/recusa em andamento
-
-function escapeHtml(str) {
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
 
 function render() {
   $("blocoAceitar").style.display = pedidos.length ? "" : "none";
