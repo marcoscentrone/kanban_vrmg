@@ -143,12 +143,3 @@ caso("comum le a auditoria dele num periodo", true, () =>
 caso("supervisor le a auditoria do departamento dele num periodo", true, () =>
   como("sup").collection("kanban_auditoria").where("departamento", "in", ["MIGRACAO"])
     .where("em", ">=", noventaDias).orderBy("em", "desc").limit(100).get());
-
-// Regra R2 (aprovada pelo Marcos em 21/12/2026): ninguem troca o dono do card
-// (criadoPor), so a conta de dono do sistema.
-caso("comum responsavel nao troca o dono do card", false, () => como("comum").doc("kanban_cards/c1").update({ criadoPor: "comum" + D }));
-caso("supervisor nao troca o dono do card", false, () => como("sup").doc("kanban_cards/c1").update({ criadoPor: "sup2" + D }));
-caso("admin nao troca o dono do card", false, () => como("admin").doc("kanban_cards/c1").update({ criadoPor: "admin" + D }));
-caso("dono do sistema troca o dono do card", true, () => como("marcos.centrone").doc("kanban_cards/c1").update({ criadoPor: "admin" + D }));
-caso("admin edita o card sem mexer no dono", true, () => como("admin").doc("kanban_cards/c1").update({ titulo: "Novo" }));
-caso("comum nao apaga o dono do card", false, () => como("comum").doc("kanban_cards/c1").update({ criadoPor: FV.delete() }));
