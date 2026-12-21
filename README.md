@@ -325,6 +325,9 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
 - **Quem vê um projeto:** o responsável, a supervisão de MIGRACAO e o admin (a
   mesma regra de leitura dos cards). Projeto sem responsável fica "aguardando
   liberação" e só a supervisão vê.
+- **CNPJ repetido:** ao criar um projeto com o CNPJ de outro em andamento, a tela
+  avisa e pergunta se quer criar mesmo assim (compara só com os projetos que a
+  pessoa enxerga).
 
 ### Passar tarefa para um colega (com aceite)
 

@@ -1,6 +1,8 @@
 // Levantamento: regras de negocio puras (sem Firebase), usadas pelas telas, pelo
 // Kanban (card ligado) e pelos testes.
-import { DEPARTAMENTO, RESP_SIM, RESP_VERIFICAR, tituloCard } from "./modelo.js";
+import {
+  DEPARTAMENTO, RESP_SIM, RESP_VERIFICAR, SIT_CADASTRADO, SIT_LIBERADO, tituloCard, normalizarCnpj
+} from "./modelo.js";
 import { colunasDe } from "../../js/colunas.js";
 import { lerPadroes, subtarefasIniciais } from "../../js/subtarefas.js";
 
@@ -144,4 +146,17 @@ const ENCERRADOS = ["Finalizado", "Cancelado"];
 export function mostrarNosLiberados(textoSituacao, filtroSituacao) {
   if (filtroSituacao) return textoSituacao === filtroSituacao;
   return !ENCERRADOS.includes(textoSituacao);
+}
+
+// Novo projeto com CNPJ de outro em andamento: texto da confirmacao, ou null.
+// So avisa (o cliente pode ter uma segunda migracao). `projetos` sao os que a
+// pessoa enxerga: usuario comum so ve os dele.
+export function avisoCnpjRepetido(projetos, cnpj) {
+  const alvo = normalizarCnpj(cnpj);
+  if (!alvo) return null;
+  const iguais = (projetos || []).filter((p) =>
+    (p.situacao === SIT_CADASTRADO || p.situacao === SIT_LIBERADO) && normalizarCnpj(p.cnpj) === alvo);
+  if (!iguais.length) return null;
+  const linhas = iguais.map((p) => `- ${p.razaoSocial} (${p.responsavelNome ? `responsável: ${p.responsavelNome}` : "aguardando liberação"})`);
+  return `Já existe projeto em andamento com este CNPJ:\n${linhas.join("\n")}\n\nCriar mesmo assim?`;
 }
