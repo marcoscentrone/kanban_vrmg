@@ -19,15 +19,24 @@
 
 <div class="board-shell">
 
+  <div class="topo">
+    <nav class="abas" aria-label="Principal">
+      <a href="../index.html">Quadros</a>
+      <a href="index.html" id="abaProjetos" class="ativa" aria-current="true" style="display:none;">Projetos</a>
+    </nav>
+    <div class="topo-dir">
+      <a class="btn-ghost btn-config" href="../admin.html" id="linkAdmin" style="display:none;">⚙ Configurações</a>
+      <div id="barraUsuario"></div>
+    </div>
+  </div>
+
   <div class="topbar">
     <div>
       <h1>Levantamento de <span>Migração</span></h1>
       <p>VR Software — Unidade Minas Gerais · projetos cadastrados e liberados</p>
     </div>
     <div class="actions-row">
-      <a class="btn-ghost" href="../index.html">← Voltar ao quadro</a>
       <button class="btn-primary" type="button" id="novoProjetoBtn" style="display:none;">+ Novo projeto</button>
-      <div id="barraUsuario"></div>
     </div>
   </div>
 

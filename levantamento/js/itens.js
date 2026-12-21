@@ -9,6 +9,7 @@
 import { db } from "../../js/firebase-config.js";
 import { doc, collection } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
+import { montarTopo } from "../../js/topo.js";
 import { lerCatalogoCompleto, veTodosProjetos, entraNoLevantamento } from "./dados.js";
 import { opsSalvarItemCatalogo } from "./operacoes.js";
 import { executarOps } from "./executar.js";
@@ -157,6 +158,7 @@ document.addEventListener("keydown", (ev) => {
 
 protegerPagina().then(async (logado) => {
   montarBarraUsuario($("barraUsuario"), logado);
+  montarTopo(logado.permissao, { raiz: "../" });
   if (!entraNoLevantamento(logado.permissao)) {
     setStatus("Você não tem acesso ao Levantamento. Ele é do departamento MIGRACAO.", true);
     return;

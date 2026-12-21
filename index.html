@@ -17,6 +17,17 @@
 
 <div class="board-shell">
 
+  <div class="topo">
+    <nav class="abas" aria-label="Principal">
+      <a href="index.html" class="ativa" aria-current="page">Quadros</a>
+      <a href="levantamento/" id="abaProjetos" style="display:none;">Projetos</a>
+    </nav>
+    <div class="topo-dir">
+      <a class="btn-ghost btn-config" href="admin.html" id="linkAdmin" style="display:none;">⚙ Configurações</a>
+      <div id="barraUsuario"></div>
+    </div>
+  </div>
+
   <div class="topbar">
     <div>
       <h1>Quadro de <span>Fluxo</span></h1>
@@ -35,12 +46,6 @@
       </div>
 
       <button type="button" class="btn-aceitar" id="paraAceitarBtn" style="display:none;" title="Tarefas que colegas querem passar para você">Para aceitar (<span id="paraAceitarN">0</span>)</button>
-
-      <a class="btn-ghost" href="levantamento/" id="linkLevantamento" style="display:none;" title="Levantamento — projetos de migração">Levantamento</a>
-
-      <a class="icone-admin" href="admin.html" id="linkAdmin" style="display:none;" title="Administração — departamentos e acessos" aria-label="Área administrativa">⚙</a>
-
-      <div id="barraUsuario"></div>
 
       <div class="live-badge" id="liveBadge">
         <span class="live-dot"></span>

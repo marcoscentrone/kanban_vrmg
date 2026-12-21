@@ -314,7 +314,7 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
 
 ### Levantamento no ambiente de teste
 
-- **Entrar:** no quadro de teste, o link **Levantamento** aparece para o admin e
+- **Entrar:** na barra do topo (Quadros | Projetos), a aba **Projetos** aparece para o admin e
   para quem é da MIGRACAO (ou direto em `https://kanbanvr-teste.web.app/levantamento/`).
 - **Telas:** Projetos (lista, novo projeto, liberar), o projeto (dados, Atividades
   = subtarefas do card, Itens do sistema, finalizar/cancelar), Sistemas e Itens e

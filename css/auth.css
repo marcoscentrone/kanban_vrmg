@@ -193,32 +193,38 @@ body.nao-logado .board-shell{display:none;}
 }
 .user-sair:hover{background:var(--danger); color:var(--vr-white);}
 
-/* ---------- Atalho para a area administrativa ---------- */
-.icone-admin{
-  display:inline-flex;
+/* ---------- Barra do topo: abas, Configurações e usuario ---------- */
+.topo{
+  display:flex;
   align-items:center;
-  justify-content:center;
-  width:38px;
-  height:38px;
-  flex-shrink:0;
-  border:1.5px solid var(--vr-gray-light);
-  border-radius:7px;
-  background:var(--vr-surface);
-  color:var(--vr-gray-dark);
-  font-size:18px;
-  line-height:1;
-  text-decoration:none;
-  transition:background .15s, border-color .15s, transform .15s;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:8px 16px;
+  margin:-14px 0 20px;
+  border-bottom:1.5px solid var(--vr-gray-light);
 }
-.icone-admin:hover{
-  background:var(--vr-orange);
-  border-color:var(--vr-orange);
-  color:var(--vr-white);
-  transform:rotate(45deg);
+.abas{display:flex; gap:4px; align-self:flex-end;}
+.abas a{
+  padding:12px 20px;
+  font-size:15px;
+  font-weight:700;
+  color:var(--vr-text);
+  text-decoration:none;
+  border-bottom:3px solid transparent;
+  margin-bottom:-1.5px;
+  transition:color .15s, border-color .15s;
+}
+.abas a:hover{color:var(--vr-black);}
+.abas a.ativa{color:var(--vr-orange-dark); border-bottom-color:var(--vr-orange);}
+.topo-dir{display:flex; align-items:center; gap:10px; margin-left:auto; padding-bottom:8px;}
+.btn-config{white-space:nowrap; text-decoration:none;}
+@media (max-width:640px){
+  .topo{margin-top:-8px;}
+  .topo-dir{width:100%; justify-content:space-between;}
 }
 
 /* Primeiro acesso: ninguem e administrador ainda, entao o atalho chama atencao */
-.icone-admin.primeiro-acesso{
+.btn-config.primeiro-acesso{
   border-color:var(--vr-orange);
   background:var(--orange-tint);
   color:var(--vr-orange-dark);

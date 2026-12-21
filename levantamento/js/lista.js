@@ -11,6 +11,7 @@ import {
   db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS
 } from "../../js/firebase-config.js";
 import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
+import { montarTopo } from "../../js/topo.js";
 import {
   escutarProjetos, escutarCardsMigracao, lerDepartamentoMigracao,
   veTodosProjetos, entraNoLevantamento
@@ -142,6 +143,7 @@ function falhou(erro) {
 export const pronto = protegerPagina().then(async (logado) => {
   estado.logado = logado;
   montarBarraUsuario($("barraUsuario"), logado);
+  montarTopo(logado.permissao, { raiz: "../" });
 
   if (!entraNoLevantamento(logado.permissao)) {
     setStatus("");

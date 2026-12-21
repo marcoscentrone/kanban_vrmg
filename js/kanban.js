@@ -32,6 +32,7 @@ import {
   escutarPedidosParaMim, lerPedido, lerHistorico, colegasDoDepartamento
 } from "./transferencias-dados.js";
 import { executarOps } from "../levantamento/js/executar.js";
+import { montarTopo } from "./topo.js";
 import {
   MAX_SUBTAREFAS, ESTADO_INFO, proximoEstado, lerSubtarefas, lerPadroes,
   gerarIdSubtarefa, subtarefasIniciais, progresso
@@ -2162,47 +2163,12 @@ document.addEventListener("drop", pararAutoScroll);
 // deixada aberta mostraria "sai em 3 dias" para sempre.
 setInterval(agendarRender, 60 * 60 * 1000);
 
-// O atalho para a area administrativa aparece para quem e administrador e
-// tambem enquanto NENHUM administrador existir - senao o primeiro acesso nao
-// teria por onde entrar para se cadastrar.
-function mostrarAtalhoAdmin(logado) {
-  // Link para o Levantamento: so para admin e quem e da MIGRACAO.
-  const linkLev = $("linkLevantamento");
-  if (linkLev && (logado.permissao.admin || (logado.permissao.departamentos || []).includes("MIGRACAO"))) {
-    linkLev.style.display = "";
-  }
-
-  const link = $("linkAdmin");
-  if (!link) return;
-
-  // Admin e supervisor abrem a Configuracao (o supervisor numa versao limitada).
-  // Em modo aberto (setup inicial), qualquer logado abre, para cadastrar o
-  // primeiro administrador. O dono entra sempre, pois e admin pela regra.
-  const abreConfig = logado.permissao.admin || logado.permissao.supervisor || ADMIN_ABERTO;
-
-  if (abreConfig) {
-    link.style.display = "inline-flex";
-    if (ADMIN_ABERTO && !logado.permissao.admin && !logado.permissao.supervisor) {
-      link.classList.add("primeiro-acesso");
-      link.title = "Área administrativa (modo aberto — cadastre o primeiro administrador)";
-    }
-    return;
-  }
-
-  // Usuario comum: o atalho leva direto ao Relatorio (so Relatorio e Auditoria,
-  // a aba Configuracao fica oculta la dentro).
-  link.href = "relatorio.html";
-  link.title = "Relatórios e auditoria";
-  link.setAttribute("aria-label", "Relatórios e auditoria");
-  link.style.display = "inline-flex";
-}
-
 // Nada roda antes do login: protegerPagina() so resolve com alguem autenticado.
 protegerPagina().then((logado) => {
   usuario = logado;
 
   montarBarraUsuario($("barraUsuario"), logado);
-  mostrarAtalhoAdmin(logado);
+  montarTopo(logado.permissao, { aberto: ADMIN_ABERTO });
 
   recuperarDepartamento();
   // Link do Levantamento: ?dep=&resp=&card=. Limpa a URL para um F5 voltar ao normal.
