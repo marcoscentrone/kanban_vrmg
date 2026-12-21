@@ -24,6 +24,7 @@ import {
   AGORA, opsEditarProjeto, opsFinalizar, opsCancelar, opsItensDoPadrao, opsMarcarItem
 } from "./operacoes.js";
 import { executarOps } from "./executar.js";
+import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, aplicarPadraoSistema, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista
 } from "./negocio.js";
@@ -426,6 +427,15 @@ async function salvarEditar() {
     erroEl.textContent = e.message;
     if (e.campo) $(e.campo).focus();
     return;
+  }
+  if (depois.cnpj !== normalizarCnpj(est.projeto.cnpj)) {
+    const botao = $("salvarEditar");
+    botao.disabled = true;
+    try {
+      if (!(await confirmarCnpj(db, depois.cnpj, projetoId))) return;
+    } finally {
+      botao.disabled = false;
+    }
   }
   const antes = est.projeto;
   const sistemaAnterior = antes.sistemaId || "";

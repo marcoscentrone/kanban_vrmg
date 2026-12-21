@@ -14,7 +14,8 @@ import { estado, render, pronto } from "./lista.js";
 import { pessoasDaMigracao, veTodosProjetos, entraNoLevantamento } from "./dados.js";
 import { opsCriarProjeto, opsLiberar, opsExcluirCadastrado } from "./operacoes.js";
 import { executarOps } from "./executar.js";
-import { nomeDoEmail, avisoCnpjRepetido } from "./negocio.js";
+import { nomeDoEmail } from "./negocio.js";
+import { confirmarCnpj } from "./resumo-dados.js";
 import { RAIZ, colecao, normalizarCnpj, validarCnpj, tituloCard, caminhoProjeto } from "./modelo.js";
 
 const $ = (id) => document.getElementById(id);
@@ -89,13 +90,11 @@ async function salvarNovo() {
     erro.textContent = "A data prevista não pode ser antes do início."; $("fPrevista").focus(); return;
   }
 
-  const repetido = avisoCnpjRepetido(estado.projetos, cnpj);
-  if (repetido && !confirm(repetido)) return;
-
   const responsavel = responsavelEscolhido();
   const btn = $("salvarNovo");
   btn.disabled = true;
   try {
+    if (!(await confirmarCnpj(db, cnpj))) return;
     const ops = opsCriarProjeto({
       projetoId: novoId(`${RAIZ}/${colecao("projetos")}`),
       cardId: novoId(COLECAO_CARDS),

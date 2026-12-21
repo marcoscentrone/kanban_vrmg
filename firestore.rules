@@ -1821,6 +1821,25 @@ service cloud.firestore {
       allow read: if veTodosProjetos(meuAcessoLev());
     }
 
+    // ---- Resumo por CNPJ (aviso de projeto repetido) ----
+    // Toda a equipe le nome, responsavel e situacao; a ficha do projeto continua
+    // fechada. So entra um resumo IGUAL ao projeto, entao quem grava nao mente.
+    match /teste_levantamento/dados/teste_resumosCnpj/{projetoId} {
+      function projetoDoResumo() {
+        return /databases/$(database)/documents/teste_levantamento/dados/teste_projetos/$(projetoId);
+      }
+      function igualAoProjeto(d) {
+        let p = get(projetoDoResumo()).data;
+        return d.keys().hasOnly(['cnpj', 'razaoSocial', 'responsavelNome', 'situacao'])
+          && d.cnpj == p.cnpj && d.razaoSocial == p.razaoSocial && d.situacao == p.situacao
+          && d.responsavelNome == p.get('responsavelNome', '');
+      }
+      allow read: if entraNoLevantamento(meuAcessoLev());
+      allow create, update: if entraNoLevantamento(meuAcessoLev())
+        && exists(projetoDoResumo()) && igualAoProjeto(request.resource.data);
+      allow delete: if entraNoLevantamento(meuAcessoLev()) && !exists(projetoDoResumo());
+    }
+
     // ---- Cadastros gerais do Levantamento ----
     // Leitura: quem entra no Levantamento. Escrita: admin e supervisor de MIGRACAO.
     function textoObrigatorio(d, campo, max) {

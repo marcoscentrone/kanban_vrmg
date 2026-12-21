@@ -6,6 +6,7 @@
    A situacao de um projeto liberado e o nome da coluna do card no quadro.
    ========================================================================== */
 
+import { conferirResumos } from "./resumo-dados.js";
 import {
   db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS
 } from "../../js/firebase-config.js";
@@ -159,8 +160,13 @@ export const pronto = protegerPagina().then(async (logado) => {
 
   const quem = { permissao: logado.permissao, email: logado.email };
   escutarCardsMigracao(db, COLECAO_CARDS, quem, (mapa) => { estado.cards = mapa; render(); }, falhou);
+  let conferido = !veTodosProjetos(logado.permissao); // so quem ve todos confere
   escutarProjetos(db, quem, (lista) => {
     estado.projetos = lista;
+    if (!conferido) {
+      conferido = true;
+      conferirResumos(db, lista).catch((e) => console.error("[levantamento] resumos:", e));
+    }
     setStatus("");
     render();
   }, falhou);

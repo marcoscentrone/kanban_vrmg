@@ -1,6 +1,7 @@
 // Grava uma lista de operacoes (operacoes.js) num lote atomico: ou tudo, ou nada.
 import { writeBatch, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { AGORA } from "./operacoes.js";
+import { sincronizarResumos } from "./resumo-dados.js";
 
 function trocarAgora(dados) {
   if (!dados) return dados;
@@ -20,4 +21,5 @@ export async function executarOps(db, ops) {
     else throw new Error(`Operação desconhecida: ${op.tipo}`);
   }
   await lote.commit();
+  await sincronizarResumos(db, ops); // nunca falha: o lote ja foi gravado
 }

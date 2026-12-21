@@ -199,20 +199,3 @@ test("liberados: finalizado e cancelado saem da lista, salvo se escolhidos no fi
   assert.equal(mostrarNosLiberados("Finalizado", "Finalizado"), true);
   assert.equal(mostrarNosLiberados("Fazendo", "Finalizado"), false);
 });
-
-// ---- CNPJ repetido no novo projeto ----
-import { avisoCnpjRepetido } from "../../levantamento/js/negocio.js";
-const proj = (extra) => ({ razaoSocial: "ACME", cnpj: "11222333000181", situacao: SIT_LIBERADO, responsavelNome: "Ana", ...extra });
-
-test("cnpj repetido: avisa com o cliente e o responsavel, mesmo com mascara", () => {
-  assert.equal(avisoCnpjRepetido([proj()], "11.222.333/0001-81"),
-    "Já existe projeto em andamento com este CNPJ:\n- ACME (responsável: Ana)\n\nCriar mesmo assim?");
-});
-test("cnpj repetido: lista todos; sem responsavel fica aguardando liberacao", () => {
-  assert.equal(avisoCnpjRepetido([proj(), proj({ razaoSocial: "ACME FILIAL", situacao: SIT_CADASTRADO, responsavelNome: "" })], "11222333000181"),
-    "Já existe projeto em andamento com este CNPJ:\n- ACME (responsável: Ana)\n- ACME FILIAL (aguardando liberação)\n\nCriar mesmo assim?");
-});
-test("cnpj repetido: finalizado, cancelado, outro CNPJ e sem CNPJ nao avisam", () => {
-  assert.equal(avisoCnpjRepetido([proj({ situacao: SIT_CONCLUIDO }), proj({ situacao: SIT_CANCELADO }), proj({ cnpj: "00000000000191" }), proj({ cnpj: undefined })], "11222333000181"), null);
-  assert.equal(avisoCnpjRepetido([proj({ cnpj: "" })], ""), null);
-});
