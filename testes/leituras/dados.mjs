@@ -38,6 +38,10 @@ export function gerarDados() {
     db[`${R}/catalogoItens/i${i}`] = { descricao: `ITEM ${String(i).padStart(2, "0")}`, tipoItem: 1, temAtualizado: true, observacao: "" };
     if (i < VOLUME.catalogoSubitens) db[`${R}/catalogoItens/i${i}/catalogoSubitens/s${i}`] = { descricao: `SUB ${i}`, perguntar: false };
   }
+  db[`${R}/catalogoPronto/atual`] = { atualizadoEm: dia(0), itens: Array.from({ length: VOLUME.catalogoItens }, (_, i) => ({
+    id: `i${i}`, descricao: `ITEM ${String(i).padStart(2, "0")}`, tipoItem: 1, temAtualizado: true, observacao: "",
+    subitens: i < VOLUME.catalogoSubitens ? [{ id: `s${i}`, descricao: `SUB ${i}`, perguntar: false }] : []
+  })) };
   for (let s = 0; s < VOLUME.sistemas; s++) {
     db[`${R}/sistemas/sis${s}`] = { nome: `SISTEMA ${s}` };
     for (let i = 0; i < VOLUME.catalogoItens; i++) db[`${R}/sistemas/sis${s}/padraoItens/i${i}`] = { possui: 1, observacao: "" };

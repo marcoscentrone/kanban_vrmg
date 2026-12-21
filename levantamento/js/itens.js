@@ -10,8 +10,9 @@ import { db } from "../../js/firebase-config.js";
 import { doc, collection } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
 import { montarTopo } from "../../js/topo.js";
-import { lerCatalogoCompleto, veTodosProjetos, entraNoLevantamento } from "./dados.js";
+import { lerCatalogoPronto, lerCatalogoItemPorItem, veTodosProjetos, entraNoLevantamento } from "./dados.js";
 import { opsSalvarItemCatalogo } from "./operacoes.js";
+import { opsCatalogoPronto, comItem } from "./catalogo.js";
 import { executarOps } from "./executar.js";
 import { RAIZ, colecao, caminhoCatalogoItem, TIPOS_ITEM } from "./modelo.js";
 
@@ -47,8 +48,14 @@ function render() {
     </tr>`).join("") : `<tr><td colspan="5" class="lev-vazio">Nenhum item cadastrado.</td></tr>`;
 }
 
+// Sem o documento pronto, quem pode gravar ja o monta (as outras telas passam
+// a ler 1 documento so).
 async function carregar() {
-  est.itens = await lerCatalogoCompleto(db);
+  est.itens = await lerCatalogoPronto(db);
+  if (!est.itens) {
+    est.itens = await lerCatalogoItemPorItem(db);
+    if (est.podeGravar) await executarOps(db, opsCatalogoPronto(est.itens)).catch((e) => console.error("[levantamento] catalogo pronto:", e));
+  }
   setStatus("");
   render();
 }
@@ -120,19 +127,22 @@ async function salvar() {
   const subitens = subs.map((s) => ({
     ...s, id: s.id || novoId(`${caminhoCatalogoItem(itemId)}/${colecao("catalogoSubitens")}`)
   }));
-  const ops = opsSalvarItemCatalogo({
-    itemId,
-    dados: {
-      descricao, tipoItem: Number($("iTipo").value), temAtualizado: $("iAtualizado").checked,
-      observacao: $("iObs").value.trim()
-    },
-    subitens
-  });
+  const dados = {
+    descricao, tipoItem: Number($("iTipo").value), temAtualizado: $("iAtualizado").checked,
+    observacao: $("iObs").value.trim()
+  };
 
   const btn = $("salvarItem");
   btn.disabled = true;
   try {
-    await executarOps(db, ops); // um lote: item e subitens juntos
+    // O documento pronto sai do catalogo como esta agora no servidor (outra
+    // pessoa pode ter salvo um item depois que esta tela abriu).
+    const atual = await lerCatalogoItemPorItem(db);
+    const item = { id: itemId, ...dados, subitens: subitens.map((s) => ({ id: s.id, descricao: s.descricao, perguntar: !!s.perguntar })) };
+    await executarOps(db, [ // um lote: item, subitens e o documento pronto juntos
+      ...opsSalvarItemCatalogo({ itemId, dados, subitens }),
+      ...opsCatalogoPronto(comItem(atual, item))
+    ]);
     fechar();
     await carregar();
   } catch (e) {

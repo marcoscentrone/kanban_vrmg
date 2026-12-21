@@ -5,6 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, DEPARTAMENTO } from "./modelo.js";
 import { nomeDoEmail } from "./negocio.js";
+import { CAMINHO_CATALOGO_PRONTO, ordenarCatalogo, catalogoComoMapa } from "./catalogo.js";
 
 // Projeto pelo id, ou null se nao existir. Sem permissao, o erro sobe.
 export async function lerProjeto(db, id) {
@@ -25,25 +26,10 @@ export async function lerItensDoProjeto(db, id) {
   return { itens, subitens };
 }
 
-// Catalogo de itens com os subitens de cada um:
+// Catalogo para a tela do projeto e a finalizacao, por descricao:
 //   { [itemId]: { descricao, temAtualizado, subitens: { [subId]: { descricao } } } }
 export async function lerCatalogo(db) {
-  const snap = await getDocs(collection(db, `${RAIZ}/${colecao("catalogoItens")}`));
-  const catalogo = {};
-  await Promise.all(snap.docs.map(async (d) => {
-    const dados = d.data();
-    const subs = await getDocs(collection(db, `${caminhoCatalogoItem(d.id)}/${colecao("catalogoSubitens")}`));
-    const subitens = {};
-    subs.forEach((s) => { subitens[s.id] = { descricao: s.data().descricao || "" }; });
-    catalogo[d.id] = {
-      descricao: dados.descricao || "",
-      temAtualizado: dados.temAtualizado !== false,
-      subitens
-    };
-  }));
-  // Ordem estavel (por descricao): a tela e a lista de pendencias seguem esta ordem.
-  return Object.fromEntries(Object.entries(catalogo)
-    .sort((x, y) => x[1].descricao.localeCompare(y[1].descricao, "pt-BR")));
+  return catalogoComoMapa(await lerCatalogoCompleto(db));
 }
 
 // Ve todos os projetos: admin, ou supervisor da MIGRACAO (igual as regras).
@@ -83,8 +69,8 @@ export function escutarCardsMigracao(db, colCards, { permissao, email }, aoMudar
 
 // Documento do departamento MIGRACAO (colunas e subtarefas-padrao).
 export async function lerDepartamentoMigracao(db, colDepartamentos) {
-  const snap = await getDocs(collection(db, colDepartamentos));
-  const d = snap.docs.find((x) => (x.data().nome || "").trim() === DEPARTAMENTO);
+  const snap = await getDocs(query(collection(db, colDepartamentos), where("nome", "==", DEPARTAMENTO)));
+  const d = snap.docs[0];
   return d ? { id: d.id, ...d.data() } : { nome: DEPARTAMENTO };
 }
 
@@ -162,11 +148,24 @@ export async function lerPadraoDoSistema(db, sistemaId) {
   return { itens, subitens };
 }
 
-// Catalogo com todos os campos (tela de cadastro), por descricao:
+// Catalogo com todos os campos, por descricao:
 //   [{ id, descricao, tipoItem, temAtualizado, observacao, subitens: [{ id, descricao, perguntar }] }]
+// Vem do documento pronto (1 leitura); sem ele, item por item.
 export async function lerCatalogoCompleto(db) {
+  return (await lerCatalogoPronto(db)) || lerCatalogoItemPorItem(db);
+}
+
+// O documento pronto, ou null se ainda nao existe.
+export async function lerCatalogoPronto(db) {
+  const snap = await getDoc(doc(db, CAMINHO_CATALOGO_PRONTO));
+  const itens = snap.exists() ? snap.data().itens : null;
+  return Array.isArray(itens) ? itens : null;
+}
+
+// Leitura antiga: um documento por item e uma consulta de subitens por item.
+// So para montar o documento pronto (ou quando ele falta).
+export async function lerCatalogoItemPorItem(db) {
   const snap = await getDocs(collection(db, `${RAIZ}/${colecao("catalogoItens")}`));
-  const porNome = (a, b) => a.descricao.localeCompare(b.descricao, "pt-BR");
   const lista = await Promise.all(snap.docs.map(async (d) => {
     const x = d.data();
     const subs = await getDocs(collection(db, `${caminhoCatalogoItem(d.id)}/${colecao("catalogoSubitens")}`));
@@ -176,8 +175,8 @@ export async function lerCatalogoCompleto(db) {
       tipoItem: x.tipoItem || 1,
       temAtualizado: x.temAtualizado !== false,
       observacao: x.observacao || "",
-      subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "", perguntar: !!s.data().perguntar })).sort(porNome)
+      subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "", perguntar: !!s.data().perguntar }))
     };
   }));
-  return lista.sort(porNome);
+  return ordenarCatalogo(lista);
 }

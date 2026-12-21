@@ -2,7 +2,7 @@
 
 Resumo de `regras/desenvolvimento.rules`. Mudou a regra, confira a tabela e atualize a assinatura.
 
-Assinatura das regras: `2fd6414a3f8f`
+Assinatura das regras: `67bc906c47e3`
 
 ## Papéis
 
@@ -42,6 +42,7 @@ Travas que valem para todos, menos o dono do sistema:
 | **Resumo por CNPJ** `resumosCnpj` | Quem entra. | Quem entra, sempre igual ao projeto. | Quem entra, sempre igual ao projeto. | Quem entra, se o projeto não existe mais. |
 | **Sistemas e padrões** `sistemas` | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
 | **Itens e subitens do catálogo** `catalogoItens` | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
+| **Catálogo pronto** `catalogoPronto` (o catálogo inteiro num documento, regravado ao salvar um item) | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
 | **Tipos de projeto** `tiposProjeto` | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
 | **Auditoria** `auditoria` | Supervisão e o responsável do projeto. | Quem entra, com o próprio e-mail. | Ninguém. | Ninguém. |
 

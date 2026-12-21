@@ -1896,6 +1896,19 @@ service cloud.firestore {
       }
     }
 
+    // Catalogo num documento so (regra R1, aprovada em 21/12/2026): as telas
+    // leem 1 documento em vez de um por item. Le quem entra no Levantamento;
+    // grava a supervisao da MIGRACAO e o admin, junto com o item salvo.
+    match /teste_levantamento/dados/teste_catalogoPronto/{docId} {
+      allow read: if entraNoLevantamento(meuAcessoLev());
+      allow create, update: if docId == 'atual' && veTodosProjetos(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['itens', 'atualizadoEm'])
+        && request.resource.data.get('itens', null) is list
+        && request.resource.data.itens.size() <= 2000
+        && request.resource.data.get('atualizadoEm', null) == request.time;
+      allow delete: if veTodosProjetos(meuAcessoLev());
+    }
+
     match /teste_levantamento/dados/teste_catalogoItens/{itemId} {
       allow read: if entraNoLevantamento(meuAcessoLev());
       allow delete: if veTodosProjetos(meuAcessoLev());

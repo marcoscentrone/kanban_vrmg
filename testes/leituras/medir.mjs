@@ -78,13 +78,13 @@ async function medir() {
   if (!EDGE) throw new Error("Microsoft Edge nao encontrado.");
   await new Promise((r) => servidor.listen(PORTA, "127.0.0.1", r));
   const abertos = [];
-  for (let i = 0; i < TELAS.length; i += 4) {
-    const lote = TELAS.slice(i, i + 4).map((t, j) => abrir(i + j, t));
+  for (let i = 0; i < TELAS.length; i += 6) {
+    const lote = TELAS.slice(i, i + 6).map((t, j) => abrir(i + j, t));
     abertos.push(...lote);
-    for (let s = 0; s < 60 && TELAS.slice(i, i + 4).some((_, j) => !resultados[i + j]); s++) await esperar(500);
+    for (let s = 0; s < 60 && TELAS.slice(i, i + 6).some((_, j) => !resultados[i + j]); s++) await esperar(500);
   }
   servidor.close();
-  for (const { p, perfil } of abertos) { try { p.kill(); } catch {} fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 3 }); }
+  for (const { p, perfil } of abertos) { try { p.kill(); } catch {} try { fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} }
   return TELAS.map((t, i) => ({ tela: t[0], ...(resultados[i] || { leituras: {}, erros: ["sem resposta"] }) }));
 }
 
