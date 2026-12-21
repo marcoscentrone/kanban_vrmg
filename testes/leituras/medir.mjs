@@ -13,7 +13,8 @@ const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const EDGE = ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find(fs.existsSync);
 const PORTA = 8124;
 
-// [nome, pagina, usuario, cliques depois de abrir (seletores, separados por |)]
+// [nome, pagina, usuario, cliques depois de abrir (seletores, separados por |),
+//  texto que tem de aparecer na tela (senao vira aviso)]
 const TELAS = [
   ["Quadro (supervisor)", "index.html", "sup"],
   ["Quadro (comum)", "index.html", "ana"],
@@ -28,6 +29,8 @@ const TELAS = [
   ["Configurações › Projetos (supervisor, outras vezes)", "levantamento/gestao.html?ls=" + encodeURIComponent('{"lev-resumos-conferidos":"hoje"}'), "sup"],
   ["Projeto, aberto (supervisor)", "levantamento/projeto.html?id=pr6", "sup"],
   ["Projeto, aba Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "[data-aba=itens]"],
+  // Finalizar sem abrir a aba Itens: as pendencias dos itens tem de aparecer.
+  ["Projeto, Finalizar sem abrir Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "#finalizarBtn", "ITEM 00 › SUB 0: falta migrar"],
   ["Sistemas (supervisor)", "levantamento/sistemas.html", "sup"],
   ["Itens e Subitens (supervisor)", "levantamento/itens.html", "sup"]
 ];
@@ -102,14 +105,15 @@ async function medir() {
   }
   servidor.close();
   for (const { p, perfil } of abertos) { try { p.kill(); } catch {} try { fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} }
-  return TELAS.map((t, i) => ({ tela: t[0], ...(resultados[i] || { leituras: {}, erros: ["sem resposta"] }) }));
+  return TELAS.map((t, i) => ({ tela: t[0], esperado: t[4], ...(resultados[i] || { leituras: {}, erros: ["sem resposta"] }) }));
 }
 
 const total = (r) => Object.values(r.leituras).reduce((a, b) => a + b, 0);
 function tabela(lista) {
   return ["| Tela | Leituras | Maiores | Avisos |", "|---|---:|---|---|", ...lista.map((r) => {
     const maiores = Object.entries(r.leituras).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c, n]) => `${c} ${n}`).join(", ");
-    const avisos = [...r.erros, /n[aã]o foi poss[ií]vel/i.test(r.status) ? r.status : ""].filter(Boolean).join("; ").slice(0, 120);
+    const faltou = r.esperado && !(r.texto || "").includes(r.esperado) ? `faltou na tela: ${r.esperado}` : "";
+    const avisos = [...r.erros, /n[aã]o foi poss[ií]vel/i.test(r.status) ? r.status : "", faltou].filter(Boolean).join("; ").slice(0, 120);
     return `| ${r.tela} | ${total(r)} | ${maiores} | ${avisos} |`;
   })].join("\n");
 }

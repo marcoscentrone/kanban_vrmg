@@ -5,8 +5,10 @@
    quem, quando, em qual tarefa, e o que mudou (de -> para).
 
    Os LIMITE mais recentes chegam ao vivo; "Carregar mais" traz os anteriores,
-   de LIMITE em LIMITE. Com datas no filtro, a consulta vai ao servidor so com
-   aquele periodo (uma leitura, ate LIMITE_PERIODO registros).
+   de LIMITE em LIMITE; depois disso, quem sai da janela ao vivo passa para os
+   anteriores (nada some da lista). Com datas no filtro, a consulta vai ao
+   servidor so com aquele periodo (ate LIMITE_PERIODO registros, cada um uma
+   leitura), quando a data para de mudar por ESPERA_DATA ms.
    ========================================================================== */
 
 import { db, COLECAO_AUDITORIA, COLECAO_DEPARTAMENTOS } from "./firebase-config.js";
@@ -18,9 +20,11 @@ import {
   collection, onSnapshot, query, orderBy, limit, where, getDocs, startAfter
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { $, escapeHtml, criarStatus } from "./util.js";
+import { saidosDaJanela, dataDeFiltroValida } from "./auditoria-janela.js";
 
 const LIMITE = 100;
 const LIMITE_PERIODO = 1000;
+const ESPERA_DATA = 600;
 
 let usuario = null;
 let registros = [];
@@ -59,7 +63,9 @@ function escutar() {
   // (where departamento in ...), espelhando a regra do Firestore; admin e quem
   // ve tudo leem a colecao inteira. O 'in' aceita ate 30 valores.
   onSnapshot(consulta([], [limit(LIMITE)]), opcoes, (snap) => {
-    recentes = snap.docs.map(registroDe);
+    const novos = snap.docs.map(registroDe);
+    if (antigos.length) antigos = [...saidosDaJanela(recentes, novos), ...antigos];
+    recentes = novos;
     if (!antigos.length) { cursor = snap.docs[snap.docs.length - 1] || null; acabou = snap.docs.length < LIMITE; }
     juntar();
 
@@ -146,10 +152,20 @@ async function carregarMais() {
   }
 }
 
-// Com datas no filtro: le do servidor so o periodo (uma vez por mudanca de data).
+// Com datas no filtro: le do servidor so o periodo. Espera a data parar de
+// mudar, ignora ano incompleto e descarta respostas de pedidos ja superados.
+let esperaData = null;
+let leituraPeriodo = 0;
+function pedirPeriodo() {
+  clearTimeout(esperaData);
+  esperaData = setTimeout(carregarPeriodo, ESPERA_DATA);
+}
+
 async function carregarPeriodo() {
   const de = $("filtroDe").value;
   const ate = $("filtroAte").value;
+  if (!dataDeFiltroValida(de) || !dataDeFiltroValida(ate)) return;
+  const minha = ++leituraPeriodo;
   if (!de && !ate) { periodo = null; juntar(); return; }
   const filtros = [];
   if (de) filtros.push(where("em", ">=", new Date(`${de}T00:00:00`)));
@@ -157,9 +173,11 @@ async function carregarPeriodo() {
   setStatus("Carregando o período…");
   try {
     const snap = await getDocs(consulta(filtros, [limit(LIMITE_PERIODO)]));
+    if (minha !== leituraPeriodo) return;
     periodo = snap.docs.map(registroDe);
     juntar();
   } catch (e) {
+    if (minha !== leituraPeriodo) return;
     console.error("[auditoria] periodo:", e);
     setStatus(`Não foi possível ler o período (${e.code || e.message}).`, true);
   }
@@ -348,12 +366,14 @@ function exportarCsv() {
 ["filtroDep", "filtroQuem", "filtroAcao"].forEach((id) =>
   $(id).addEventListener("change", render)
 );
-["filtroDe", "filtroAte"].forEach((id) => $(id).addEventListener("change", carregarPeriodo));
+["filtroDe", "filtroAte"].forEach((id) => $(id).addEventListener("change", pedirPeriodo));
 $("carregarMais").addEventListener("click", carregarMais);
 $("filtroBusca").addEventListener("input", render);
 $("limpar").addEventListener("click", () => {
   ["filtroDep", "filtroQuem", "filtroAcao", "filtroDe", "filtroAte", "filtroBusca"]
     .forEach((id) => { $(id).value = ""; });
+  clearTimeout(esperaData);
+  leituraPeriodo++;     // resposta de periodo ainda a caminho nao vale mais
   periodo = null;
   juntar();
 });

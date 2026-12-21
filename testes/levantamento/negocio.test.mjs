@@ -199,3 +199,15 @@ test("liberados: finalizado e cancelado saem da lista, salvo se escolhidos no fi
   assert.equal(mostrarNosLiberados("Finalizado", "Finalizado"), true);
   assert.equal(mostrarNosLiberados("Fazendo", "Finalizado"), false);
 });
+
+// Revisao final C1: itens e subitens chegam por duas escutas; ninguem decide
+// (finalizar, aplicar padrao) com so uma delas.
+import { juntarItens } from "../../levantamento/js/negocio.js";
+
+test("juntarItens so entrega quando itens e subitens chegaram", () => {
+  const chegar = juntarItens();
+  assert.equal(chegar("subitens", { s1: { possui: "VERIFICAR" } }), null);
+  assert.deepEqual(chegar("itens", { i1: { possui: "SIM" } }),
+    { itens: { i1: { possui: "SIM" } }, subitens: { s1: { possui: "VERIFICAR" } } });
+  assert.deepEqual(chegar("itens", {}), { itens: {}, subitens: { s1: { possui: "VERIFICAR" } } });
+});

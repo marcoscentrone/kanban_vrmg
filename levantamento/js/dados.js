@@ -1,11 +1,11 @@
 // Levantamento: leituras no Firestore (SDK modular por CDN).
 // Os nomes das colecoes vem de modelo.js (prefixados no ambiente de teste).
 import {
-  doc, getDoc, getDocs, collection, onSnapshot, query, where, getCountFromServer
+  doc, getDoc, getDocs, getDocsFromServer, collection, onSnapshot, query, where, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, DEPARTAMENTO } from "./modelo.js";
-import { nomeDoEmail, ondeProcurarCard } from "./negocio.js";
-import { CAMINHO_CATALOGO_PRONTO, ordenarCatalogo, catalogoComoMapa } from "./catalogo.js";
+import { nomeDoEmail, ondeProcurarCard, juntarItens } from "./negocio.js";
+import { CAMINHO_CATALOGO_PRONTO, ordenarCatalogo, catalogoComoMapa, lerComReserva } from "./catalogo.js";
 
 // Projeto pelo id, ou null se nao existir. Sem permissao, o erro sobe.
 export async function lerProjeto(db, id) {
@@ -14,10 +14,13 @@ export async function lerProjeto(db, id) {
 }
 
 // Itens e subitens do projeto, cada um num mapa { [id]: dados }.
-export async function lerItensDoProjeto(db, id) {
+// doServidor: so o servidor responde (sem conexao, falha em vez de usar o
+// cache); para decisoes como finalizar e aplicar o padrao.
+export async function lerItensDoProjeto(db, id, { doServidor = false } = {}) {
+  const ler = doServidor ? getDocsFromServer : getDocs;
   const [snapItens, snapSubs] = await Promise.all([
-    getDocs(collection(db, `${caminhoProjeto(id)}/${colecao("itens")}`)),
-    getDocs(collection(db, `${caminhoProjeto(id)}/${colecao("subitens")}`))
+    ler(collection(db, `${caminhoProjeto(id)}/${colecao("itens")}`)),
+    ler(collection(db, `${caminhoProjeto(id)}/${colecao("subitens")}`))
   ]);
   const itens = {};
   const subitens = {};
@@ -119,14 +122,15 @@ export async function lerCardLigado(db, cardId, col, situacao) {
   return null;
 }
 
-// Itens e subitens do projeto em tempo real: aoMudar({ itens, subitens }).
+// Itens e subitens do projeto em tempo real: aoMudar({ itens, subitens }),
+// so depois que as duas escutas chegaram.
 export function escutarItensDoProjeto(db, id, aoMudar, aoFalhar) {
-  const atual = { itens: {}, subitens: {} };
+  const chegar = juntarItens();
   const ouvir = (nome, chave) => onSnapshot(collection(db, `${caminhoProjeto(id)}/${colecao(nome)}`), (snap) => {
     const mapa = {};
     snap.docs.forEach((d) => { mapa[d.id] = d.data(); });
-    atual[chave] = mapa;
-    aoMudar({ ...atual });
+    const juntos = chegar(chave, mapa);
+    if (juntos) aoMudar(juntos);
   }, aoFalhar);
   const a = ouvir("itens", "itens");
   const b = ouvir("subitens", "subitens");
@@ -170,7 +174,7 @@ export async function contarPadraoDoSistema(db, sistemaId) {
 //   [{ id, descricao, tipoItem, temAtualizado, observacao, subitens: [{ id, descricao, perguntar }] }]
 // Vem do documento pronto (1 leitura); sem ele, item por item.
 export async function lerCatalogoCompleto(db) {
-  return (await lerCatalogoPronto(db)) || lerCatalogoItemPorItem(db);
+  return lerComReserva(() => lerCatalogoPronto(db), () => lerCatalogoItemPorItem(db));
 }
 
 // O documento pronto, ou null se ainda nao existe.

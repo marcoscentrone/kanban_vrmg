@@ -156,3 +156,13 @@ export function ondeProcurarCard(situacao) {
 export function conferirHoje(ultima, hoje) {
   return ultima !== hoje;
 }
+
+// Itens e subitens chegam por duas escutas. Devolve uma funcao que guarda cada
+// chegada e so entrega { itens, subitens } depois que as duas chegaram (null antes).
+export function juntarItens() {
+  const atual = {};
+  return (chave, mapa) => {
+    atual[chave] = mapa;
+    return "itens" in atual && "subitens" in atual ? { itens: atual.itens, subitens: atual.subitens } : null;
+  };
+}

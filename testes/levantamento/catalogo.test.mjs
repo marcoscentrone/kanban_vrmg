@@ -41,3 +41,20 @@ test("item salvo entra no catalogo: substitui pelo id ou acrescenta", () => {
   assert.deepEqual(comItem(lista, { ...novo, id: "c" }).map((i) => i.id), ["b", "a", "c"]);
   assert.equal(lista[1].descricao, "Clientes");
 });
+
+// Revisao final I3: sem o documento pronto, ou sem permissao para le-lo (regra
+// R1 ainda nao publicada), a tela le item por item.
+import { lerComReserva } from "../../levantamento/js/catalogo.js";
+
+test("lerComReserva usa o pronto quando existe", async () => {
+  assert.deepEqual(await lerComReserva(async () => ["a"], async () => ["b"]), ["a"]);
+});
+test("lerComReserva le item por item sem o pronto ou sem permissao", async () => {
+  assert.deepEqual(await lerComReserva(async () => null, async () => ["b"]), ["b"]);
+  const negado = async () => { throw Object.assign(new Error("x"), { code: "permission-denied" }); };
+  assert.deepEqual(await lerComReserva(negado, async () => ["b"]), ["b"]);
+});
+test("lerComReserva repassa outros erros", async () => {
+  const caiu = async () => { throw Object.assign(new Error("x"), { code: "unavailable" }); };
+  await assert.rejects(lerComReserva(caiu, async () => ["b"]), /x/);
+});

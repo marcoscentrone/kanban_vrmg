@@ -36,7 +36,7 @@ A tabela de quem pode o quê está em [matriz.md](matriz.md). A fonte da verdade
 
 ## Limites
 
-- `regras/producao.rules` é a cópia do que está no ar. Só muda na efetivação, com aprovação do Marcos.
+- `regras/producao.rules` é a cópia do que está no ar. Só muda na efetivação, com aprovação do Marcos, na ordem de `docs/efetivacao.md` (regras, índices prontos, site).
 - Publicar é com o Marcos.
 - Um lote do Firestore permite 20 acessos a documentos (`get`, `exists`, `getAfter`) e cada regra, 1000 expressões. Cada `get` na regra é uma leitura cobrada.
 - A assinatura em `matriz.md` só muda depois de conferir a tabela. Trocar o código para o teste passar, sem conferir, anula a proteção.

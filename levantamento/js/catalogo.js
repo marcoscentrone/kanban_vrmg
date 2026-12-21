@@ -31,3 +31,15 @@ export function opsCatalogoPronto(lista) {
 export function comItem(lista, item) {
   return lista.some((i) => i.id === item.id) ? lista.map((i) => (i.id === item.id ? item : i)) : [...lista, item];
 }
+
+// Le o documento pronto; sem ele (null) ou sem permissao (regra R1 ainda nao
+// publicada), le item por item. Outros erros (ex.: sem conexao) seguem adiante.
+export async function lerComReserva(lerPronto, lerItemPorItem) {
+  try {
+    const pronto = await lerPronto();
+    if (pronto) return pronto;
+  } catch (e) {
+    if (!e || e.code !== "permission-denied") throw e;
+  }
+  return lerItemPorItem();
+}

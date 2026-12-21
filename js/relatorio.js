@@ -587,6 +587,8 @@ function exportarCsv() {
   a.download = `relatorio-${dep.nome.toLowerCase()}-${hojeISO()}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
+  // O CSV leva so o que esta carregado: avisa ate onde vai.
+  if (arquivoDesde) setStatus(`CSV exportado com o que está carregado${alcanceArquivo()}. Para incluir as mais antigas, carregue-as antes de exportar.`);
 }
 
 /* -------------------------------------------------------------------------- */

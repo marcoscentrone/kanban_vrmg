@@ -18,7 +18,7 @@ import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.
 import { linkDoQuadro } from "../../js/filtros-url.js";
 import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
 import {
-  escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema,
+  escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
 import {
@@ -276,7 +276,7 @@ $("abaItens").addEventListener("focusout", () => {
 // Grava os itens/subitens do padrao novo que ainda nao foram preenchidos.
 // Lotes de 6 (limite de acessos por lote nas regras).
 async function aplicarPadrao(sistemaAnterior, sistemaNovo) {
-  await garantirItens(); // nao sobrescreve o que ja foi preenchido
+  await itensParaDecidir(); // nao sobrescreve o que ja foi preenchido
   const vazio = { itens: {}, subitens: {} };
   const [anterior, novo] = await Promise.all([
     sistemaAnterior ? lerPadraoDoSistema(db, sistemaAnterior) : vazio,
@@ -489,7 +489,7 @@ async function cardAtual() {
 }
 
 // Itens e subitens do projeto: so passam a ser escutados quando a aba Itens
-// abre, ou quando finalizar ou aplicar o padrao precisam deles.
+// abre. Finalizar e aplicar o padrao leem do servidor (itensParaDecidir).
 let itensProntos = null;
 function garantirItens() {
   if (!itensProntos) {
@@ -505,6 +505,14 @@ function garantirItens() {
   return itensProntos;
 }
 
+// Para decidir (finalizar, aplicar o padrao): itens e subitens lidos agora do
+// servidor, nunca de uma escuta pela metade ou do cache. Sem conexao, falha.
+async function itensParaDecidir() {
+  const { itens, subitens } = await lerItensDoProjeto(db, projetoId, { doServidor: true });
+  est.itens = itens;
+  est.subitens = subitens;
+}
+
 async function fechar(tipo, botao) {
   const finalizar = tipo === "finalizar";
   botao.disabled = true;
@@ -515,7 +523,7 @@ async function fechar(tipo, botao) {
       return;
     }
     if (finalizar) {
-      await garantirItens();
+      await itensParaDecidir();
       const pend = pendenciasFinalizacao({
         subtarefas: lerSubtarefas(card), itens: est.itens, subitens: est.subitens, catalogo: est.catalogo,
         colunaCard: card.coluna, colunaFinal: idColunaFinal(colunasDe(est.dep))
