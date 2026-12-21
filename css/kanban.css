@@ -364,26 +364,6 @@ a.btn-ghost{text-decoration:none; display:inline-block;}
   white-space:nowrap;
 }
 .task-retencao.perto{color:var(--vr-orange-dark);}
-.task-retencao.liberada{
-  color:var(--danger);
-  background:rgba(220,53,69,0.08);
-  border-radius:4px;
-  padding:4px 7px;
-}
-
-.limpar-btn{
-  margin-top:8px;
-  background:transparent;
-  border:1.5px solid var(--danger);
-  color:var(--danger);
-  font-size:12px;
-  font-weight:600;
-  padding:7px;
-  border-radius:6px;
-  width:100%;
-}
-.limpar-btn:hover{background:var(--danger); color:var(--vr-white);}
-
 .task-meta{
   display:flex;
   justify-content:space-between;

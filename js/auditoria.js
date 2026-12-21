@@ -37,24 +37,6 @@ export const CAMPOS_AUDITADOS = {
   coluna: "Lista"
 };
 
-export const ACOES = {
-  criou: "criou a tarefa",
-  alterou: "alterou",
-  excluiu: "excluiu a tarefa",
-  finalizou: "finalizou a tarefa",
-  cancelou: "cancelou a tarefa",
-  restaurou: "restaurou a tarefa",
-  sub_add: "adicionou a etapa",
-  sub_del: "removeu a etapa",
-  sub_nome: "renomeou a etapa",
-  sub_estado: "mudou o estado da etapa",
-  pediu_transf: "pediu a transferência",
-  aceitou_transf: "aceitou a transferência",
-  recusou_transf: "recusou a transferência",
-  desistiu_transf: "desistiu da transferência",
-  cancelou_transf: "cancelou a transferência"
-};
-
 /* -------------------------------------------------------------------------- */
 
 function usuarioAtual(usuario) {

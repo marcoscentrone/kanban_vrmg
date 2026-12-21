@@ -71,7 +71,7 @@ test("fechar: com card limpa o transferenciaId; sem card so o pedido", () => {
   assert.throws(() => opsFecharTransferencia({ pedidoId: "t1", cardId: "c1", status: "aceita", usuario: ana, col }));
 });
 
-import { filtrarColegas, fatiar30, linhasAuditoriaTransferencia } from "../../js/transferencias.js";
+import { filtrarColegas, linhasAuditoriaTransferencia } from "../../js/transferencias.js";
 
 test("filtrarColegas: so quem tem o departamento, por nome, sem repetir", () => {
   const docs = [
@@ -82,13 +82,6 @@ test("filtrarColegas: so quem tem o departamento, por nome, sem repetir", () => 
     { id: "ana@x.com", departamentos: ["MIGRACAO"] }
   ];
   assert.deepEqual(filtrarColegas(docs, "MIGRACAO").map((p) => p.email), ["ana@x.com", "zeca@x.com"]);
-});
-
-test("fatiar30: corta a lista em 30 (limite do array-contains-any)", () => {
-  const lista = Array.from({ length: 35 }, (_, i) => `D${i}`);
-  assert.equal(fatiar30(lista).length, 30);
-  assert.deepEqual(fatiar30(["A"]), ["A"]);
-  assert.deepEqual(fatiar30(undefined), []);
 });
 
 const pedidoAud = { cardId: "c1", cardTitulo: "T", departamento: "MIGRACAO", deEmail: "ana@x.com", paraEmail: "beto@x.com", motivo: "ferias" };

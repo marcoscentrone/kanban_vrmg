@@ -10,7 +10,6 @@ import { AGORA } from "../levantamento/js/operacoes.js";
 import { caminhoProjeto, DEPARTAMENTO } from "../levantamento/js/modelo.js";
 
 export const MAX_MOTIVO = 200;
-export const STATUS_FINAIS = ["aceita", "recusada", "desistida", "cancelada"];
 
 const update = (caminho, dados) => ({ tipo: "update", caminho, dados });
 
@@ -159,11 +158,6 @@ export function filtrarColegas(docs, departamento, nomeDe = (email) => email) {
     mapa.set(email, { email, nome: nomeDe(email) });
   }
   return [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
-}
-
-// array-contains-any aceita no maximo 30 valores.
-export function fatiar30(lista) {
-  return (lista || []).slice(0, 30);
 }
 
 // Linhas da auditoria do Kanban para um passo do pedido. responsavelEmail e
