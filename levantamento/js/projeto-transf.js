@@ -9,17 +9,18 @@
 import {
   db, COLECAO_CARDS, COLECAO_TRANSFERENCIAS, COLECAO_ACESSOS
 } from "../../js/firebase-config.js";
-import { doc, collection } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {
-  validarPedido, opsPedirTransferencia, opsFecharTransferencia, podePedirTransferencia, podeDesistir,
+  validarPedido, podePedirTransferencia, podeDesistir,
   statusFechamentoJunto, acaoDoFechamento, precisaFecharPedido, comPedidoFechado
 } from "../../js/transferencias.js";
-import { lerPedido, lerHistorico, colegasDoDepartamento } from "../../js/transferencias-dados.js";
+import {
+  lerPedido, lerHistorico, colegasDoDepartamento, pedirTransferencia, fecharPedido
+} from "../../js/transferencias-dados.js";
+import { htmlHistorico, opcoesColegas } from "../../js/passar-para.js";
 import { registrarTransferencia } from "../../js/auditoria.js";
-import { executarOps } from "./executar.js";
 import { nomeDoEmail } from "./negocio.js";
 import { DEPARTAMENTO, SIT_LIBERADO } from "./modelo.js";
-import { $, escapeHtml } from "../../js/util.js";
+import { $ } from "../../js/util.js";
 
 export const colTransf = { cards: COLECAO_CARDS, transferencias: COLECAO_TRANSFERENCIAS };
 
@@ -31,13 +32,6 @@ let colegas = null;
 
 const eu = () => ({ email: est.logado.email, nome: nomeDoEmail(est.logado.email), permissao: est.logado.permissao });
 const cardNoQuadro = () => (est.card && est.card.ondeEsta === "quadro" ? est.card : null);
-
-function dataHora(ts) {
-  const d = ts && typeof ts.toDate === "function" ? ts.toDate() : null;
-  return d ? `${d.toLocaleDateString("pt-BR")} ${d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}` : "";
-}
-
-const ROTULO = { pendente: "aguardando", aceita: "aceito", recusada: "recusado", desistida: "desistiu", cancelada: "cancelado" };
 
 /* ---------------- Render (chamado a cada render da tela) ---------------- */
 
@@ -79,11 +73,7 @@ async function carregarHistorico() {
   $("historicoCorpo").textContent = "Carregando…";
   try {
     const lista = await lerHistorico(db, colTransf, cardId, { email: est.logado.email });
-    $("historicoCorpo").innerHTML = lista.length ? lista.map((p) => `<div class="linha">
-        <b>${escapeHtml(p.deNome || p.deEmail)} → ${escapeHtml(p.paraNome || p.paraEmail)}</b>
-        · ${escapeHtml(ROTULO[p.status] || p.status)}<br>
-        <small>${escapeHtml(dataHora(p.pedidoEm))} · ${escapeHtml(p.motivo)}${p.respondidoEm ? ` · respondido em ${escapeHtml(dataHora(p.respondidoEm))}` : ""}</small>
-      </div>`).join("") : "Nenhuma transferência.";
+    $("historicoCorpo").innerHTML = htmlHistorico(lista);
   } catch (e) {
     console.error("[levantamento] historico:", e);
     $("historicoCorpo").textContent = "Não foi possível ler o histórico.";
@@ -103,9 +93,7 @@ async function abrirPassar() {
     if (!colegas) {
       colegas = await colegasDoDepartamento(db, COLECAO_ACESSOS, DEPARTAMENTO, nomeDoEmail);
     }
-    const lista = colegas.filter((c) => c.email !== card.responsavelEmail);
-    $("pColega").innerHTML = `<option value="">Escolha…</option>` +
-      lista.map((c) => `<option value="${escapeHtml(c.email)}">${escapeHtml(c.nome)}</option>`).join("");
+    $("pColega").innerHTML = opcoesColegas(colegas, card.responsavelEmail).html;
   } catch (e) {
     console.error("[levantamento] colegas:", e);
     $("pColega").innerHTML = `<option value="">—</option>`;
@@ -129,10 +117,7 @@ async function enviarPedido() {
   const btn = $("enviarPassar");
   btn.disabled = true;
   try {
-    const pedidoId = doc(collection(db, COLECAO_TRANSFERENCIAS)).id;
-    const ops = opsPedirTransferencia({ pedidoId, card, para, motivo, usuario: eu(), col: colTransf });
-    await executarOps(db, ops);
-    registrarTransferencia({ ...ops[0].dados, id: pedidoId }, "pediu_transf", eu());
+    await pedirTransferencia(db, { card, para, motivo, usuario: eu(), col: colTransf });
     historicoDe = "";
     fecharPassar();
   } catch (e) {
@@ -152,8 +137,7 @@ async function desistir() {
   const btn = $("desistirBtn");
   btn.disabled = true;
   try {
-    await executarOps(db, opsFecharTransferencia({ pedidoId: pedido.id, cardId: card.id, status: "desistida", usuario: eu(), col: colTransf }));
-    registrarTransferencia(pedido, "desistiu_transf", eu());
+    await fecharPedido(db, { pedido, cardId: card.id, status: "desistida", usuario: eu(), col: colTransf });
     historicoDe = "";
   } catch (e) {
     console.error("[levantamento] falha ao desistir:", e);

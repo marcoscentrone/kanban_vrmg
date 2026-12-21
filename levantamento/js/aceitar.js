@@ -6,10 +6,7 @@
    ========================================================================== */
 
 import { db, COLECAO_CARDS, COLECAO_TRANSFERENCIAS } from "../../js/firebase-config.js";
-import { escutarPedidosParaMim } from "../../js/transferencias-dados.js";
-import { opsAceitarTransferencia, opsFecharTransferencia } from "../../js/transferencias.js";
-import { registrarTransferencia } from "../../js/auditoria.js";
-import { executarOps } from "./executar.js";
+import { escutarPedidosParaMim, aceitarPedido, fecharPedido } from "../../js/transferencias-dados.js";
 import { pronto } from "./lista.js";
 import { entraNoLevantamento } from "./dados.js";
 import { nomeDoEmail, dataBr } from "./negocio.js";
@@ -46,10 +43,8 @@ async function responder(id, aceitar) {
   ocupados.add(id);
   render();
   try {
-    await executarOps(db, aceitar
-      ? opsAceitarTransferencia({ pedido: p, usuario: eu, col })
-      : opsFecharTransferencia({ pedidoId: p.id, cardId: p.cardId, status: "recusada", usuario: eu, col }));
-    registrarTransferencia(p, aceitar ? "aceitou_transf" : "recusou_transf", eu);
+    if (aceitar) await aceitarPedido(db, { pedido: p, usuario: eu, col });
+    else await fecharPedido(db, { pedido: p, cardId: p.cardId, status: "recusada", usuario: eu, col });
   } catch (e) {
     console.error("[levantamento] falha ao responder o pedido:", e);
     alert(e.code === "permission-denied"

@@ -8,7 +8,9 @@
 import {
   doc, getDoc, getDocs, collection, onSnapshot, query, where
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import { filtrarColegas } from "./transferencias.js";
+import { filtrarColegas, opsPedirTransferencia, opsFecharTransferencia, opsAceitarTransferencia } from "./transferencias.js";
+import { registrarTransferencia } from "./auditoria.js";
+import { executarOps } from "../levantamento/js/executar.js";
 
 const comId = (d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) });
 const maisNovoPrimeiro = (a, b) => tempo(b.pedidoEm) - tempo(a.pedidoEm);
@@ -61,4 +63,29 @@ export async function lerHistorico(db, col, cardId, { email }) {
 export async function colegasDoDepartamento(db, colAcessos, departamento, nomeDe) {
   const snap = await getDocs(query(collection(db, colAcessos), where("departamentos", "array-contains-any", [departamento])));
   return filtrarColegas(snap.docs.map((d) => ({ id: d.id, ...d.data() })), departamento, nomeDe);
+}
+
+// ---- Gravacoes do pedido (lote + auditoria), iguais no Quadro e no projeto ----
+// usuario: { email, nome }. col: { cards, transferencias }.
+
+// Novo pedido: devolve o pedido gravado ({ id, ...dados }).
+export async function pedirTransferencia(db, { card, para, motivo, usuario, col }) {
+  const pedidoId = doc(collection(db, col.transferencias)).id;
+  const ops = opsPedirTransferencia({ pedidoId, card, para, motivo, usuario, col });
+  await executarOps(db, ops);
+  const pedido = { id: pedidoId, ...ops[0].dados };
+  registrarTransferencia(pedido, "pediu_transf", usuario);
+  return pedido;
+}
+
+// Desistir ou recusar: o pedido fecha e o card fica como esta.
+export async function fecharPedido(db, { pedido, cardId, status, usuario, col }) {
+  await executarOps(db, opsFecharTransferencia({ pedidoId: pedido.id, cardId, status, usuario, col }));
+  registrarTransferencia(pedido, status === "recusada" ? "recusou_transf" : "desistiu_transf", usuario);
+}
+
+// Aceitar: o card (e o projeto ligado) passa para quem aceita, num lote.
+export async function aceitarPedido(db, { pedido, usuario, col }) {
+  await executarOps(db, opsAceitarTransferencia({ pedido, usuario, col }));
+  registrarTransferencia(pedido, "aceitou_transf", usuario);
 }

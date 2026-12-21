@@ -24,13 +24,15 @@ import {
   registrarFinalizacao, registrarCancelamento, registrarTransferencia
 } from "./auditoria.js";
 import {
-  MAX_MOTIVO, validarPedido, opsPedirTransferencia, opsAceitarTransferencia, opsFecharTransferencia,
+  MAX_MOTIVO, validarPedido,
   podePedirTransferencia, podeDesistir, statusFechamentoJunto, precisaFecharPedido,
   comPedidoFechado, acaoDoFechamento, manterResponsavelComPedido
 } from "./transferencias.js";
 import {
-  escutarPedidosParaMim, lerPedido, lerHistorico, colegasDoDepartamento
+  escutarPedidosParaMim, lerPedido, lerHistorico, colegasDoDepartamento,
+  pedirTransferencia, fecharPedido, aceitarPedido as gravarAceite
 } from "./transferencias-dados.js";
+import { dataHora, htmlHistorico, opcoesColegas } from "./passar-para.js";
 import { executarOps } from "../levantamento/js/executar.js";
 import { montarTopo } from "./topo.js";
 import {
@@ -1731,10 +1733,6 @@ const MSG_PEDIDO_TRAVA =
   "Esta tarefa tem um pedido de transferência aberto. Para trocar o responsável ou o departamento, " +
   "peça a quem fez o pedido, ao responsável ou ao supervisor que desista dele antes.";
 
-const ROTULO_STATUS = {
-  pendente: "aguardando", aceita: "aceita", recusada: "recusada", desistida: "desistida", cancelada: "cancelada"
-};
-
 let pedidoModal = null;      // pedido aberto do card do modal (lido do servidor)
 let colegasPassar = [];      // opcoes do "Passar para..."
 let pedidosParaMim = [];     // pendentes para mim (tempo real)
@@ -1765,13 +1763,6 @@ function comPedidoAberto(card, ops) {
 
 function avisoPedidoAberto(card) {
   return card.transferenciaId ? "\nO pedido de transferência aberto será cancelado." : "";
-}
-
-// Data de um Timestamp do Firestore: "18/12/2026 14:30".
-function dataHora(ts) {
-  const d = ts && typeof ts.toDate === "function" ? ts.toDate() : null;
-  if (!d) return "";
-  return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
 function dataCurta(iso) {
@@ -1835,17 +1826,7 @@ async function carregarHistorico() {
   try {
     const pedidos = await lerHistorico(db, COL_KANBAN, card.id, { email: usuario.email });
     if (editando.cardId !== card.id) return;
-    lista.innerHTML = pedidos.length
-      ? pedidos.map((p) => `
-        <div class="transf-hist-item">
-          <div class="transf-hist-linha">
-            <span>${escapeHtml(dataHora(p.pedidoEm))}</span>
-            <span class="transf-status s-${escapeHtml(p.status)}">${escapeHtml(ROTULO_STATUS[p.status] || p.status)}</span>
-          </div>
-          <div class="transf-hist-quem">${escapeHtml(p.deNome || nomeDoEmail(p.deEmail))} → ${escapeHtml(p.paraNome || nomeDoEmail(p.paraEmail))}</div>
-          ${p.motivo ? `<div class="transf-hist-motivo">${escapeHtml(p.motivo)}</div>` : ""}
-        </div>`).join("")
-      : '<p class="transf-vazio">Nenhuma transferência registrada.</p>';
+    lista.innerHTML = htmlHistorico(pedidos);
   } catch (e) {
     console.error("[kanban] falha ao ler o histórico de transferências:", e);
     hist.dataset.cardId = "";
@@ -1863,10 +1844,7 @@ async function desistirDoPedido() {
   btn.disabled = true;
   erroModal.textContent = "";
   try {
-    await executarOps(db, opsFecharTransferencia({
-      pedidoId: card.transferenciaId, cardId: card.id, status: "desistida", usuario: quemSouEu(), col: COL_KANBAN
-    }));
-    registrarTransferencia(pedido, "desistiu_transf", quemSouEu());
+    await fecharPedido(db, { pedido, cardId: card.id, status: "desistida", usuario: quemSouEu(), col: COL_KANBAN });
     configurarTransferenciaModal({ ...card, transferenciaId: "" });
   } catch (e) {
     console.error("[kanban] falha ao desistir do pedido:", e);
@@ -1897,11 +1875,9 @@ async function abrirPassar() {
 
   try {
     const colegas = await colegasDoDepartamento(db, COLECAO_ACESSOS, card.departamento, nomeDoEmail);
-    colegasPassar = colegas.filter((p) => p.email !== card.responsavelEmail);
-    sel.innerHTML = colegasPassar.length
-      ? '<option value="">— escolha o colega —</option>' +
-        colegasPassar.map((p) => `<option value="${escapeHtml(p.email)}">${escapeHtml(p.nome)}</option>`).join("")
-      : '<option value="">Ninguém mais neste departamento</option>';
+    const opcoes = opcoesColegas(colegas, card.responsavelEmail);
+    colegasPassar = opcoes.lista;
+    sel.innerHTML = opcoes.html;
     sel.disabled = !colegasPassar.length;
     $("pEnviar").disabled = !colegasPassar.length;
     if (colegasPassar.length) sel.focus();
@@ -1928,13 +1904,9 @@ async function enviarPedido() {
   btn.disabled = true;
   $("pErro").textContent = "";
   try {
-    const pedidoId = doc(collection(db, COLECAO_TRANSFERENCIAS)).id;
-    const ops = opsPedirTransferencia({ pedidoId, card, para, motivo, usuario: quemSouEu(), col: COL_KANBAN });
-    await executarOps(db, ops);
-    const pedido = { id: pedidoId, ...ops[0].dados };
-    registrarTransferencia(pedido, "pediu_transf", quemSouEu());
+    const pedido = await pedirTransferencia(db, { card, para, motivo, usuario: quemSouEu(), col: COL_KANBAN });
     fecharPassar();
-    configurarTransferenciaModal({ ...card, transferenciaId: pedidoId }, pedido);
+    configurarTransferenciaModal({ ...card, transferenciaId: pedido.id }, pedido);
     setStatus(`Pedido enviado: a tarefa passa para ${para.nome} quando ele(a) aceitar.`);
   } catch (e) {
     console.error("[kanban] falha ao pedir a transferência:", e);
@@ -1998,8 +1970,7 @@ async function aceitarPedido(pedido, btn) {
   btn.disabled = true;
   $("aceitarErro").textContent = "";
   try {
-    await executarOps(db, opsAceitarTransferencia({ pedido, usuario: quemSouEu(), col: COL_KANBAN }));
-    registrarTransferencia(pedido, "aceitou_transf", quemSouEu());
+    await gravarAceite(db, { pedido, usuario: quemSouEu(), col: COL_KANBAN });
     setStatus(`Você agora é o responsável por "${pedido.cardTitulo}".`);
   } catch (e) {
     console.error("[kanban] falha ao aceitar:", e);
@@ -2015,10 +1986,7 @@ async function recusarPedido(pedido, btn) {
   btn.disabled = true;
   $("aceitarErro").textContent = "";
   try {
-    await executarOps(db, opsFecharTransferencia({
-      pedidoId: pedido.id, cardId: pedido.cardId, status: "recusada", usuario: quemSouEu(), col: COL_KANBAN
-    }));
-    registrarTransferencia(pedido, "recusou_transf", quemSouEu());
+    await fecharPedido(db, { pedido, cardId: pedido.cardId, status: "recusada", usuario: quemSouEu(), col: COL_KANBAN });
   } catch (e) {
     console.error("[kanban] falha ao recusar:", e);
     $("aceitarErro").textContent = "Não foi possível recusar. Tente novamente.";
