@@ -71,6 +71,20 @@
       ]
     },
     {
+      "collectionGroup": "projetos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "responsavelEmail",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "situacao",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "teste_kanban_cards",
       "queryScope": "COLLECTION",
       "fields": [
@@ -137,6 +151,20 @@
         {
           "fieldPath": "pedidoEm",
           "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "teste_projetos",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "responsavelEmail",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "situacao",
+          "order": "ASCENDING"
         }
       ]
     }

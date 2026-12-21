@@ -125,3 +125,13 @@ caso("ana nao coloca situacao invalida", false, () => como("ana").doc(`${PROJ}/p
 caso("ana nao apaga o proprio projeto liberado", false, () => como("ana").doc(`${PROJ}/p1`).delete());
 caso("beto nao apaga projeto da ana", false, () => como("beto").doc(`${PROJ}/p1`).delete());
 caso("supervisor nao apaga projeto liberado (so o aguardando liberacao)", false, () => como("sup").doc(`${PROJ}/p2`).delete());
+
+// ---- Consultas das listas: so os abertos; encerrados quando o filtro pede ----
+caso("ana lista os projetos abertos dela", true, () =>
+  como("ana").collection(PROJ).where("responsavelEmail", "==", "ana" + D).where("situacao", "in", [0, 1]).get());
+caso("ana lista os projetos encerrados dela", true, () =>
+  como("ana").collection(PROJ).where("responsavelEmail", "==", "ana" + D).where("situacao", "in", [2, 3]).get());
+caso("ana nao lista os abertos de todos", false, () =>
+  como("ana").collection(PROJ).where("situacao", "in", [0, 1]).get());
+caso("supervisor lista os abertos de todos", true, () =>
+  como("sup").collection(PROJ).where("situacao", "in", [0, 1]).get());

@@ -145,3 +145,21 @@ export function mostrarNosLiberados(textoSituacao, filtroSituacao) {
   if (filtroSituacao) return textoSituacao === filtroSituacao;
   return !ENCERRADOS.includes(textoSituacao);
 }
+
+// Opcoes fixas do filtro de situacao das listas: as colunas do departamento e
+// os encerrados (que so sao lidos quando escolhidos).
+export function opcoesSituacao(departamento) {
+  return [...colunasDe(departamento).map((c) => c.nome), ...ENCERRADOS];
+}
+
+// Onde procurar o card ligado, pela situacao do projeto (2 finalizado, 3 cancelado).
+export function ondeProcurarCard(situacao) {
+  if (situacao === 2) return ["finalizado", "quadro", "cancelado"];
+  if (situacao === 3) return ["cancelado", "quadro", "finalizado"];
+  return ["quadro", "finalizado", "cancelado"];
+}
+
+// Conferencia dos resumos por CNPJ: so se ainda nao rodou hoje ("AAAA-MM-DD").
+export function conferirHoje(ultima, hoje) {
+  return ultima !== hoje;
+}

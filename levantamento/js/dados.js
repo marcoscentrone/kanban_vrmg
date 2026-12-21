@@ -4,7 +4,7 @@ import {
   doc, getDoc, getDocs, collection, onSnapshot, query, where, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, DEPARTAMENTO } from "./modelo.js";
-import { nomeDoEmail } from "./negocio.js";
+import { nomeDoEmail, ondeProcurarCard } from "./negocio.js";
 import { CAMINHO_CATALOGO_PRONTO, ordenarCatalogo, catalogoComoMapa } from "./catalogo.js";
 
 // Projeto pelo id, ou null se nao existir. Sem permissao, o erro sobe.
@@ -43,14 +43,23 @@ export function entraNoLevantamento(permissao) {
   return !!(permissao && (permissao.admin || (permissao.departamentos || []).includes(DEPARTAMENTO)));
 }
 
-// Projetos em tempo real. Supervisor/admin: todos; os demais: so os dele
-// (a consulta precisa espelhar a regra, senao o Firestore nega a leitura).
-export function escutarProjetos(db, { permissao, email }, aoMudar, aoFalhar) {
-  const ref = collection(db, `${RAIZ}/${colecao("projetos")}`);
-  const q = veTodosProjetos(permissao) ? ref : query(ref, where("responsavelEmail", "==", email));
-  return onSnapshot(q, (snap) => {
-    aoMudar(snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) })));
-  }, aoFalhar);
+// Projetos nas situacoes pedidas. Supervisor/admin: de todos; os demais: so os
+// dele (a consulta precisa espelhar a regra, senao o Firestore nega a leitura).
+function consultaProjetos(db, { permissao, email }, situacoes) {
+  const filtros = [where("situacao", "in", situacoes)];
+  if (!veTodosProjetos(permissao)) filtros.unshift(where("responsavelEmail", "==", email));
+  return query(collection(db, `${RAIZ}/${colecao("projetos")}`), ...filtros);
+}
+const projetosDe = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
+
+// Em tempo real: as listas escutam so os abertos (0 e 1).
+export function escutarProjetos(db, quem, situacoes, aoMudar, aoFalhar) {
+  return onSnapshot(consultaProjetos(db, quem, situacoes), (snap) => aoMudar(projetosDe(snap)), aoFalhar);
+}
+
+// Uma leitura (encerrados, quando o filtro pede; todos, na conferencia do dia).
+export async function lerProjetos(db, quem, situacoes) {
+  return projetosDe(await getDocs(consultaProjetos(db, quem, situacoes)));
 }
 
 // Cards da MIGRACAO no quadro (para mostrar a coluna de cada projeto).
@@ -93,10 +102,13 @@ export function escutarProjeto(db, id, aoMudar, aoFalhar) {
 }
 
 // Card ligado: no quadro, ou no arquivo (finalizados/cancelados). null se sumiu.
-// col = { cards, finalizados, cancelados }. Volta { ...dados, id, ondeEsta }.
-export async function lerCardLigado(db, cardId, col) {
+// Procura primeiro onde a situacao do projeto diz. col = { cards, finalizados,
+// cancelados }. Volta { ...dados, id, ondeEsta }.
+export async function lerCardLigado(db, cardId, col, situacao) {
   if (!cardId) return null;
-  for (const [onde, nome] of [["quadro", col.cards], ["finalizado", col.finalizados], ["cancelado", col.cancelados]]) {
+  const nomes = { quadro: col.cards, finalizado: col.finalizados, cancelado: col.cancelados };
+  for (const onde of ondeProcurarCard(situacao)) {
+    const nome = nomes[onde];
     try {
       const snap = await getDoc(doc(db, nome, cardId));
       if (snap.exists()) return { id: snap.id, ...snap.data(), ondeEsta: onde };

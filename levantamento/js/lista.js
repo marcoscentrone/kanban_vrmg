@@ -9,17 +9,18 @@
    ========================================================================== */
 
 import { conferirResumos } from "./resumo-dados.js";
+import { conferirHoje, opcoesSituacao } from "./negocio.js";
 import {
   db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS
 } from "../../js/firebase-config.js";
 import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
 import { montarTopo } from "../../js/topo.js";
 import {
-  escutarProjetos, escutarCardsMigracao, lerDepartamentoMigracao,
+  escutarProjetos, lerProjetos, escutarCardsMigracao, lerDepartamentoMigracao,
   veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
 import { situacaoNaLista, formatarCnpj, dataBr, mostrarNosLiberados } from "./negocio.js";
-import { SIT_CADASTRADO } from "./modelo.js";
+import { SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO } from "./modelo.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -30,7 +31,9 @@ const veTodosAqui = (permissao) => GESTAO && veTodosProjetos(permissao);
 
 export const estado = {
   logado: null,
-  projetos: [],
+  projetos: [],      // abertos (tempo real) + encerrados (lidos ao filtrar por eles)
+  abertos: [],
+  encerrados: null,  // null: ainda nao lidos
   cards: {},
   departamento: { nome: "MIGRACAO" }
 };
@@ -115,16 +118,40 @@ function renderLiberados() {
     : `<tr><td colspan="7" class="lev-vazio">Nenhum projeto.</td></tr>`;
 }
 
-// Opcoes dos filtros a partir dos dados, mantendo a escolha atual.
+// Opcoes dos filtros, mantendo a escolha atual. As de situacao sao fixas: os
+// encerrados so sao lidos do servidor quando escolhidos.
 function preencherFiltros(todos) {
   if (GESTAO) preencherResponsaveis(todos);
 
   const selSit = $("filtroSituacao");
   const atualSit = selSit.value;
-  const situacoes = [...new Set(todos.map(situacaoDe))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const situacoes = opcoesSituacao(estado.departamento);
   selSit.innerHTML = `<option value="">Todas em andamento</option>` +
     situacoes.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join("");
   selSit.value = situacoes.includes(atualSit) ? atualSit : "";
+}
+
+function juntarProjetos() {
+  estado.projetos = [...estado.abertos, ...(estado.encerrados || [])];
+  render();
+}
+
+// Finalizados e cancelados: uma leitura, na primeira vez que o filtro pede.
+async function carregarEncerrados() {
+  if (estado.encerrados || !["Finalizado", "Cancelado"].includes($("filtroSituacao").value)) return;
+  estado.encerrados = [];
+  try {
+    estado.encerrados = await lerProjetos(db, quemConsulta(), [SIT_CONCLUIDO, SIT_CANCELADO]);
+    juntarProjetos();
+  } catch (e) {
+    estado.encerrados = null;
+    falhou(e);
+  }
+}
+
+// No inicio a consulta e sempre a de "so os meus", mesmo para quem ve todos.
+function quemConsulta() {
+  return { permissao: GESTAO ? estado.logado.permissao : {}, email: estado.logado.email };
 }
 
 function preencherResponsaveis(todos) {
@@ -145,6 +172,18 @@ export function render() {
 
 ["filtroBusca", "filtroResp", "filtroSituacao"].filter($).forEach((id) =>
   $(id).addEventListener(id === "filtroBusca" ? "input" : "change", renderLiberados));
+$("filtroSituacao").addEventListener("change", carregarEncerrados);
+
+// Resumos por CNPJ: quem ve todos confere uma vez por dia neste navegador
+// (precisa de todos os projetos, inclusive os encerrados).
+async function conferirResumosDoDia() {
+  const hoje = new Date().toLocaleDateString("sv");
+  const chave = "lev-resumos-conferidos";
+  if (!conferirHoje(localStorage.getItem(chave), hoje)) return;
+  const todos = await lerProjetos(db, quemConsulta(), [SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO]);
+  await conferirResumos(db, todos);
+  localStorage.setItem(chave, hoje);
+}
 
 function falhou(erro) {
   console.error("[levantamento] leitura falhou:", erro);
@@ -171,18 +210,15 @@ export const pronto = protegerPagina().then(async (logado) => {
     console.error("[levantamento] departamento:", e);
   }
 
-  // No inicio a consulta e sempre a de "so os meus", mesmo para quem ve todos.
-  const quem = { permissao: GESTAO ? logado.permissao : {}, email: logado.email };
+  const quem = quemConsulta();
   escutarCardsMigracao(db, COLECAO_CARDS, quem, (mapa) => { estado.cards = mapa; render(); }, falhou);
-  let conferido = !veTodosAqui(logado.permissao); // so quem ve todos confere
-  escutarProjetos(db, quem, (lista) => {
-    estado.projetos = lista;
-    if (!conferido) {
-      conferido = true;
-      conferirResumos(db, lista).catch((e) => console.error("[levantamento] resumos:", e));
-    }
+  escutarProjetos(db, quem, [SIT_CADASTRADO, SIT_LIBERADO], (lista) => {
+    estado.abertos = lista;
     setStatus("");
-    render();
+    juntarProjetos();
   }, falhou);
+  if (veTodosAqui(logado.permissao)) {
+    conferirResumosDoDia().catch((e) => console.error("[levantamento] resumos:", e));
+  }
   return logado;
 });

@@ -22,7 +22,8 @@ export const TELAS = [
   ["Relatório (supervisor)", "relatorio.html", "sup"],
   ["Auditoria (admin)", "auditoria.html", "admin"],
   ["Projetos, início (comum)", "levantamento/index.html", "ana"],
-  ["Configurações › Projetos (supervisor)", "levantamento/gestao.html", "sup"],
+  ["Configurações › Projetos (supervisor, 1ª vez no dia)", "levantamento/gestao.html", "sup"],
+  ["Configurações › Projetos (supervisor, outras vezes)", "levantamento/gestao.html?ls=" + encodeURIComponent('{"lev-resumos-conferidos":"hoje"}'), "sup"],
   ["Projeto, aberto (supervisor)", "levantamento/projeto.html?id=pr6", "sup"],
   ["Projeto, aba Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "[data-aba=itens]"],
   ["Sistemas (supervisor)", "levantamento/sistemas.html", "sup"],
@@ -40,6 +41,7 @@ addEventListener("error", (e) => (window.__erros = [...(window.__erros || []), S
 addEventListener("unhandledrejection", (e) => (window.__erros = [...(window.__erros || []), String(e.reason && e.reason.message || e.reason)]));
 window.confirm = () => true; window.alert = () => {};
 const P = new URLSearchParams(location.search);
+for (const [k, v] of Object.entries(JSON.parse(P.get("ls") || "{}"))) localStorage.setItem(k, v === "hoje" ? new Date().toLocaleDateString("sv") : v);
 setTimeout(() => (P.get("c") || "").split("|").filter(Boolean).forEach((s) => document.querySelector(s)?.click()), 1500);
 setTimeout(() => fetch("/fim/" + P.get("n"), { method: "POST", body: JSON.stringify({ leituras: window.__leituras || {}, escritas: (window.__escritas || []).length, erros: window.__erros || [], status: document.getElementById("statusLine")?.textContent || "" }) }), 3500);
 </script>`;

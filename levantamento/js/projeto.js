@@ -286,6 +286,7 @@ $("abaItens").addEventListener("focusout", () => {
 // Grava os itens/subitens do padrao novo que ainda nao foram preenchidos.
 // Lotes de 6 (limite de acessos por lote nas regras).
 async function aplicarPadrao(sistemaAnterior, sistemaNovo) {
+  await garantirItens(); // nao sobrescreve o que ja foi preenchido
   const vazio = { itens: {}, subitens: {} };
   const [anterior, novo] = await Promise.all([
     sistemaAnterior ? lerPadraoDoSistema(db, sistemaAnterior) : vazio,
@@ -493,8 +494,25 @@ function mostrarBloqueio(lista) {
 
 // Card como esta agora (antes de fechar, le de novo para nao usar dado velho).
 async function cardAtual() {
-  est.card = await lerCardLigado(db, est.projeto.kanbanCardId, col);
+  est.card = await lerCardLigado(db, est.projeto.kanbanCardId, col, est.projeto.situacao);
   return cardNoQuadro();
+}
+
+// Itens e subitens do projeto: so passam a ser escutados quando a aba Itens
+// abre, ou quando finalizar ou aplicar o padrao precisam deles.
+let itensProntos = null;
+function garantirItens() {
+  if (!itensProntos) {
+    itensProntos = new Promise((pronto) => {
+      escutarItensDoProjeto(db, projetoId, ({ itens, subitens }) => {
+        est.itens = itens;
+        est.subitens = subitens;
+        if (est.projeto) renderItens();
+        pronto();
+      }, (e) => { console.error("[levantamento] itens:", e); pronto(); });
+    });
+  }
+  return itensProntos;
 }
 
 async function fechar(tipo, botao) {
@@ -507,6 +525,7 @@ async function fechar(tipo, botao) {
       return;
     }
     if (finalizar) {
+      await garantirItens();
       const pend = pendenciasFinalizacao({
         subtarefas: lerSubtarefas(card), itens: est.itens, subitens: est.subitens, catalogo: est.catalogo,
         colunaCard: card.coluna, colunaFinal: idColunaFinal(colunasDe(est.dep))
@@ -557,22 +576,27 @@ function renderTudo() {
   renderTransferencia();
 }
 
-// Card do quadro em tempo real; fora do quadro (arquivo), uma leitura.
+// Card do quadro em tempo real; de projeto encerrado (no arquivo), uma leitura.
 function escutarCard(cardId) {
   if (pararCard) { pararCard(); pararCard = null; }
   if (!cardId) { est.card = null; renderTudo(); return; }
-  pararCard = onSnapshot(doc(db, COLECAO_CARDS, cardId), async (snap) => {
-    if (snap.exists()) est.card = { id: snap.id, ...snap.data(), ondeEsta: "quadro" };
-    else est.card = await lerCardLigado(db, cardId, col).catch(() => null);
+  const doArquivo = async () => {
+    est.card = await lerCardLigado(db, cardId, col, est.projeto.situacao).catch(() => null);
     renderTudo();
-  }, async (e) => {
+  };
+  if (est.projeto.situacao !== SIT_LIBERADO) { doArquivo(); return; }
+  pararCard = onSnapshot(doc(db, COLECAO_CARDS, cardId), (snap) => {
+    if (!snap.exists()) { doArquivo(); return; }
+    est.card = { id: snap.id, ...snap.data(), ondeEsta: "quadro" };
+    renderTudo();
+  }, (e) => {
     if (e.code !== "permission-denied") console.error("[levantamento] card:", e);
-    est.card = await lerCardLigado(db, cardId, col).catch(() => null);
-    renderTudo();
+    doArquivo();
   });
 }
 
 function abrirAba(nome) {
+  if (nome === "itens") garantirItens();
   document.querySelectorAll(".lev-abas button").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === nome));
   $("abaAtividades").style.display = nome === "atividades" ? "" : "none";
   $("abaItens").style.display = nome === "itens" ? "" : "none";
@@ -615,10 +639,11 @@ protegerPagina().then(async (logado) => {
     est.projeto = p;
     setStatus("");
     $("cartao").style.display = "";
-    const cid = p.kanbanCardId || null;
+    // O card e escutado de novo quando muda, ou quando o projeto e encerrado ou reaberto.
+    const cid = `${p.kanbanCardId || ""}|${p.situacao === SIT_LIBERADO}`;
     if (cid !== cardEscutado) {
       cardEscutado = cid;
-      escutarCard(cardEscutado);
+      escutarCard(p.kanbanCardId || null);
     } else {
       renderTudo();
     }
@@ -628,10 +653,4 @@ protegerPagina().then(async (logado) => {
       ? "Você não tem acesso a este projeto (só o responsável, a supervisão de MIGRACAO e o admin)."
       : `Não foi possível ler o projeto (${e.code || e.message}).`, true);
   });
-
-  escutarItensDoProjeto(db, projetoId, ({ itens, subitens }) => {
-    est.itens = itens;
-    est.subitens = subitens;
-    if (est.projeto) renderItens();
-  }, (e) => console.error("[levantamento] itens:", e));
 });
