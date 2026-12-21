@@ -1,7 +1,7 @@
 // Resumo por CNPJ (nome, responsavel e situacao), lido por toda a equipe.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resumoDoProjeto, projetosDasOps, corrigirResumos, avisoCnpjRepetido } from "../../levantamento/js/resumo.js";
+import { resumoDoProjeto, projetosDasOps, corrigirResumos, avisoCnpjRepetido, resumoNasOps } from "../../levantamento/js/resumo.js";
 import { caminhoProjeto, caminhoItemProjeto } from "../../levantamento/js/modelo.js";
 
 const CNPJ = "11222333000181";
@@ -50,4 +50,16 @@ test("aviso: ignora o proprio projeto, outro CNPJ e CNPJ vazio", () => {
   assert.equal(avisoCnpjRepetido([proj()], CNPJ, "p1"), null);
   assert.equal(avisoCnpjRepetido([proj({ cnpj: "00000000000191" }), proj({ cnpj: undefined })], CNPJ), null);
   assert.equal(avisoCnpjRepetido([proj({ cnpj: "" })], ""), null);
+});
+
+test("projeto gravado inteiro no lote: o resumo sai dele, sem ler de novo", () => {
+  const P = "levantamento/dados/projetos";
+  const ops = [
+    { tipo: "set", caminho: `${P}/p1`, dados: { cnpj: "1", razaoSocial: "A", responsavelNome: "Ana", situacao: 1, criadoPor: "x" } },
+    { tipo: "update", caminho: `${P}/p2`, dados: { situacao: 2 } },
+    { tipo: "set", caminho: "kanban_cards/k1", dados: { titulo: "t" } }
+  ];
+  assert.deepEqual(resumoNasOps(ops, "p1"), { cnpj: "1", razaoSocial: "A", responsavelNome: "Ana", situacao: 1 });
+  assert.equal(resumoNasOps(ops, "p2"), null);
+  assert.equal(resumoNasOps(ops, "p9"), null);
 });

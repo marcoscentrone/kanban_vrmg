@@ -35,3 +35,23 @@ test("outro nome desconhecido: nao da para saber (null), nunca e-mail vazio", ()
   assert.equal(gravar({ nome: "Carla", card }), null);
   assert.equal(gravar({ nome: "Carla", pessoas: [beto] }), null);
 });
+
+// ---- Salvar so o que mudou ----
+import { camposMudados } from "../../js/responsavel.js";
+const antes = { titulo: "A", descricao: "", departamento: "MIGRACAO", responsavel: "Ana", responsavelEmail: "a@x",
+  prioridade: "media", subtarefas: [{ id: "s1", nome: "X", estado: "pendente" }], inicioPrevisto: "", fimPrevisto: "", coluna: "demanda" };
+
+test("nada mudou: nenhum campo", () => {
+  assert.deepEqual(camposMudados(antes, { ...antes, subtarefas: [{ id: "s1", nome: "X", estado: "pendente" }] }), {});
+});
+test("so os campos alterados, inclusive etapas", () => {
+  assert.deepEqual(camposMudados(antes, { ...antes, titulo: "B", subtarefas: [] }), { titulo: "B", subtarefas: [] });
+});
+test("campo ausente no card antigo conta como vazio", () => {
+  const velho = { ...antes }; delete velho.descricao; delete velho.fimPrevisto;
+  assert.deepEqual(camposMudados(velho, { ...antes }), {});
+  assert.deepEqual(camposMudados(velho, { ...antes, fimPrevisto: "2027-01-01" }), { fimPrevisto: "2027-01-01" });
+});
+test("campos de controle nao entram na comparacao", () => {
+  assert.deepEqual(camposMudados(antes, { ...antes, atualizadoEm: 123 }), {});
+});

@@ -1125,8 +1125,14 @@ service cloud.firestore {
         return tid == '' || pedidoDoCardDepois(tid, ['aceita', 'recusada', 'desistida', 'cancelada']);
       }
 
+      // Regra R2 (aprovada em 21/12/2026): o dono do card (criadoPor) nao muda;
+      // so a conta de dono do sistema pode trocar.
+      function donoFixo() {
+        return request.resource.data.get('criadoPor', null) == resource.data.get('criadoPor', null);
+      }
+
       allow update: if souDono()
-        || (doDominio() && temAcesso() && cardValido() && naoAtribuiAOutro()
+        || (doDominio() && temAcesso() && cardValido() && naoAtribuiAOutro() && donoFixo()
             && vinculoLevantamentoOk()
             && (podeMexer() || pegarParaMim())
             && responsavelLigadoOk()

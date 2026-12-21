@@ -57,7 +57,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { dadosParaArquivo } from "./arquivo.js";
 import { filtrosDaUrl } from "./filtros-url.js";
-import { emailParaGravar } from "./responsavel.js";
+import { emailParaGravar, camposMudados } from "./responsavel.js";
 
 // Card ligado a um projeto do Levantamento (levantamentoId): finalizar,
 // cancelar e trocar o responsavel levam o projeto junto, no mesmo lote.
@@ -1484,7 +1484,10 @@ async function salvarTarefa() {
         ));
         registrarTransferencia(fecho.pedido, acaoDoFechamento(fecho.status), quemSouEu());
       } else {
-        await updateDoc(doc(db, COLECAO_CARDS, editando.cardId), dadosCard);
+        // So o que mudou; sem mudanca, nao grava nem registra nada.
+        const mudou = camposMudados(antes, dadosCard);
+        if (!Object.keys(mudou).length) { fecharModal(); return; }
+        await updateDoc(doc(db, COLECAO_CARDS, editando.cardId), { ...mudou, atualizadoEm: serverTimestamp() });
       }
       registrarEdicao(
         antes,

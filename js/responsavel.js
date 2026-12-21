@@ -18,3 +18,17 @@ export function emailParaGravar({ nome, card, pessoas, usuario }) {
   if (usuario && n === chave(usuario.nome)) return usuario.email;
   return mesmo ? "" : null;
 }
+
+// Campos do modal da tarefa: so eles entram na comparacao (atualizadoEm e os
+// demais campos de controle ficam de fora).
+const CAMPOS_DO_MODAL = ["titulo", "descricao", "departamento", "responsavel", "responsavelEmail",
+  "prioridade", "subtarefas", "inicioPrevisto", "fimPrevisto"];
+const igual = (a, b) => JSON.stringify(a ?? "") === JSON.stringify(b ?? "");
+
+// O que mudou entre o card e o que o modal vai gravar: { campo: valorNovo }.
+// Vazio = nada a gravar.
+export function camposMudados(card, dados) {
+  return Object.fromEntries(CAMPOS_DO_MODAL
+    .filter((k) => k in dados && !igual(card[k], dados[k]))
+    .map((k) => [k, dados[k]]));
+}

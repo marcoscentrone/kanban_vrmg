@@ -49,3 +49,10 @@ export function avisoCnpjRepetido(resumos, cnpj, ignorarId = "") {
     `- ${r.razaoSocial} — ${ABERTOS[r.situacao]}, ${r.responsavelNome ? `com ${r.responsavelNome}` : "sem responsável"}`);
   return `Já existe projeto aberto com este CNPJ:\n${linhas.join("\n")}\n\nDeseja continuar?`;
 }
+
+// Resumo do projeto gravado inteiro (set) no lote, ou null: ai e preciso ler o
+// projeto depois de gravar (update so traz os campos alterados).
+export function resumoNasOps(ops, id) {
+  const op = ops.find((o) => o.tipo === "set" && o.caminho === caminhoProjeto(id));
+  return op ? resumoDoProjeto(op.dados) : null;
+}

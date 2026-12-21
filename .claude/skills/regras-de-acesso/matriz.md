@@ -2,7 +2,7 @@
 
 Resumo de `regras/desenvolvimento.rules`. Mudou a regra, confira a tabela e atualize a assinatura.
 
-Assinatura das regras: `67bc906c47e3`
+Assinatura das regras: `063f0a15b308`
 
 ## Papéis
 
@@ -18,7 +18,7 @@ Assinatura das regras: `67bc906c47e3`
 
 | Informação | Ver | Criar | Editar | Excluir |
 |---|---|---|---|---|
-| **Tarefas** `kanban_cards` | Admin: todas. Supervisor: as dos departamentos dele. Comum: as dele e as sem responsável, nos departamentos dele. | Quem tem departamento. Comum só para si ou sem responsável; supervisor (no departamento) e admin, para qualquer pessoa. | Quem criou, o responsável, o supervisor do departamento e admin. Comum pode pegar para si uma sem responsável. Tarefa antiga sem criador: quem tem acesso. | Os mesmos que editam. |
+| **Tarefas** `kanban_cards` | Admin: todas. Supervisor: as dos departamentos dele. Comum: as dele e as sem responsável, nos departamentos dele. | Quem tem departamento. Comum só para si ou sem responsável; supervisor (no departamento) e admin, para qualquer pessoa. | Quem criou, o responsável, o supervisor do departamento e admin. Comum pode pegar para si uma sem responsável. Tarefa antiga sem criador: quem tem acesso. O dono (`criadoPor`) não muda: só o dono do sistema troca. | Os mesmos que editam. |
 | **Finalizadas e canceladas** `cards_finalizados`, `cards_cancelados` | Admin, supervisor do departamento e o responsável. | Quem podia editar a tarefa. | Ninguém. | Quem podia editar a tarefa. |
 | **Pedidos de passar tarefa** `kanban_transferencias` | Quem participa, supervisor do departamento, admin e quem vê a tarefa. | O responsável, o supervisor do departamento ou admin, para colega do mesmo departamento. | Aceitar e recusar: só o colega. Desistir: quem pediu, o responsável anterior, supervisor ou admin. Cancelar: supervisor, admin ou quem arquiva/exclui a tarefa. | Ninguém. |
 | **Departamentos** `kanban_departamentos` | Todos da empresa. | Admin. | Admin. Supervisor: só listas e subtarefas padrão dos departamentos dele. | Admin. |

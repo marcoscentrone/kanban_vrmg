@@ -5,7 +5,7 @@ import {
   doc, collection, query, where, getDoc, getDocs, setDoc, deleteDoc
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { RAIZ, colecao, caminhoProjeto } from "./modelo.js";
-import { resumoDoProjeto, projetosDasOps, corrigirResumos, avisoCnpjRepetido } from "./resumo.js";
+import { resumoDoProjeto, projetosDasOps, corrigirResumos, avisoCnpjRepetido, resumoNasOps } from "./resumo.js";
 
 const COLECAO = `${RAIZ}/${colecao("resumosCnpj")}`;
 const ref = (db, id) => doc(db, `${COLECAO}/${id}`);
@@ -34,7 +34,12 @@ async function semParar(tarefas) {
 export async function sincronizarResumos(db, ops) {
   const { gravar, apagar } = projetosDasOps(ops);
   await semParar([
-    ...gravar.map((id) => gravarDoProjeto(db, id)),
+    ...gravar.map((id) => {
+      // Projeto gravado inteiro: o resumo sai do lote, sem ler de novo. Se a
+      // regra recusar (projeto mudou no meio), le e tenta de novo.
+      const pronto = resumoNasOps(ops, id);
+      return pronto ? setDoc(ref(db, id), pronto).catch(() => gravarDoProjeto(db, id)) : gravarDoProjeto(db, id);
+    }),
     ...apagar.map((id) => deleteDoc(ref(db, id)))
   ]);
 }
