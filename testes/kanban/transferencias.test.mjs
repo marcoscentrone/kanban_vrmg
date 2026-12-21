@@ -252,9 +252,9 @@ test("renomear departamento: card com pedido aberto cancela o pedido no mesmo lo
   assert.equal(ops.filter((o) => o.caminho === "kc/c1").length, 1);
 });
 
-import { erroRenomearDepartamento } from "../../js/transferencias.js";
-test("renomear departamento: recusa se houver tarefa ligada ao Levantamento", () => {
-  assert.equal(erroRenomearDepartamento("MIGRACAO", [{ departamento: "MIGRACAO", levantamentoId: "p1" }, { departamento: "MIGRACAO" }]),
-    "\"MIGRACAO\" não pode ser renomeado: 1 tarefa(s) estão ligadas a projetos do Levantamento.");
-  assert.equal(erroRenomearDepartamento("MIGRACAO", [{ departamento: "COMERCIAL", levantamentoId: "p1" }, { departamento: "MIGRACAO", levantamentoId: "" }]), null);
+import { erroDepartamentoFixo } from "../../js/transferencias.js";
+test("departamento fixo: MIGRACAO nao se exclui nem renomeia; os outros sim", () => {
+  assert.equal(erroDepartamentoFixo("MIGRACAO"),
+    "MIGRACAO não pode ser excluído nem renomeado: o Levantamento depende dele.");
+  assert.equal(erroDepartamentoFixo("COMERCIAL"), null);
 });

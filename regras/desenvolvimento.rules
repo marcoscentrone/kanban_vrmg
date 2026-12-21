@@ -494,8 +494,13 @@ service cloud.firestore {
 
       allow read:   if souDono() || doDominio();
       allow create: if souAdmin();
-      allow delete: if souAdmin();
-      allow update: if souAdmin()
+      // O Levantamento depende do NOME deste departamento: nao some nem muda.
+      function nomeFixo() {
+        return resource.data.get('nome', '') == 'MIGRACAO';
+      }
+      allow delete: if souDono() || (souAdmin() && !nomeFixo());
+      allow update: if souDono()
+        || (souAdmin() && (!nomeFixo() || request.resource.data.get('nome', '') == 'MIGRACAO'))
         || (doDominio() && supervisionaEste() && soListasESubs() && listasSubsValidas());
     }
 

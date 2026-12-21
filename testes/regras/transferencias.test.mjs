@@ -356,16 +356,30 @@ caso("levantamento: sup edita p5 trocando o responsavel e cancela o pedido no lo
 caso("levantamento: sup edita p5 trocando o responsavel sem fechar o pedido", false, () => editarP5("sup", false));
 
 // ---- Renomear departamento com pedido aberto (tela de configuracao) ----
-// (cards ligados ao Levantamento nao mudam de departamento: a tela recusa antes)
 import { opsRenomearDepartamento } from "../../js/transferencias.js";
 const colRen = { ...col, departamentos: "kanban_departamentos", acessos: "kanban_acessos" };
-const renomearMigracao = async (nome, fechaPedidos) => {
-  await semearDocs(env, { "kanban_departamentos/dm": { nome: "MIGRACAO" } });
-  const cards = [T1, T3, T4];
+const renomearComercial = async (nome, fechaPedidos) => {
+  const cards = [T1, T3, T4].map((c) => ({ ...c, departamento: "COMERCIAL" }));
+  await semearDocs(env, {
+    "kanban_departamentos/dc": { nome: "COMERCIAL" },
+    ...Object.fromEntries(cards.map((c) => [`kanban_cards/${c.id}`, semId(c)])),
+    "kanban_transferencias/x4": { ...X4, departamento: "COMERCIAL" }
+  });
   const acessos = Object.entries(ACESSOS_LEV).map(([id, a]) => ({ id, ...a }));
-  const ops = opsRenomearDepartamento({ depId: "dm", de: "MIGRACAO", para: "IMPLANTACAO",
+  const ops = opsRenomearDepartamento({ depId: "dc", de: "COMERCIAL", para: "VENDAS",
     cards: fechaPedidos ? cards : cards.map((c) => ({ ...c, transferenciaId: "" })), acessos, usuario: pessoa(nome), col: colRen });
   return aplicarOps(como(nome), ops);
 };
-caso("admin renomeia o departamento com pedido aberto e cancela o pedido no lote", true, () => renomearMigracao("admin", true));
-caso("admin renomeia o departamento com pedido aberto sem fechar o pedido", false, () => renomearMigracao("admin", false));
+caso("admin renomeia o departamento com pedido aberto e cancela o pedido no lote", true, () => renomearComercial("admin", true));
+caso("admin renomeia o departamento com pedido aberto sem fechar o pedido", false, () => renomearComercial("admin", false));
+
+// ---- MIGRACAO e fixo: o Levantamento depende do nome ----
+const noDepto = async (quem, nome, fn) => {
+  await semearDocs(env, { "kanban_departamentos/dx": { nome } });
+  return fn(como(quem).doc("kanban_departamentos/dx"));
+};
+caso("admin exclui MIGRACAO", false, () => noDepto("admin", "MIGRACAO", (d) => d.delete()));
+caso("admin renomeia MIGRACAO", false, () => noDepto("admin", "MIGRACAO", (d) => d.update({ nome: "IMPLANTACAO" })));
+caso("admin muda as listas da MIGRACAO", true, () => noDepto("admin", "MIGRACAO", (d) => d.update({ subtarefasPadrao: ["a"] })));
+caso("admin exclui COMERCIAL", true, () => noDepto("admin", "COMERCIAL", (d) => d.delete()));
+caso("admin renomeia COMERCIAL", true, () => noDepto("admin", "COMERCIAL", (d) => d.update({ nome: "VENDAS" })));

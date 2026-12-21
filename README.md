@@ -338,8 +338,8 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
   se o card for ligado a um projeto, do projeto junto; **Recusar** não muda nada.
 - Trocar o responsável direto, mudar o departamento, finalizar, cancelar ou
   excluir com pedido aberto fecha o pedido no mesmo lote (desistida ou cancelada).
-  Renomear o departamento (configuração) cancela os pedidos abertos dele; um
-  departamento com tarefas ligadas ao Levantamento não pode ser renomeado.
+  Renomear o departamento (configuração) cancela os pedidos abertos dele. A
+  MIGRACAO não pode ser renomeada nem excluída: o Levantamento depende dela.
 - Tudo fica em `teste_kanban_transferencias` (histórico no card/projeto) e no
   relatório de auditoria.
 

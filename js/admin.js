@@ -23,7 +23,7 @@
 import {
   db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS, COLECAO_ACESSOS, COLECAO_TRANSFERENCIAS, ADMIN_ABERTO
 } from "./firebase-config.js";
-import { opsRenomearDepartamento, erroRenomearDepartamento } from "./transferencias.js";
+import { opsRenomearDepartamento, erroDepartamentoFixo } from "./transferencias.js";
 import { lerPedido } from "./transferencias-dados.js";
 import { registrarTransferencia } from "./auditoria.js";
 import { executarOps } from "../levantamento/js/executar.js";
@@ -174,7 +174,6 @@ function escutarTudo() {
       coluna: d.data().coluna || "",
       titulo: d.data().titulo || "",
       responsavelEmail: d.data().responsavelEmail || "",
-      levantamentoId: d.data().levantamentoId || "",
       transferenciaId: d.data().transferenciaId || ""
     }));
     renderDepartamentos();
@@ -296,6 +295,12 @@ $("formDepartamento").addEventListener("submit", async (e) => {
 let usuarioLogado = null; // quem esta na tela (para a auditoria do renomear)
 
 async function renomearDepartamento(dep) {
+  const bloqueio = erroDepartamentoFixo(dep.nome);
+  if (bloqueio) {
+    $("erroDepartamento").textContent = bloqueio;
+    return;
+  }
+
   const novo = prompt(
     `Renomear "${dep.nome}" para:
 (sempre em CAIXA ALTA, sem acentos)`,
@@ -308,12 +313,6 @@ async function renomearDepartamento(dep) {
 
   if (departamentos.some((d) => d.id !== dep.id && d.nome.toLowerCase() === nome.toLowerCase())) {
     $("erroDepartamento").textContent = "Já existe um departamento com esse nome.";
-    return;
-  }
-
-  const bloqueio = erroRenomearDepartamento(dep.nome, cards);
-  if (bloqueio) {
-    $("erroDepartamento").textContent = bloqueio;
     return;
   }
 
@@ -345,12 +344,18 @@ async function renomearDepartamento(dep) {
   } catch (err) {
     console.error("[admin] falha ao renomear:", err);
     $("erroDepartamento").textContent = err.code === "permission-denied"
-      ? "O Firestore recusou a renomeação (confira se alguma tarefa do departamento está ligada ao Levantamento)."
+      ? "O Firestore recusou a renomeação: sem permissão."
       : "Erro ao renomear. Verifique a conexão.";
   }
 }
 
 async function excluirDepartamento(dep) {
+  const bloqueio = erroDepartamentoFixo(dep.nome);
+  if (bloqueio) {
+    $("erroDepartamento").textContent = bloqueio;
+    return;
+  }
+
   const usos = tarefasUsando(dep.nome);
   if (usos > 0) {
     $("erroDepartamento").textContent =

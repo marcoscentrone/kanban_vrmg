@@ -7,7 +7,7 @@
    ========================================================================== */
 
 import { AGORA } from "../levantamento/js/operacoes.js";
-import { caminhoProjeto } from "../levantamento/js/modelo.js";
+import { caminhoProjeto, DEPARTAMENTO } from "../levantamento/js/modelo.js";
 
 export const MAX_MOTIVO = 200;
 export const STATUS_FINAIS = ["aceita", "recusada", "desistida", "cancelada"];
@@ -222,9 +222,9 @@ export function opsRenomearDepartamento({ depId, de, para, cards, acessos, usuar
   return ops;
 }
 
-// Card ligado a um projeto do Levantamento nao muda de departamento (regra):
-// o renomear e recusado antes, com o motivo.
-export function erroRenomearDepartamento(de, cards) {
-  const ligadas = (cards || []).filter((c) => c.departamento === de && c.levantamentoId).length;
-  return ligadas ? `"${de}" não pode ser renomeado: ${ligadas} tarefa(s) estão ligadas a projetos do Levantamento.` : null;
+// O Levantamento depende do nome deste departamento (cards ligados e acessos):
+// a tela recusa excluir e renomear, com ou sem tarefas.
+export function erroDepartamentoFixo(nome) {
+  return nome === DEPARTAMENTO
+    ? `${DEPARTAMENTO} não pode ser excluído nem renomeado: o Levantamento depende dele.` : null;
 }
