@@ -57,6 +57,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { dadosParaArquivo } from "./arquivo.js";
 import { filtrosDaUrl } from "./filtros-url.js";
+import { emailParaGravar } from "./responsavel.js";
 
 // Card ligado a um projeto do Levantamento (levantamentoId): finalizar,
 // cancelar e trocar o responsavel levam o projeto junto, no mesmo lote.
@@ -224,16 +225,6 @@ function ehSupervisorDoDepto(dep) {
 function podePegar(card) {
   if (!soVeProprias() || !card || card.responsavelEmail) return false;
   return (usuario.permissao.departamentos || []).includes(card.departamento || "");
-}
-
-// E-mail do responsavel, a partir do nome escolhido (so cadastrados tem e-mail).
-// Gravado no card alem do nome, para o Firestore conseguir checar permissao -
-// no servidor so existe o e-mail do token, nunca o "nome".
-function emailDoResponsavel(nome) {
-  const n = (nome || "").trim().toLowerCase();
-  if (!n) return "";
-  const pessoa = PESSOAS.find((x) => x.nome.toLowerCase() === n && x.email.includes("@"));
-  return pessoa ? pessoa.email.toLowerCase() : "";
 }
 
 // Comparacao por e-mail quando o card tem responsavelEmail (exato); cai para o
@@ -503,7 +494,15 @@ function escutarQuadro() {
 // Sugestoes do campo "Responsavel": os e-mails cadastrados na area
 // administrativa, convertidos em nome. Quem ainda nao foi cadastrado mas ja
 // aparece como responsavel de alguma tarefa entra junto, para nao sumir da lista.
+// A regra so deixa admin e supervisor lerem a lista inteira: para o usuario
+// comum a lista e ele mesmo, sem consulta.
 function escutarPessoas() {
+  if (soVeProprias()) {
+    PESSOAS = [{ ...quemSouEu(), departamentos: usuario.permissao.departamentos || [] }];
+    montarSugestoes();
+    preencherSelectResponsavel();
+    return;
+  }
   onSnapshot(
     collection(db, COLECAO_ACESSOS),
     (snap) => {
@@ -1417,6 +1416,20 @@ async function salvarTarefa() {
     return;
   }
 
+  // O e-mail vai no card alem do nome: no servidor so existe o e-mail do token.
+  // null = nome sem e-mail conhecido (a lista ainda nao carregou): nao grava,
+  // para a tarefa nao virar "sem responsavel".
+  const responsavelEmail = emailParaGravar({
+    nome: responsavel,
+    card: editando.cardId ? cardPorId(editando.cardId) : null,
+    pessoas: PESSOAS,
+    usuario: quemSouEu()
+  });
+  if (responsavelEmail === null) {
+    erroModal.textContent = "A lista de pessoas ainda não carregou. Aguarde um instante e salve de novo.";
+    return;
+  }
+
   const inicioPrevisto = $("fInicio").value; // "AAAA-MM-DD" ou ""
   const fimPrevisto = $("fFim").value;
   if (inicioPrevisto && fimPrevisto && fimPrevisto < inicioPrevisto) {
@@ -1435,7 +1448,7 @@ async function salvarTarefa() {
     descricao: $("fDesc").value.trim(),
     departamento: $("fDepartamento").value,
     responsavel,
-    responsavelEmail: emailDoResponsavel(responsavel),
+    responsavelEmail,
     prioridade: $("fPriority").value,
     subtarefas,
     inicioPrevisto,

@@ -5,6 +5,7 @@ import { assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { negouPeloLimite } from "./veredito.mjs";
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
+import { emailParaGravar } from "../../js/responsavel.js";
 import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm } from "./ambiente.mjs";
 
 const FV = firebase.firestore.FieldValue;
@@ -65,6 +66,21 @@ caso("comum cria card para si", true, () => como("comum").collection("kanban_car
 caso("comum nao cria card para outro", false, () => como("comum").collection("kanban_cards").add({ ...novoCard("sup" + D), criadoPor: "comum" + D }));
 caso("supervisor cria card para outro", true, () => como("sup").collection("kanban_cards").add({ ...novoCard("comum" + D), criadoPor: "sup" + D }));
 caso("comum edita o proprio card", true, () => como("comum").doc("kanban_cards/c1").update({ titulo: "A2" }));
+// O que a tela grava ao salvar (js/responsavel.js): a lista de pessoas do
+// usuario comum vem vazia, e o e-mail do responsavel nao pode se perder.
+const salvarPelaTela = (nome, id, card) => como(nome).doc(`kanban_cards/${id}`).update({
+  titulo: "Alterado",
+  responsavel: card.responsavel,
+  responsavelEmail: emailParaGravar({ nome: card.responsavel, card, pessoas: [], usuario: { nome: "Comum", email: "comum" + D } })
+});
+test("PERMITE comum salva o proprio card e continua responsavel", async () => {
+  await assertSucceeds(salvarPelaTela("comum", "c1", { ...cards.c1, responsavel: "Comum" }));
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    assert.equal((await ctx.firestore().doc("kanban_cards/c1").get()).data().responsavelEmail, "comum" + D);
+  });
+});
+caso("comum salva o card dele que tinha ficado sem e-mail e volta a ser o responsavel", true, () =>
+  salvarPelaTela("comum", "c2", { ...cards.c2, responsavel: "Comum" }));
 caso("aguardando nao arquiva", false, () => como("pend").doc("cards_cancelados/c1").set({ ...cards.c1 }));
 
 // Pedido de acesso (primeiro acesso)
