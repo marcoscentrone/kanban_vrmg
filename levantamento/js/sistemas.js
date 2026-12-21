@@ -11,7 +11,7 @@ import { doc, collection } from "https://www.gstatic.com/firebasejs/12.19.0/fire
 import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
 import { montarTopo } from "../../js/topo.js";
 import {
-  lerSistemas, lerPadraoDoSistema, lerCatalogoCompleto, veTodosProjetos, entraNoLevantamento
+  lerSistemas, lerPadraoDoSistema, contarPadraoDoSistema, lerCatalogoCompleto, veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
 import { opsSalvarSistema } from "./operacoes.js";
 import { executarOps } from "./executar.js";
@@ -19,7 +19,7 @@ import { emLotes } from "./negocio.js";
 import { RAIZ, colecao, RESPOSTAS, RESP_SIM, RESP_NAO, RESP_VERIFICAR } from "./modelo.js";
 
 const $ = (id) => document.getElementById(id);
-const est = { podeGravar: false, sistemas: [], padroes: {}, catalogo: [], editando: null, antes: null };
+const est = { podeGravar: false, sistemas: [], contagens: {}, catalogo: [], editando: null, antes: null };
 
 function escapeHtml(str) {
   return String(str == null ? "" : str)
@@ -42,8 +42,7 @@ function render() {
   $("nSistemas").textContent = est.sistemas.length;
   $("dica").textContent = est.podeGravar ? "" : "Só a supervisão de MIGRACAO e o admin alteram este cadastro.";
   $("corpo").innerHTML = est.sistemas.length ? est.sistemas.map((s) => {
-    const p = est.padroes[s.id];
-    const n = p ? Object.keys(p.itens).length : "…";
+    const n = est.contagens[s.id] ?? "…";
     return `<tr>
       <td>${escapeHtml(s.nome)}</td>
       <td>${n}</td>
@@ -56,8 +55,9 @@ async function carregar() {
   est.sistemas = await lerSistemas(db);
   setStatus("");
   render();
+  // Na lista basta a contagem; o padrao completo so e lido ao abrir o sistema.
   await Promise.all(est.sistemas.map(async (s) => {
-    est.padroes[s.id] = await lerPadraoDoSistema(db, s.id);
+    est.contagens[s.id] = await contarPadraoDoSistema(db, s.id).catch(() => "—");
   }));
   render();
 }

@@ -1,7 +1,7 @@
 // Levantamento: leituras no Firestore (SDK modular por CDN).
 // Os nomes das colecoes vem de modelo.js (prefixados no ambiente de teste).
 import {
-  doc, getDoc, getDocs, collection, onSnapshot, query, where
+  doc, getDoc, getDocs, collection, onSnapshot, query, where, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, DEPARTAMENTO } from "./modelo.js";
 import { nomeDoEmail } from "./negocio.js";
@@ -146,6 +146,12 @@ export async function lerPadraoDoSistema(db, sistemaId) {
   it.forEach((d) => { itens[d.id] = d.data(); });
   sub.forEach((d) => { subitens[d.id] = d.data(); });
   return { itens, subitens };
+}
+
+// Quantos itens tem o padrao de um sistema (1 leitura, sem trazer os itens).
+export async function contarPadraoDoSistema(db, sistemaId) {
+  const snap = await getCountFromServer(collection(db, `${caminhoSistema(sistemaId)}/${colecao("padraoItens")}`));
+  return snap.data().count;
 }
 
 // Catalogo com todos os campos, por descricao:
