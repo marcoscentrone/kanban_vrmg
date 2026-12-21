@@ -27,6 +27,7 @@ export function gerarDados() {
     subtarefas: [], criadoPor: "sup" + D, criadoEm: dia(i % 200), atualizadoEm: dia(i % 30), ...extra
   });
   for (let i = 0; i < VOLUME.cardsQuadro; i++) db[`kanban_cards/k${i}`] = card(i);
+  db["kanban_cards/solta"] = card(1, { responsavel: "Ze", responsavelEmail: "" });
   for (let i = 0; i < VOLUME.finalizados; i++) db[`cards_finalizados/f${i}`] = card(i, { status: "finalizado", arquivadoEm: dia(i % 720) });
   for (let i = 0; i < VOLUME.cancelados; i++) db[`cards_cancelados/c${i}`] = card(i, { status: "cancelado", arquivadoEm: dia(i % 720) });
   for (let i = 0; i < VOLUME.auditoria; i++) {

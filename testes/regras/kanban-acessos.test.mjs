@@ -113,3 +113,15 @@ caso("supervisor recusa pedido do depto dele", true, () => como("sup").doc(`kanb
 caso("supervisor nao recusa pedido de outro depto", false, () => como("sup").doc(`kanban_acessos/pendcom${D}`).delete());
 caso("comum nao aprova ninguem", false, () => como("comum").doc(`kanban_acessos/pend${D}`).update(aprovar("MIGRACAO")));
 caso("supervisor ainda gerencia membro do depto", true, () => como("sup").doc(`kanban_acessos/comum${D}`).update({ departamentos: ["MIGRACAO"], atualizadoEm: FV.serverTimestamp() }));
+
+// Configuracao: contagens e leituras por departamento (o SDK dos testes nao
+// tem contagem; a consulta e a mesma, e a regra de leitura vale para as duas).
+caso("supervisor lista as tarefas de uma lista do departamento dele", true, () =>
+  como("sup").collection("kanban_cards").where("departamento", "==", "MIGRACAO").where("coluna", "==", "demanda").get());
+caso("supervisor nao lista as tarefas de outro departamento", false, () =>
+  como("sup").collection("kanban_cards").where("departamento", "==", "COMERCIAL").where("coluna", "==", "demanda").get());
+caso("supervisor nao lista todas as tarefas", false, () => como("sup").collection("kanban_cards").get());
+caso("admin lista as tarefas de um departamento", true, () =>
+  como("admin").collection("kanban_cards").where("departamento", "==", "COMERCIAL").get());
+caso("admin lista as tarefas sem e-mail de responsavel", true, () =>
+  como("admin").collection("kanban_cards").where("responsavelEmail", "==", "").get());

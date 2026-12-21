@@ -353,3 +353,10 @@ a.btn-ghost{text-decoration:none; display:inline-block;}
 
 /* os botoes de acao nao arrastam */
 .item-acoes{cursor:default;}
+
+/* Tarefas com responsavel sem e-mail (aviso para o admin) */
+.aviso-sem-email{
+  margin-top:12px; padding:10px 12px; border-radius:8px;
+  background:#fff7e0; border:1px solid #f0c36d; font-size:13px; color:#4a3b00;
+}
+.aviso-sem-email ul{margin:6px 0 0 18px; padding:0;}

@@ -14,7 +14,7 @@ const EDGE = ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C
 const PORTA = 8124;
 
 // [nome, pagina, usuario, cliques depois de abrir (seletores, separados por |)]
-export const TELAS = [
+const TELAS = [
   ["Quadro (supervisor)", "index.html", "sup"],
   ["Quadro (comum)", "index.html", "ana"],
   ["Configuração (admin)", "admin.html", "admin"],
@@ -43,7 +43,7 @@ window.confirm = () => true; window.alert = () => {};
 const P = new URLSearchParams(location.search);
 for (const [k, v] of Object.entries(JSON.parse(P.get("ls") || "{}"))) localStorage.setItem(k, v === "hoje" ? new Date().toLocaleDateString("sv") : v);
 setTimeout(() => (P.get("c") || "").split("|").filter(Boolean).forEach((s) => document.querySelector(s)?.click()), 1500);
-setTimeout(() => fetch("/fim/" + P.get("n"), { method: "POST", body: JSON.stringify({ leituras: window.__leituras || {}, escritas: (window.__escritas || []).length, erros: window.__erros || [], status: document.getElementById("statusLine")?.textContent || "" }) }), 3500);
+setTimeout(() => fetch("/fim/" + P.get("n"), { method: "POST", body: JSON.stringify({ leituras: window.__leituras || {}, escritas: (window.__escritas || []).length, erros: window.__erros || [], texto: document.body.innerText, status: document.getElementById("statusLine")?.textContent || "" }) }), 3500);
 </script>`;
 
 const servidor = http.createServer((req, res) => {
@@ -76,6 +76,11 @@ function abrir(i, [, pagina, u, cliques]) {
 }
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+// --so <trecho do nome>: mede so essas telas. --texto: mostra o texto da tela.
+const arg = (n) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] || "" : null; };
+const SO = arg("--so");
+if (SO) TELAS.splice(0, TELAS.length, ...TELAS.filter((t) => t[0].includes(SO)));
+
 async function medir() {
   if (!EDGE) throw new Error("Microsoft Edge nao encontrado.");
   await new Promise((r) => servidor.listen(PORTA, "127.0.0.1", r));
@@ -102,6 +107,7 @@ function tabela(lista) {
 const lista = await medir();
 const texto = tabela(lista);
 console.log(texto);
+if (process.argv.includes("--texto")) for (const r of lista) console.log(`\n### ${r.tela}\n${(r.texto || "").replace(/\n{2,}/g, "\n").slice(0, 4000)}`);
 const i = process.argv.indexOf("--gravar");
 if (i > 0) {
   const qual = process.argv[i + 1];

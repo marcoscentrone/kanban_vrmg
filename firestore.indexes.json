@@ -85,6 +85,20 @@
       ]
     },
     {
+      "collectionGroup": "kanban_cards",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "coluna",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "teste_kanban_cards",
       "queryScope": "COLLECTION",
       "fields": [
@@ -164,6 +178,20 @@
         },
         {
           "fieldPath": "situacao",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "teste_kanban_cards",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "coluna",
           "order": "ASCENDING"
         }
       ]
