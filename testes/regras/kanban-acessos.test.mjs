@@ -125,3 +125,21 @@ caso("admin lista as tarefas de um departamento", true, () =>
   como("admin").collection("kanban_cards").where("departamento", "==", "COMERCIAL").get());
 caso("admin lista as tarefas sem e-mail de responsavel", true, () =>
   como("admin").collection("kanban_cards").where("responsavelEmail", "==", "").get());
+
+// Relatorio e auditoria lidos por periodo (consultas das telas).
+const noventaDias = new Date(Date.now() - 90 * 86400000);
+caso("supervisor le as finalizadas do departamento dele dos ultimos 90 dias", true, () =>
+  como("sup").collection("cards_finalizados").where("departamento", "==", "MIGRACAO")
+    .where("arquivadoEm", ">=", noventaDias).orderBy("arquivadoEm", "desc").get());
+caso("comum le as finalizadas dele dos ultimos 90 dias", true, () =>
+  como("comum").collection("cards_finalizados").where("departamento", "==", "MIGRACAO").where("responsavelEmail", "==", "comum" + D)
+    .where("arquivadoEm", ">=", noventaDias).orderBy("arquivadoEm", "desc").get());
+caso("comum nao le as finalizadas de todos do departamento", false, () =>
+  como("comum").collection("cards_finalizados").where("departamento", "==", "MIGRACAO")
+    .where("arquivadoEm", ">=", noventaDias).orderBy("arquivadoEm", "desc").get());
+caso("comum le a auditoria dele num periodo", true, () =>
+  como("comum").collection("kanban_auditoria").where("responsavelEmail", "==", "comum" + D)
+    .where("em", ">=", noventaDias).orderBy("em", "desc").limit(100).get());
+caso("supervisor le a auditoria do departamento dele num periodo", true, () =>
+  como("sup").collection("kanban_auditoria").where("departamento", "in", ["MIGRACAO"])
+    .where("em", ">=", noventaDias).orderBy("em", "desc").limit(100).get());

@@ -4,8 +4,9 @@
    Lista kanban_auditoria em ordem decrescente de data. Cada linha e um fato:
    quem, quando, em qual tarefa, e o que mudou (de -> para).
 
-   Pagina so os ultimos LIMITE registros: a trilha cresce para sempre e nao faz
-   sentido trazer tudo para a tela.
+   Os LIMITE mais recentes chegam ao vivo; "Carregar mais" traz os anteriores,
+   de LIMITE em LIMITE. Com datas no filtro, a consulta vai ao servidor so com
+   aquele periodo (uma leitura, ate LIMITE_PERIODO registros).
    ========================================================================== */
 
 import { db, COLECAO_AUDITORIA, COLECAO_DEPARTAMENTOS } from "./firebase-config.js";
@@ -14,13 +15,19 @@ import { montarTopo } from "./topo.js";
 import { descrever } from "./auditoria.js";
 import { formatarDataISO } from "./cronograma.js";
 import {
-  collection, onSnapshot, query, orderBy, limit, where
+  collection, onSnapshot, query, orderBy, limit, where, getDocs, startAfter
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 
-const LIMITE = 500;
+const LIMITE = 100;
+const LIMITE_PERIODO = 1000;
 
 let usuario = null;
 let registros = [];
+let recentes = [];        // ao vivo
+let antigos = [];         // "Carregar mais"
+let cursor = null;        // ultimo documento carregado (para o proximo "Carregar mais")
+let acabou = false;       // nao ha registros mais antigos
+let periodo = null;       // registros do periodo do filtro de datas (null: sem datas)
 let departamentos = [];
 let conectado = false;
 
@@ -69,40 +76,10 @@ function escutar() {
   // Quem nao ve tudo le apenas a trilha dos departamentos que acompanha
   // (where departamento in ...), espelhando a regra do Firestore; admin e quem
   // ve tudo leem a colecao inteira. O 'in' aceita ate 30 valores.
-  const ref = collection(db, COLECAO_AUDITORIA);
-  let consulta;
-  if (!usuario || usuario.permissao.veTudo) {
-    // Admin / quem ve tudo: a trilha inteira.
-    consulta = query(ref, orderBy("em", "desc"), limit(LIMITE));
-  } else if (usuario.permissao.supervisor) {
-    // Supervisor: a trilha do(s) departamento(s) que ele supervisiona.
-    const deps = (usuario.permissao.departamentos || []).slice(0, 30);
-    consulta = deps.length
-      ? query(ref, where("departamento", "in", deps), orderBy("em", "desc"), limit(LIMITE))
-      : query(ref, orderBy("em", "desc"), limit(LIMITE));
-  } else {
-    // Usuario comum: so a trilha das tarefas em que ele e o responsavel.
-    consulta = query(ref, where("responsavelEmail", "==", usuario.email), orderBy("em", "desc"), limit(LIMITE));
-  }
-
-  onSnapshot(consulta, opcoes, (snap) => {
-    registros = snap.docs.map((d) => {
-      const dados = d.data({ serverTimestamps: "estimate" });
-      return {
-        id: d.id,
-        tarefaId: dados.tarefaId || "",
-        tarefaTitulo: dados.tarefaTitulo || "",
-        departamento: dados.departamento || "",
-        acao: dados.acao || "",
-        alvo: dados.alvo || "",
-        campo: dados.campo || "",
-        de: dados.de || "",
-        para: dados.para || "",
-        porEmail: dados.porEmail || "",
-        porNome: dados.porNome || dados.porEmail || "",
-        em: dados.em || null
-      };
-    });
+  onSnapshot(consulta([], [limit(LIMITE)]), opcoes, (snap) => {
+    recentes = snap.docs.map(registroDe);
+    if (!antigos.length) { cursor = snap.docs[snap.docs.length - 1] || null; acabou = snap.docs.length < LIMITE; }
+    juntar();
 
     if (!snap.metadata.fromCache) {
       conectado = true;
@@ -111,8 +88,6 @@ function escutar() {
       setLive(false, "sem conexão");
     }
 
-    montarFiltroQuem();
-    render();
   }, (erro) => {
     console.error("[auditoria] falha ao ler:", erro);
     setLive(false, erro.code === "permission-denied" ? "sem permissão" : "offline");
@@ -124,6 +99,88 @@ function escutar() {
       true
     );
   });
+}
+
+// A consulta de cada papel, espelhando a regra do Firestore. filtros vem antes
+// da ordenacao (periodo); depois, o cursor e o limite. O 'in' aceita ate 30.
+function consulta(filtros = [], depois = []) {
+  const ref = collection(db, COLECAO_AUDITORIA);
+  const base = [];
+  if (usuario && !usuario.permissao.veTudo) {
+    if (usuario.permissao.supervisor) {
+      // Supervisor: a trilha do(s) departamento(s) que ele supervisiona.
+      const deps = (usuario.permissao.departamentos || []).slice(0, 30);
+      if (deps.length) base.push(where("departamento", "in", deps));
+    } else {
+      // Usuario comum: so a trilha das tarefas em que ele e o responsavel.
+      base.push(where("responsavelEmail", "==", usuario.email));
+    }
+  }
+  return query(ref, ...base, ...filtros, orderBy("em", "desc"), ...depois);
+}
+
+function registroDe(d) {
+  const dados = d.data({ serverTimestamps: "estimate" });
+  return {
+    id: d.id,
+    tarefaId: dados.tarefaId || "",
+    tarefaTitulo: dados.tarefaTitulo || "",
+    departamento: dados.departamento || "",
+    acao: dados.acao || "",
+    alvo: dados.alvo || "",
+    campo: dados.campo || "",
+    de: dados.de || "",
+    para: dados.para || "",
+    porEmail: dados.porEmail || "",
+    porNome: dados.porNome || dados.porEmail || "",
+    em: dados.em || null
+  };
+}
+
+function juntar() {
+  if (periodo) registros = periodo;
+  else {
+    const vistos = new Set(recentes.map((r) => r.id));
+    registros = [...recentes, ...antigos.filter((r) => !vistos.has(r.id))];
+  }
+  montarFiltroQuem();
+  render();
+}
+
+async function carregarMais() {
+  const btn = $("carregarMais");
+  btn.disabled = true;
+  try {
+    const snap = await getDocs(consulta([], [startAfter(cursor), limit(LIMITE)]));
+    antigos = [...antigos, ...snap.docs.map(registroDe)];
+    if (snap.docs.length) cursor = snap.docs[snap.docs.length - 1];
+    acabou = snap.docs.length < LIMITE;
+    juntar();
+  } catch (e) {
+    console.error("[auditoria] carregar mais:", e);
+    setStatus("Não foi possível carregar os registros anteriores. Tente de novo.", true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Com datas no filtro: le do servidor so o periodo (uma vez por mudanca de data).
+async function carregarPeriodo() {
+  const de = $("filtroDe").value;
+  const ate = $("filtroAte").value;
+  if (!de && !ate) { periodo = null; juntar(); return; }
+  const filtros = [];
+  if (de) filtros.push(where("em", ">=", new Date(`${de}T00:00:00`)));
+  if (ate) filtros.push(where("em", "<=", new Date(`${ate}T23:59:59.999`)));
+  setStatus("Carregando o período…");
+  try {
+    const snap = await getDocs(consulta(filtros, [limit(LIMITE_PERIODO)]));
+    periodo = snap.docs.map(registroDe);
+    juntar();
+  } catch (e) {
+    console.error("[auditoria] periodo:", e);
+    setStatus(`Não foi possível ler o período (${e.code || e.message}).`, true);
+  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -213,9 +270,11 @@ function render() {
   const lista = filtrados();
   corpo.innerHTML = "";
 
+  const mais = $("carregarMais");
+  mais.style.display = !periodo && !acabou ? "" : "none";
   if (!lista.length) {
     corpo.innerHTML = '<tr><td colspan="4" class="vazio">Nenhuma alteração registrada neste recorte.</td></tr>';
-    setStatus(registros.length ? "Nenhum registro no filtro atual." : "Nenhuma alteração registrada ainda.");
+    setStatus((registros.length ? "Nenhum registro no filtro atual." : "Nenhuma alteração registrada ainda.") + alcance());
     return;
   }
 
@@ -249,10 +308,15 @@ function render() {
     corpo.appendChild(tr);
   });
 
-  setStatus(
-    `${lista.length} ${lista.length === 1 ? "registro" : "registros"}` +
-    (registros.length >= LIMITE ? ` · mostrando as ${LIMITE} alterações mais recentes` : "")
-  );
+  setStatus(`${lista.length} ${lista.length === 1 ? "registro" : "registros"}` + alcance());
+}
+
+// Ate onde a lista vai: o filtro so enxerga o que foi carregado.
+function alcance() {
+  if (periodo) return periodo.length >= LIMITE_PERIODO ? ` · só os ${LIMITE_PERIODO} mais recentes do período` : "";
+  if (acabou || !registros.length) return "";
+  const ultimo = registros[registros.length - 1];
+  return ` · carregados desde ${formatarDataISO(isoDoRegistro(ultimo)) || "—"} (use "Carregar mais" ou as datas para ver os anteriores)`;
 }
 
 // Para alteracao de campo, mostra "de -> para" em destaque; nos demais casos,
@@ -299,14 +363,17 @@ function exportarCsv() {
 
 /* -------------------------------------------------------------------------- */
 
-["filtroDep", "filtroQuem", "filtroAcao", "filtroDe", "filtroAte"].forEach((id) =>
+["filtroDep", "filtroQuem", "filtroAcao"].forEach((id) =>
   $(id).addEventListener("change", render)
 );
+["filtroDe", "filtroAte"].forEach((id) => $(id).addEventListener("change", carregarPeriodo));
+$("carregarMais").addEventListener("click", carregarMais);
 $("filtroBusca").addEventListener("input", render);
 $("limpar").addEventListener("click", () => {
   ["filtroDep", "filtroQuem", "filtroAcao", "filtroDe", "filtroAte", "filtroBusca"]
     .forEach((id) => { $(id).value = ""; });
-  render();
+  periodo = null;
+  juntar();
 });
 $("exportarCsv").addEventListener("click", exportarCsv);
 

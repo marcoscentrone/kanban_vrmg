@@ -99,6 +99,70 @@
       ]
     },
     {
+      "collectionGroup": "cards_finalizados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "arquivadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "cards_finalizados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "responsavelEmail",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "arquivadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "cards_cancelados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "arquivadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "cards_cancelados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "responsavelEmail",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "arquivadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "teste_kanban_cards",
       "queryScope": "COLLECTION",
       "fields": [
@@ -193,6 +257,70 @@
         {
           "fieldPath": "coluna",
           "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "teste_cards_finalizados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "arquivadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "teste_cards_finalizados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "responsavelEmail",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "arquivadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "teste_cards_cancelados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "arquivadoEm",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "teste_cards_cancelados",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "departamento",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "responsavelEmail",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "arquivadoEm",
+          "order": "DESCENDING"
         }
       ]
     }

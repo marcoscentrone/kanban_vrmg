@@ -21,6 +21,8 @@ const TELAS = [
   ["Configuração (supervisor)", "admin.html", "sup"],
   ["Relatório (supervisor)", "relatorio.html", "sup"],
   ["Auditoria (admin)", "auditoria.html", "admin"],
+  ["Auditoria, Carregar mais (admin)", "auditoria.html", "admin", "#carregarMais"],
+  ["Relatório, mais antigas (supervisor)", "relatorio.html", "sup", "#arquivoMais"],
   ["Projetos, início (comum)", "levantamento/index.html", "ana"],
   ["Configurações › Projetos (supervisor, 1ª vez no dia)", "levantamento/gestao.html", "sup"],
   ["Configurações › Projetos (supervisor, outras vezes)", "levantamento/gestao.html?ls=" + encodeURIComponent('{"lev-resumos-conferidos":"hoje"}'), "sup"],

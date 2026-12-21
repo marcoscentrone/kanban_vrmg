@@ -22,7 +22,7 @@ import {
   coresDasSubtarefas, diasAteOFim
 } from "./cronograma.js";
 import {
-  collection, onSnapshot, query, where, doc, writeBatch, serverTimestamp
+  collection, onSnapshot, query, where, doc, writeBatch, serverTimestamp, getDocs, orderBy
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { registrarRestauracao } from "./auditoria.js";
 
@@ -38,6 +38,11 @@ let unsubs = [];
 let depAssinado = null;
 // Tarefas por origem: ativas (quadro), finalizadas e canceladas (arquivo).
 const fontes = { ativa: [], finalizada: [], cancelada: [] };
+// O quadro chega ao vivo; o arquivo e lido uma vez, dos ultimos DIAS_ARQUIVO
+// dias, e "Carregar mais antigas" recua outros DIAS_ARQUIVO.
+const DIAS_ARQUIVO = 90;
+let arquivoDesde = null;     // Date: o arquivo carregado vai ate aqui para tras
+let leituraArquivo = 0;      // descarta leituras de um departamento anterior
 
 const $ = (id) => document.getElementById(id);
 
@@ -125,16 +130,52 @@ function mapCard(d, situacao) {
 
 // Consulta de uma colecao, respeitando o papel. Usuario comum so le as proprias
 // (no quadro, tambem as sem responsavel; no arquivo, so onde ele e o responsavel).
-function consultaDe(col) {
+function consultaDe(col, ...extra) {
   const dep = $("filtroDep").value;
   const ref = collection(db, col);
-  if (!soVeProprias()) return query(ref, where("departamento", "==", dep));
+  if (!soVeProprias()) return query(ref, where("departamento", "==", dep), ...extra);
   if (col === COLECAO_CARDS) {
     return query(ref, where("departamento", "==", dep),
-      where("responsavelEmail", "in", [usuario.email, ""]));
+      where("responsavelEmail", "in", [usuario.email, ""]), ...extra);
   }
   return query(ref, where("departamento", "==", dep),
-    where("responsavelEmail", "==", usuario.email));
+    where("responsavelEmail", "==", usuario.email), ...extra);
+}
+
+const ARQUIVO = [[COLECAO_FINALIZADOS, "finalizada"], [COLECAO_CANCELADOS, "cancelada"]];
+
+// Arquivo de [desde, ate): uma leitura por colecao, mais recentes primeiro.
+async function lerArquivo(desde, ate) {
+  const minha = ++leituraArquivo;
+  const filtros = [where("arquivadoEm", ">=", desde), ...(ate ? [where("arquivadoEm", "<", ate)] : []), orderBy("arquivadoEm", "desc")];
+  const btn = $("arquivoMais");
+  btn.disabled = true;
+  try {
+    const lidos = await Promise.all(ARQUIVO.map(([col, situacao]) =>
+      getDocs(consultaDe(col, ...filtros)).then((snap) => [situacao, snap.docs.map((d) => mapCard(d, situacao))])));
+    if (minha !== leituraArquivo) return;
+    for (const [situacao, lista] of lidos) fontes[situacao] = [...fontes[situacao], ...lista];
+    arquivoDesde = desde;
+    rebuildCards();
+  } catch (e) {
+    if (minha === leituraArquivo) erroDe("arquivo")(e);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function diasAntes(data, dias) {
+  return new Date(data.getTime() - dias * 86400000);
+}
+
+function arquivoMaisAntigo() {
+  if (arquivoDesde) lerArquivo(diasAntes(arquivoDesde, DIAS_ARQUIVO), arquivoDesde);
+}
+
+// Restaurar tira a tarefa do arquivo: some da lista sem ler de novo.
+function tirarDoArquivo(card) {
+  fontes[card.situacao] = fontes[card.situacao].filter((c) => c.id !== card.id);
+  rebuildCards();
 }
 
 function rebuildCards() {
@@ -153,23 +194,19 @@ function escutarCards() {
   if (!dep) { cards = []; render(); return; }
 
   const opcoes = { includeMetadataChanges: true };
-  [
-    [COLECAO_CARDS, "ativa"],
-    [COLECAO_FINALIZADOS, "finalizada"],
-    [COLECAO_CANCELADOS, "cancelada"]
-  ].forEach(([col, situacao]) => {
-    const u = onSnapshot(consultaDe(col), opcoes, (snap) => {
-      fontes[situacao] = snap.docs.map((d) => mapCard(d, situacao));
-      if (!snap.metadata.fromCache) {
-        conectado = true;
-        setLive(true, snap.metadata.hasPendingWrites ? "salvando…" : "ao vivo");
-      } else if (!conectado) {
-        setLive(false, "sem conexão");
-      }
-      rebuildCards();
-    }, erroDe(situacao === "ativa" ? "tarefas" : "arquivo"));
-    unsubs.push(u);
-  });
+  unsubs.push(onSnapshot(consultaDe(COLECAO_CARDS), opcoes, (snap) => {
+    fontes.ativa = snap.docs.map((d) => mapCard(d, "ativa"));
+    if (!snap.metadata.fromCache) {
+      conectado = true;
+      setLive(true, snap.metadata.hasPendingWrites ? "salvando…" : "ao vivo");
+    } else if (!conectado) {
+      setLive(false, "sem conexão");
+    }
+    rebuildCards();
+  }, erroDe("tarefas")));
+
+  arquivoDesde = null;
+  lerArquivo(diasAntes(new Date(), DIAS_ARQUIVO), null);
 }
 
 function erroDe(qual) {
@@ -365,6 +402,7 @@ async function restaurarCard(card) {
     });
     lote.delete(doc(db, colArquivo, card.id));
     await lote.commit();
+    tirarDoArquivo(card);
     registrarRestauracao(card, { email: usuario.email, nome: nomeDoEmail(usuario.email) });
     setStatus(`"${card.titulo}" voltou para o quadro.`);
   } catch (e) {
@@ -386,6 +424,7 @@ async function restaurarCardLigado(card, colArquivo, idFinal) {
       projetoId: card.levantamentoId, cardArquivado: card, colArquivo, colunaFinalId: idFinal,
       col: { cards: COLECAO_CARDS, finalizados: COLECAO_FINALIZADOS, cancelados: COLECAO_CANCELADOS }
     }));
+    tirarDoArquivo(card);
     registrarRestauracao(card, { email: usuario.email, nome: nomeDoEmail(usuario.email) });
     setStatus(`"${card.titulo}" voltou para o quadro e o projeto do Levantamento foi reaberto.`);
   } catch (e) {
@@ -417,7 +456,7 @@ function render() {
 
   if (!lista.length) {
     corpo.innerHTML = '<tr><td colspan="6" class="vazio">Nenhuma tarefa neste recorte.</td></tr>';
-    setStatus(`${dep.nome} — nenhuma tarefa encontrada.`);
+    setStatus(`${dep.nome} — nenhuma tarefa encontrada.${alcanceArquivo()}`);
     return;
   }
 
@@ -506,8 +545,18 @@ function render() {
 
   setStatus(
     `${dep.nome} — ${lista.length} ${lista.length === 1 ? "tarefa" : "tarefas"}` +
-    (totalEtapas ? ` · ${etapasFeitas}/${totalEtapas} etapas concluídas` : "")
+    (totalEtapas ? ` · ${etapasFeitas}/${totalEtapas} etapas concluídas` : "") +
+    alcanceArquivo()
   );
+}
+
+// O arquivo so tem o que foi carregado: a tela diz ate onde.
+function alcanceArquivo() {
+  $("arquivoMais").style.display = arquivoDesde ? "" : "none";
+  if (!arquivoDesde) return "";
+  const d = arquivoDesde;
+  const data = `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+  return ` · finalizadas e canceladas desde ${data}`;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -585,6 +634,7 @@ $("limparPeriodo").addEventListener("click", () => {
   render();
 });
 $("exportarCsv").addEventListener("click", exportarCsv);
+$("arquivoMais").addEventListener("click", arquivoMaisAntigo);
 
 protegerPagina().then((logado) => {
   usuario = logado;
