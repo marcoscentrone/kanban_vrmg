@@ -20,7 +20,8 @@ import { emLotes, marcarNoPadrao, nomeDeSistemaValido } from "./negocio.js";
 import { RAIZ, colecao } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const est = { podeGravar: false, sistemas: [], contagens: {}, catalogo: [], editando: null, antes: null, depois: null };
+const est = { podeGravar: false, sistemas: [], contagens: {}, catalogo: [], editando: null, antes: null, depois: null,
+  abertos: new Set() }; // itens com os subitens a mostra no modal
 
 const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 
@@ -55,18 +56,25 @@ async function carregar() {
 /* ---------------- Modal ---------------- */
 
 // Uma caixa por item e por subitem (subitem recuado). Existir no padrao = marcado.
-function linha(attrs, rotulo, marcado, sub) {
+// seta: "" no subitem; no item, o botao de abrir os subitens (ou um espaco do mesmo tamanho).
+function linha(attrs, rotulo, marcado, sub, seta = "", extra = "") {
   const travado = est.podeGravar ? "" : " disabled";
-  return `<tr${sub ? ` class="sub"` : ""}><td><label class="lev-check"><input type="checkbox" ${attrs}${marcado ? " checked" : ""}${travado}> ${escapeHtml(rotulo)}</label></td></tr>`;
+  return `<tr${sub ? ` class="sub"` : ""}><td><div class="lev-marcar-linha">${seta}<label class="lev-check"><input type="checkbox" ${attrs}${marcado ? " checked" : ""}${travado}> ${escapeHtml(rotulo)}</label>${extra}</div></td></tr>`;
 }
 
 function renderPadrao() {
   const p = est.depois;
-  $("sPadrao").innerHTML = est.catalogo.length ? est.catalogo.map((it) =>
-    linha(`data-item="${escapeHtml(it.id)}"`, it.descricao, p.itens.has(it.id), false) +
-    it.subitens.map((s) => linha(`data-item="${escapeHtml(it.id)}" data-sub="${escapeHtml(s.id)}"`,
-      s.descricao, p.subitens.has(s.id), true)).join("")
-  ).join("") : `<tr><td class="lev-vazio">Cadastre os itens em "Itens e Subitens" primeiro.</td></tr>`;
+  $("sPadrao").innerHTML = est.catalogo.length ? est.catalogo.map((it) => {
+    const aberto = est.abertos.has(it.id);
+    const seta = it.subitens.length
+      ? `<button type="button" class="lev-seta" data-abrir-item="${escapeHtml(it.id)}" title="Subitens">${aberto ? "▾" : "▸"}</button>`
+      : `<span class="lev-seta-vazia"></span>`;
+    const marcados = it.subitens.filter((s) => p.subitens.has(s.id)).length;
+    const conta = it.subitens.length ? `<small class="lev-conta">${marcados} de ${it.subitens.length} subitens</small>` : "";
+    return linha(`data-item="${escapeHtml(it.id)}"`, it.descricao, p.itens.has(it.id), false, seta, conta) +
+      (aberto ? it.subitens.map((s) => linha(`data-item="${escapeHtml(it.id)}" data-sub="${escapeHtml(s.id)}"`,
+        s.descricao, p.subitens.has(s.id), true)).join("") : "");
+  }).join("") : `<tr><td class="lev-vazio">Cadastre os itens em "Itens e Subitens" primeiro.</td></tr>`;
 }
 
 async function abrir(sistema) {
@@ -86,6 +94,7 @@ async function abrir(sistema) {
     return;
   }
   est.depois = { itens: new Set(est.antes.itens), subitens: new Map(est.antes.subitens) };
+  est.abertos = new Set();
   renderPadrao();
   $("overlaySistema").classList.add("show");
   if (est.podeGravar) $("sNome").focus();
@@ -94,6 +103,14 @@ async function abrir(sistema) {
 function fechar() {
   $("overlaySistema").classList.remove("show");
 }
+
+$("sPadrao").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-abrir-item]");
+  if (!b) return;
+  const id = b.dataset.abrirItem;
+  if (est.abertos.has(id)) est.abertos.delete(id); else est.abertos.add(id);
+  renderPadrao();
+});
 
 $("sPadrao").addEventListener("change", (ev) => {
   const c = ev.target;

@@ -122,6 +122,10 @@
 .lev-check{display:flex; gap:8px; align-items:center; font-size:13px;}
 .lev-check input{width:18px; height:18px; accent-color:var(--vr-orange);}
 .modal.modal-padrao{max-width:860px;}
+.lev-marcar-linha{display:flex; align-items:center; gap:4px;}
+.lev-seta-vazia{display:inline-block; width:22px;}
+.lev-marcar .lev-seta{width:22px; margin:0; padding:0;}
+.lev-conta{color:var(--vr-gray-dark); font-size:11px; margin-left:8px;}
 .lev-marcar tr.sub td{padding:2px 6px 2px 34px; font-size:11.5px; border-bottom:none;}
 .lev-marcar tr.sub .lev-check{font-size:11.5px; gap:6px;}
 .lev-marcar tr.sub .lev-check input{width:14px; height:14px;}
