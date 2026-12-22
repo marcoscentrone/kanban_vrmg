@@ -83,7 +83,19 @@
 .lev-tabela input[type=checkbox]{width:18px; height:18px; accent-color:var(--vr-orange);}
 .lev-tabela input.obs{width:100%; font-family:'Montserrat',sans-serif; font-size:12.5px; border:1.5px solid var(--vr-gray); border-radius:6px; padding:5px 7px;}
 .lev-tabela tr.pend td{background:#FFF7EF;}
-.lev-tabela tr.sub td:first-child{padding-left:28px; color:var(--vr-gray-dark);}
+/* Subitens: tabela menor dentro do item, com cabecalho proprio. (Nao usar a
+   classe "sub": em css/kanban.css ela e a caixa das subtarefas do card.) */
+.lev-tabela tr.lev-subcab th{
+  font-size:10px; padding:6px 6px 4px; border-bottom:1px solid var(--vr-gray-light);
+  background:var(--vr-surface); color:var(--vr-text);
+}
+.lev-tabela tr.lev-subcab th:first-child{padding-left:28px;}
+.lev-tabela tr.lev-subitem td{padding:4px 6px; font-size:12px; background:var(--vr-surface);}
+.lev-tabela tr.lev-subitem td:first-child{padding-left:28px; color:var(--vr-gray-dark);}
+.lev-tabela tr.lev-subitem select{font-size:12px; padding:3px 6px;}
+.lev-tabela tr.lev-subitem input[type=checkbox]{width:15px; height:15px;}
+.lev-tabela tr.lev-subitem input.obs{font-size:12px; padding:3px 6px;}
+.lev-tabela tr.lev-subitem.pend td{background:#FFF7EF;}
 .lev-tabela .na{color:var(--vr-gray); font-size:12px;}
 .lev-seta{color:var(--vr-orange); font-weight:700; margin-right:4px; cursor:pointer; background:none; border:none; font-size:13px;}
 

@@ -186,7 +186,7 @@ function celulas(r, { id, sub, itemId, temAtualizado }) {
     RESPOSTAS.map((o) => `<option value="${o.id}"${o.id === possui ? " selected" : ""}>${o.descricao === "NAO" ? "NÃO" : o.descricao}</option>`).join("") +
     `</select>`;
   return `<td>${sel}</td>${caixa("migrado")}${caixa("validado")}` +
-    (sub ? `<td class="na">—</td>` : temAtualizado ? caixa("atualizado") : `<td class="na">não se aplica</td>`) +
+    (sub ? `<td></td>` : temAtualizado ? caixa("atualizado") : `<td class="na">não se aplica</td>`) +
     `<td><input class="obs" data-campo="observacao" ${attrs} maxlength="5000" value="${escapeHtml(r ? r.observacao || "" : "")}"${travado}></td>`;
 }
 
@@ -215,11 +215,12 @@ function renderItens() {
     const pend = est.marcarPend && pendente(r, cat.temAtualizado !== false);
     let html = `<tr class="${pend ? "pend" : ""}"><td>${seta}${escapeHtml(cat.descricao)}</td>` +
       celulas(r, { id: itemId, temAtualizado: cat.temAtualizado !== false }) + `</tr>`;
-    if (aberto && (!r || r.possui !== RESP_NAO)) {
+    if (aberto && (!r || r.possui !== RESP_NAO) && subs.length) {
+      html += `<tr class="lev-subcab"><th>Subitem</th><th>Possui</th><th>Migrado</th><th>Validado</th><th></th><th>Observação</th></tr>`;
       html += subs.map(([subId, s]) => {
         const rs = est.subitens[subId];
         const pendSub = est.marcarPend && r && r.possui === RESP_SIM && pendente(rs, false);
-        return `<tr class="sub${pendSub ? " pend" : ""}"><td>${escapeHtml(s.descricao)}</td>` +
+        return `<tr class="lev-subitem${pendSub ? " pend" : ""}"><td>${escapeHtml(s.descricao)}</td>` +
           celulas(rs, { id: subId, sub: true, itemId }) + `</tr>`;
       }).join("");
     }
