@@ -275,9 +275,10 @@ Na hora de plugar o **Firebase Authentication** do portal, o único ponto a muda
 basta trocar pelo `displayName` do usuário logado e apertar as regras do
 Firestore para `request.auth != null`.
 
-## Levantamento (em construção)
+## Levantamento
 
-O sistema de Levantamento de migração está vindo para este mesmo projeto Firebase,
+O sistema de Levantamento de migração fica neste mesmo projeto Firebase (vai para a
+produção na efetivação de dezembro/2026, ver [docs/efetivacao.md](docs/efetivacao.md)),
 só para o departamento **MIGRACAO**. O desenho aprovado está em
 [docs/superpowers/specs/2026-12-16-levantamento-online-design.md](docs/superpowers/specs/2026-12-16-levantamento-online-design.md).
 
@@ -306,9 +307,10 @@ todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
   Publica regras, índices e o site `teste`; nunca o site de produção.
 - **Cadastros do teste:** `node ambiente-teste/copiar-cadastros.mjs` copia uma vez
   pessoas e departamentos para `teste_`.
-- **Efetivar** (quando aprovado): copiar `regras/desenvolvimento.rules` para
-  `regras/producao.rules`, publicar, e publicar o site de produção com
-  `firebase deploy --only hosting:producao`.
+- **Efetivar** (levar o teste para a produção): passo a passo em
+  [docs/efetivacao.md](docs/efetivacao.md). Scripts em `efetivacao/` (cópia de
+  segurança, cópia dos cadastros do Levantamento e `efetivar.mjs`, que faz o dia);
+  ensaio com os dados reais em `testes/efetivacao/ensaio.mjs`.
 - O site de produção só é publicado com `--only hosting:producao` (os dois sites
   são alvos separados em `.firebaserc`).
 

@@ -1,6 +1,6 @@
 // Ensaio geral da efetivacao, SO no emulador local (projeto demo-kanban; nada vai para a nuvem).
 // Carrega a copia da producao (Task 1), roda as mesmas tentativas com as regras de hoje
-// (regras/producao.rules) e com as novas (regras/desenvolvimento.rules) e compara.
+// (regras-no-ar.rules, salvo na copia) e com as que o dia publica (firestore.rules), e compara.
 // Rodar: ENSAIO_COPIA=<pasta da copia> node testes/emulador.mjs testes/efetivacao/ensaio.mjs
 // Grava <pasta>/ensaio.txt com as listas:
 //   (a) cards que a regra nova recusa na edicao minima da tela nova
@@ -137,8 +137,13 @@ test("ensaio geral da efetivação", { timeout: 15 * 60 * 1000 }, async () => {
 
   // ---- Roda tudo com as regras de hoje e com as novas ----
   const resultados = {}; // regras -> { tentativas: [..], leituras: Map("pessoa|caminho" -> bool) }
-  for (const [rotulo, arquivo] of [["hoje", "regras/producao.rules"], ["nova", "regras/desenvolvimento.rules"]]) {
-    const env = await initializeTestEnvironment({ projectId: "demo-kanban", firestore: { rules: fs.readFileSync(arquivo, "utf8") } });
+  // hoje = o que esta no ar quando a copia foi feita; nova = o que o efetivar.mjs publica.
+  const REGRAS = { hoje: fs.readFileSync(path.join(PASTA, "regras-no-ar.rules"), "utf8"), nova: fs.readFileSync("firestore.rules", "utf8") };
+  const normal = (t) => t.replace(/\r\n/g, "\n").trimEnd();
+  assert.notEqual(normal(REGRAS.hoje), normal(REGRAS.nova),
+    "as regras no ar já são iguais às novas: a comparação ficaria vazia (já efetivado? cópia de outra data?)");
+  for (const [rotulo, regras] of Object.entries(REGRAS)) {
+    const env = await initializeTestEnvironment({ projectId: "demo-kanban", firestore: { rules: regras } });
     await env.clearFirestore();
     const semear = (docs) => env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
