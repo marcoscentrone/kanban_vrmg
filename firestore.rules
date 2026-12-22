@@ -2161,11 +2161,18 @@ service cloud.firestore {
           && (!('atualizadoEm' in d) || d.atualizadoEm is timestamp);
       }
 
+      // possui pode ficar vazio (linha trazida do sistema, ainda nao respondida).
+      function possuiOk(d) {
+        return !('possui' in d) || d.possui in [1, 2, 3];
+      }
+
       function itemValido(d) {
-        return d.keys().hasAll(['projetoId', 'possui'])
-          && d.keys().hasOnly(['projetoId', 'possui', 'migrado', 'validado', 'atualizado', 'observacao'])
+        return d.keys().hasAll(['projetoId'])
+          && d.keys().hasOnly(['projetoId', 'descricao', 'temAtualizado', 'possui', 'migrado', 'validado', 'atualizado', 'observacao'])
           && d.projetoId == projetoId
-          && d.possui in [1, 2, 3]
+          && possuiOk(d)
+          && textoAte(d, 'descricao', 255)
+          && d.get('temAtualizado', true) is bool
           && d.get('migrado', false) is bool
           && d.get('validado', false) is bool
           && d.get('atualizado', false) is bool
@@ -2173,11 +2180,12 @@ service cloud.firestore {
       }
 
       function subitemValido(d) {
-        return d.keys().hasAll(['projetoId', 'itemId', 'possui'])
-          && d.keys().hasOnly(['projetoId', 'itemId', 'possui', 'migrado', 'validado', 'observacao'])
+        return d.keys().hasAll(['projetoId', 'itemId'])
+          && d.keys().hasOnly(['projetoId', 'itemId', 'descricao', 'possui', 'migrado', 'validado', 'observacao'])
           && d.projetoId == projetoId
           && d.itemId is string && d.itemId.size() >= 1 && d.itemId.size() <= 100
-          && d.possui in [1, 2, 3]
+          && possuiOk(d)
+          && textoAte(d, 'descricao', 255)
           && d.get('migrado', false) is bool
           && d.get('validado', false) is bool
           && textoAte(d, 'observacao', 5000);
@@ -2281,17 +2289,17 @@ service cloud.firestore {
       allow read: if entraNoLevantamento(meuAcessoLev());
       allow delete: if veTodosProjetos(meuAcessoLev());
       allow create, update: if veTodosProjetos(meuAcessoLev())
-        && request.resource.data.keys().hasOnly(['nome'])
-        && textoObrigatorio(request.resource.data, 'nome', 60);
+        && request.resource.data.keys().hasOnly(['nome', 'padrao'])
+        && textoObrigatorio(request.resource.data, 'nome', 60)
+        && request.resource.data.get('padrao', false) is bool;
 
+      // Lista de marcar: o documento existir = item marcado; desmarcar apaga.
       // id = id do item do catalogo.
       match /teste_padraoItens/{itemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
         allow delete: if veTodosProjetos(meuAcessoLev());
         allow create, update: if veTodosProjetos(meuAcessoLev())
-          && request.resource.data.keys().hasOnly(['possui', 'observacao'])
-          && request.resource.data.get('possui', 0) in [1, 2, 3]
-          && textoAte(request.resource.data, 'observacao', 5000);
+          && request.resource.data.keys().size() == 0;
       }
 
       // id = id do subitem do catalogo.
@@ -2299,10 +2307,8 @@ service cloud.firestore {
         allow read: if entraNoLevantamento(meuAcessoLev());
         allow delete: if veTodosProjetos(meuAcessoLev());
         allow create, update: if veTodosProjetos(meuAcessoLev())
-          && request.resource.data.keys().hasOnly(['itemId', 'possui', 'observacao'])
-          && textoObrigatorio(request.resource.data, 'itemId', 100)
-          && request.resource.data.get('possui', 0) in [1, 2, 3]
-          && textoAte(request.resource.data, 'observacao', 5000);
+          && request.resource.data.keys().hasOnly(['itemId'])
+          && textoObrigatorio(request.resource.data, 'itemId', 100);
       }
     }
 
@@ -2329,6 +2335,7 @@ service cloud.firestore {
         && request.resource.data.get('temAtualizado', true) is bool
         && textoAte(request.resource.data, 'observacao', 5000);
 
+      // "perguntar" fica aceito so pelos documentos antigos; a tela nao grava mais.
       match /teste_catalogoSubitens/{subitemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
         allow delete: if veTodosProjetos(meuAcessoLev());

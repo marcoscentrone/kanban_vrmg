@@ -101,8 +101,8 @@ caso("supervisor nao cria item do catalogo com tipo invalido", false, () => como
 caso("supervisor cria item do catalogo", true, () => como("sup").doc(`${R}/catalogoItens/9`).set({ descricao: "X", tipoItem: 2, observacao: "" }));
 caso("supervisor cria subitem do catalogo", true, () => como("sup").doc(`${R}/catalogoItens/7/catalogoSubitens/41`).set({ descricao: "Codigo de barras", perguntar: true }));
 caso("supervisor cria sistema", true, () => como("sup").doc(`${R}/sistemas/s1`).set({ nome: "SIAD" }));
-caso("supervisor cria padrao de item do sistema", true, () => como("sup").doc(`${R}/sistemas/s1/padraoItens/7`).set({ possui: 1, observacao: "" }));
-caso("supervisor cria padrao de subitem do sistema", true, () => como("sup").doc(`${R}/sistemas/s1/padraoSubitens/41`).set({ itemId: "7", possui: 2, observacao: "" }));
+caso("supervisor cria padrao de item do sistema", true, () => como("sup").doc(`${R}/sistemas/s1/padraoItens/7`).set({}));
+caso("supervisor cria padrao de subitem do sistema", true, () => como("sup").doc(`${R}/sistemas/s1/padraoSubitens/41`).set({ itemId: "7" }));
 caso("supervisor apaga tipo de projeto", true, () => como("sup").doc(`${R}/tiposProjeto/1`).delete());
 caso("ana nao apaga tipo de projeto", false, () => como("ana").doc(`${R}/tiposProjeto/1`).delete());
 

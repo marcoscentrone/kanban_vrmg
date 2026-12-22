@@ -242,9 +242,11 @@ const itemCat = (nome) => aplicarOps(como(nome), opsSalvarItemCatalogo({
 caso("sup grava item do catalogo com subitem", true, () => itemCat("sup"));
 caso("ana grava item do catalogo", false, () => itemCat("ana"));
 
-const sistema = (nome) => aplicarOps(como(nome), opsSalvarSistema({
-  sistemaId: "sx", nome: "Sistema X", antes: { itens: {}, subitens: {} },
-  depois: { itens: { 7: { possui: 1, observacao: "" } }, subitens: { c1: { itemId: "7", possui: 2, observacao: "" } } }
-}));
+// Formato novo (lista de marcar). A Task 3 troca por opsSalvarSistema.
+const sistema = (nome) => aplicarOps(como(nome), [
+  { tipo: "set", caminho: `${R}/sistemas/sx`, dados: { nome: "Sistema X", padrao: false } },
+  { tipo: "set", caminho: `${R}/sistemas/sx/padraoItens/7`, dados: {} },
+  { tipo: "set", caminho: `${R}/sistemas/sx/padraoSubitens/c1`, dados: { itemId: "7" } }
+]);
 caso("sup grava sistema com o padrao", true, () => sistema("sup"));
 caso("ana grava sistema", false, () => sistema("ana"));

@@ -4,7 +4,7 @@ Resumo de `regras/desenvolvimento.rules`. Mudou a regra, confira a tabela e atua
 
 Desde a efetivação de 22/12/2026, `regras/producao.rules` é igual a `desenvolvimento.rules`: esta tabela vale também para a produção (kanbanvr.web.app), depois de publicada.
 
-Assinatura das regras: `063f0a15b308`
+Assinatura das regras: `0882957291cc`
 
 ## Papéis
 
@@ -40,9 +40,9 @@ Travas que valem para todos, menos o dono do sistema:
 | Informação | Ver | Criar | Editar | Excluir |
 |---|---|---|---|---|
 | **Projetos** `projetos` | O responsável e a supervisão. | Quem entra, para si. Supervisão: para qualquer pessoa da MIGRACAO ou sem responsável. | O responsável e a supervisão. Liberar e trocar o responsável: só a supervisão, ou o colega que aceitou o pedido. Ninguém muda criador, data de cadastro e origem. | Supervisão, e só os que aguardam liberação. |
-| **Itens, subitens, atividades e senha do banco** (dentro do projeto) | Quem vê o projeto. | Quem edita o projeto. | Quem edita o projeto. | Quem edita o projeto. |
+| **Itens, subitens, atividades e senha do banco** (dentro do projeto; a lista de itens é do projeto, trazida do sistema, e o "possui" pode ficar vazio) | Quem vê o projeto. | Quem edita o projeto. | Quem edita o projeto. | Quem edita o projeto. |
 | **Resumo por CNPJ** `resumosCnpj` | Quem entra. | Quem entra, sempre igual ao projeto. | Quem entra, sempre igual ao projeto. | Quem entra, se o projeto não existe mais. |
-| **Sistemas e padrões** `sistemas` | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
+| **Sistemas e padrões** `sistemas` (o padrão é uma lista de marcar; um sistema pode ser o "padrão para sistema novo") | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
 | **Itens e subitens do catálogo** `catalogoItens` | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
 | **Catálogo pronto** `catalogoPronto` (o catálogo inteiro num documento, regravado ao salvar um item) | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
 | **Tipos de projeto** `tiposProjeto` | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
