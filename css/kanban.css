@@ -798,3 +798,11 @@ a.btn-ghost{text-decoration:none; display:inline-block;}
   font-size:10px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase;
   color:var(--vr-white); background:var(--vr-orange); padding:2px 7px; border-radius:4px;
 }
+
+/* Faixa no topo das telas das Configuracoes (mesmo formato da faixa do
+   ambiente de teste, em cinza escuro para nao confundir com ela). */
+.faixa-config{
+  background:var(--vr-gray-dark); color:var(--vr-white);
+  font:600 13px 'Montserrat',system-ui,sans-serif; letter-spacing:.04em;
+  text-align:center; padding:4px 8px;
+}
