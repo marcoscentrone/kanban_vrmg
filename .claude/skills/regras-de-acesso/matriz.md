@@ -2,6 +2,8 @@
 
 Resumo de `regras/desenvolvimento.rules`. Mudou a regra, confira a tabela e atualize a assinatura.
 
+Desde a efetivação de 22/12/2026, `regras/producao.rules` é igual a `desenvolvimento.rules`: esta tabela vale também para a produção (kanbanvr.web.app), depois de publicada.
+
 Assinatura das regras: `063f0a15b308`
 
 ## Papéis
