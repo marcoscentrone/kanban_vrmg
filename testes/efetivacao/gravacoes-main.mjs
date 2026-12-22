@@ -197,3 +197,30 @@ export function gravacoesDoDepartamento({ departamentoId, nome, cardIds, vinculo
     } },
   ];
 }
+
+// main:levantamento/js/operacoes.js opsSalvarSistema (padrao com possui e observacao)
+// e opsSalvarItemCatalogo (subitem com perguntar), gravados pela tela de cadastro.
+// Ids proprios do ensaio: nao mexem nos sistemas e itens de verdade.
+export function gravacoesDoLevantamento() {
+  const R = "levantamento/dados";
+  return [
+    { nome: "salvar sistema (padrão com possui)", recusaAprovada: "padrão do sistema virou lista de marcar (aprovado em 22/12/2026)",
+      preparar: { [`${R}/sistemas/ensaio-sis`]: null, [`${R}/sistemas/ensaio-sis/padraoItens/ensaio-i`]: null,
+        [`${R}/sistemas/ensaio-sis/padraoSubitens/ensaio-s`]: null },
+      fazer: async (db) => {
+        const b = db.batch();
+        b.set(db.doc(`${R}/sistemas/ensaio-sis`), { nome: "ENSAIO" });
+        b.set(db.doc(`${R}/sistemas/ensaio-sis/padraoItens/ensaio-i`), { possui: 1, observacao: "" });
+        b.set(db.doc(`${R}/sistemas/ensaio-sis/padraoSubitens/ensaio-s`), { itemId: "ensaio-i", possui: 2, observacao: "" });
+        await b.commit();
+      } },
+    { nome: "salvar item do catálogo (subitem com perguntar)", recusaAprovada: "",
+      preparar: { [`${R}/catalogoItens/ensaio-i`]: null, [`${R}/catalogoItens/ensaio-i/catalogoSubitens/ensaio-s`]: null },
+      fazer: async (db) => {
+        const b = db.batch();
+        b.set(db.doc(`${R}/catalogoItens/ensaio-i`), { descricao: "ENSAIO", tipoItem: 1, temAtualizado: true, observacao: "" });
+        b.set(db.doc(`${R}/catalogoItens/ensaio-i/catalogoSubitens/ensaio-s`), { descricao: "ENSAIO SUB", perguntar: true });
+        await b.commit();
+      } },
+  ];
+}

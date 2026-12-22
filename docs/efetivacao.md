@@ -1,61 +1,65 @@
-# Efetivação: levar o branch `levantamento` à produção
+# Efetivação: levar um branch à produção
 
-Só com a aprovação do Marcos, e quem roda os passos que gravam é o Marcos. Nada na
-produção é apagado: cards, quadros, pessoas, finalizadas, canceladas e auditoria
-ficam como estão. Do teste vão só os **cadastros do Levantamento** (itens, subitens,
-catálogo pronto, sistemas e padrões); projetos de teste ficam no teste.
+Só com a aprovação do Marcos, e quem roda os passos que gravam é o Marcos. Cards,
+quadros, pessoas, finalizadas, canceladas e auditoria ficam como estão.
 
-Plano completo: [superpowers/plans/2026-12-22-efetivacao.md](superpowers/plans/2026-12-22-efetivacao.md).
+Efetivações:
+
+- **22/12/2026, `levantamento`** (feita): regras e índices do Levantamento e cópia dos
+  cadastros do teste (`copiar-cadastros-levantamento.mjs`). Plano:
+  [superpowers/plans/2026-12-22-efetivacao.md](superpowers/plans/2026-12-22-efetivacao.md).
+- **`itens-por-sistema`** (a fazer): regras novas da lista do projeto e dos sistemas, e
+  conversão do padrão dos sistemas para a lista de marcar
+  (`converter-sistemas.mjs`: SIM vira marcado; NÃO e VERIFICAR saem). Plano:
+  [superpowers/plans/2026-12-22-itens-por-sistema.md](superpowers/plans/2026-12-22-itens-por-sistema.md).
 
 ## Por que nesta ordem
 
-O site de teste publica regras, índices e site juntos; a produção não. A ordem
-**regras → índices prontos → site** evita telas quebradas no meio do caminho:
+A produção não publica regras, índices e site juntos. A ordem
+**regras → índices prontos → dados → site** evita telas quebradas no meio do caminho:
 
-- Se o site sair antes das regras, o catálogo cai na leitura item por item (mais
-  lento, mas funciona) e a transferência de tarefa é recusada.
-- Se sair antes dos índices, estas consultas falham com `failed-precondition` até o
-  índice ficar pronto: Relatório (finalizadas e canceladas por período), lista de
-  projetos de quem vê só os próprios, Auditoria (período e "Carregar mais" de
-  supervisor e comum), Configuração (contagem de tarefas por departamento).
-- O código antigo (quem estiver com a página aberta) continua funcionando com as
-  regras novas: o ensaio prova isso com os dados reais.
+- Se o site sair antes das regras, as gravações novas (linha do projeto sem "possui",
+  sistema como lista de marcar) são recusadas.
+- Se sair antes dos índices, consultas novas falham com `failed-precondition` até o
+  índice ficar pronto.
+- Quem estiver com a página antiga aberta continua trabalhando com as regras novas;
+  o ensaio prova isso com os dados reais. Exceção aprovada (itens-por-sistema): salvar
+  um sistema na tela antiga de Sistemas é recusado até dar F5.
 
 ## Antes do dia
 
-1. `node efetivacao/copia-seguranca.mjs` — cópia de segurança (só lê). Fica em
+1. Com o OK do Marcos: copiar `regras/desenvolvimento.rules` por cima de
+   `regras/producao.rules`, rodar `node ambiente-teste/gerar.mjs` e fazer o commit no
+   branch. A partir daí o `npm run publicar:teste` para de propósito até o passo 2.2.
+2. `node efetivacao/copia-seguranca.mjs` — cópia de segurança (só lê). Fica em
    `C:\Users\<usuário>\kanban-copias\AAAA-MM-DD-HHmm\`, fora do repositório.
-2. Ensaio no emulador local (cerca de 1 minuto). No PowerShell:
+3. Ensaio no emulador local (cerca de 1 minuto). No PowerShell:
    `$env:ENSAIO_COPIA='<essa pasta>'; node testes/emulador.mjs testes/efetivacao/ensaio.mjs`
-   (no Git Bash: `ENSAIO_COPIA=<essa pasta> node testes/emulador.mjs testes/efetivacao/ensaio.mjs`). As listas **(a)** e **(b)** de
-   `ensaio.txt` têm de estar vazias; se não estiverem, **não efetivar**.
-3. `node efetivacao/copiar-cadastros-levantamento.mjs` — mostra o que será copiado
-   (só lê) e confere que a produção está vazia nesses destinos.
-4. Pull Request `levantamento` → `main` revisado e aprovado (ainda sem merge).
+   (no Git Bash: `ENSAIO_COPIA=<essa pasta> node testes/emulador.mjs testes/efetivacao/ensaio.mjs`).
+   As listas **(a)** e **(b)** de `ensaio.txt` têm de estar vazias; se não estiverem,
+   **não efetivar**. As "recusas já aprovadas" não bloqueiam.
+4. `node efetivacao/converter-sistemas.mjs` — mostra o que a conversão vai mudar (só lê).
+5. Pull Request do branch → `main` revisado e aprovado (ainda sem merge).
 
 Horário: de pouco uso, combinado com o Marcos.
 
 ## No dia (Marcos)
 
 1. `firebase login --reauth`.
-2. No branch `levantamento`: `node efetivacao/efetivar.mjs`. Ele faz, pedindo **SIM**
+2. No branch do pedido: `node efetivacao/efetivar.mjs`. Ele faz, pedindo **SIM**
    antes de cada passo que grava:
    1. cópia de segurança nova (só lê);
    2. publica as regras (`firestore:rules`);
    3. publica os índices **sem apagar nenhum** (sem `--force`) e espera, consultando
       a cada 30 s, até todos ficarem prontos;
-   4. copia os cadastros do Levantamento (só cria; para se já existir algo).
+   4. converte o padrão dos sistemas (só mexe no que existe; rodar de novo não faz nada).
 3. Merge do Pull Request no GitHub.
 4. Na `main` atualizada: `firebase deploy --project kanbanvr --only hosting:producao`.
 5. Conferência com o Marcos e mais uma pessoa da MIGRACAO: Quadro com as mesmas
-   tarefas de antes; editar e mover um card; Relatório e Auditoria antigos;
-   Configuração (contagens); Projetos (lista vazia); criar um projeto de verdade;
-   Itens e Subitens e Sistemas com os cadastros copiados.
+   tarefas de antes; editar e mover um card; Itens e Subitens (excluir só num item de
+   teste); Sistemas (as caixas marcadas são os SIM de antes; marcar o "Padrão para
+   sistema novo"); num projeto, escolher o sistema e ver os itens chegarem.
 6. Aviso para todos: "Atualizamos o Kanban. Dê F5 (ou feche e abra a aba)."
-
-Entre o commit das regras de produção no repositório e o passo 2.2, o
-`npm run publicar:teste` para de propósito (o repositório está à frente do que está
-no ar). Depois do passo 2.2 ele volta ao normal.
 
 ## Se algo der errado
 
@@ -65,4 +69,5 @@ no ar). Depois do passo 2.2 ele volta ao normal.
   `firestore.rules`, rodar `firebase deploy --project kanbanvr --only firestore:rules`
   e depois `git checkout -- firestore.rules`.
 - **Índices:** podem ficar; não atrapalham o site antigo.
-- **Dados:** não precisam voltar (nada foi apagado). Os cadastros copiados podem ficar.
+- **Padrão dos sistemas:** o de antes está no `producao.json` da cópia de segurança
+  (`levantamento/dados/sistemas/*/padraoItens` e `padraoSubitens`).

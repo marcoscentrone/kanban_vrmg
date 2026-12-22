@@ -15,7 +15,7 @@ import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
 import { gravacoesDoCard, gravacaoCriar, gravacaoRestaurar, gravacoesDeAdmin, gravacoesDePedido,
-  gravacoesDeCadastro, gravacoesDoDepartamento, cardComoAMainLe } from "./gravacoes-main.mjs";
+  gravacoesDeCadastro, gravacoesDoDepartamento, gravacoesDoLevantamento, cardComoAMainLe } from "./gravacoes-main.mjs";
 
 const PASTA = process.env.ENSAIO_COPIA;
 const PARALELO = 24;
@@ -156,12 +156,21 @@ test("ensaio geral da efetivação", { timeout: 15 * 60 * 1000 }, async () => {
     }
   }
 
+  // Cadastros do Levantamento (tela antiga aberta): cada pessoa tenta; so a supervisao grava.
+  for (const q of pessoas) {
+    for (const g of gravacoesDoLevantamento()) {
+      tentativas.push({ lista: "b", chave: "levantamento", quem: q, nome: g.nome, preparar: g.preparar, fazer: g.fazer,
+        recusaAprovada: g.recusaAprovada });
+    }
+  }
+
   // ---- Trava: cada gravação da main entra pelo menos uma vez ----
   const COBERTURA = ["avançar etapa", "mover de lista", "pegar para mim", "salvar o modal", "finalizar", "cancelar",
     "auditoria: registrar alteração", "auditoria: registrar etapa", "criar tarefa", "restaurar de cards_finalizados",
     "restaurar de cards_cancelados", "aprovar pedido", "salvar acesso (formulário)", "cadastrar acesso novo",
     "remover acesso", "criar departamento", "renomear departamento", "excluir departamento", "salvar listas",
-    "salvar etapas-padrão", "pedir acesso (primeiro login)", "trocar o pedido de acesso"];
+    "salvar etapas-padrão", "pedir acesso (primeiro login)", "trocar o pedido de acesso",
+    "salvar sistema (padrão com possui)", "salvar item do catálogo (subitem com perguntar)"];
   const semTentativa = COBERTURA.filter((n) => !tentativas.some((t) => t.nome.startsWith(n)));
   assert.deepEqual(semTentativa, [], "gravações da main sem nenhuma tentativa no ensaio");
 
