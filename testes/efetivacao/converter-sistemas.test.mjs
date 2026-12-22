@@ -17,6 +17,7 @@ test("padrao de item: SIM vira marcado; NAO e VERIFICAR saem", () => {
 
 test("padrao de subitem: SIM fica so com o itemId; o resto sai", () => {
   const r = converterPadrao([
+    { caminho: `${S}/padraoItens/i1`, dados: {} },
     { caminho: `${S}/padraoSubitens/a`, dados: { itemId: "i1", possui: 1, observacao: "" } },
     { caminho: `${S}/padraoSubitens/b`, dados: { itemId: "i1", possui: 3, observacao: "" } }
   ]);
@@ -51,4 +52,18 @@ test("o script so grava com --gravar e so dentro de levantamento/dados/sistemas"
   assert.match(fonte, /process\.argv\.includes\("--gravar"\)/);
   assert.doesNotMatch(fonte, /teste_/);
   assert.doesNotMatch(fonte, /exists:\s*false/);
+});
+
+test("subitem SIM de item que nao fica marcado tambem sai (o item nao volta como SIM)", () => {
+  const r = converterPadrao([
+    { caminho: `${S}/padraoItens/i1`, dados: { possui: 2, observacao: "" } },
+    { caminho: `${S}/padraoSubitens/a`, dados: { itemId: "i1", possui: 1, observacao: "" } },
+    { caminho: `${S}/padraoSubitens/b`, dados: { itemId: "i9", possui: 1, observacao: "" } },
+    { caminho: `${S}/padraoItens/i2`, dados: {} },
+    { caminho: `${S}/padraoSubitens/c`, dados: { itemId: "i2", possui: 1, observacao: "" } },
+    { caminho: "levantamento/dados/sistemas/s2/padraoSubitens/d", dados: { itemId: "i2", possui: 1 } }
+  ]);
+  assert.deepEqual(r.gravar, [{ caminho: `${S}/padraoSubitens/c`, dados: { itemId: "i2" } }]);
+  assert.deepEqual(r.apagar.sort(), [`${S}/padraoItens/i1`, `${S}/padraoSubitens/a`, `${S}/padraoSubitens/b`,
+    "levantamento/dados/sistemas/s2/padraoSubitens/d"].sort());
 });

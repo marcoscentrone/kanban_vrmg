@@ -14,17 +14,31 @@ const SIM = 1;
 const PADRAO = new RegExp(`^${SISTEMAS}/[^/]+/(padraoItens|padraoSubitens)/[^/]+$`);
 
 // docs: [{ caminho, dados }] do padrao dos sistemas -> { gravar: [{ caminho, dados }], apagar: [caminho] }
+// Subitem so fica marcado se o item dele (no mesmo sistema) ficar marcado; senao, ao
+// escolher o sistema, o subitem traria o item de volta como SIM.
 export function converterPadrao(docs) {
   const gravar = [], apagar = [];
-  for (const { caminho, dados } of docs) {
+  const lidos = docs.map(({ caminho, dados }) => {
     const m = caminho.match(PADRAO);
     if (!m) throw new Error(`fora do padrão dos sistemas: ${caminho}`);
-    const novo = m[1] === "padraoItens" ? {} : { itemId: dados.itemId };
+    const ehItem = m[1] === "padraoItens";
+    const novo = ehItem ? {} : { itemId: dados.itemId };
     const chaves = Object.keys(dados);
     const jaConvertido = chaves.length === Object.keys(novo).length && chaves.every((k) => k in novo);
-    if (jaConvertido) continue;
-    if (dados.possui === SIM && (m[1] === "padraoItens" || typeof dados.itemId === "string")) gravar.push({ caminho, dados: novo });
-    else apagar.push(caminho);
+    const sistema = caminho.split("/").slice(0, 4).join("/");
+    return { caminho, dados, ehItem, novo, jaConvertido, sistema, id: caminho.split("/").pop() };
+  });
+  const itensMarcados = new Set();
+  for (const d of lidos.filter((x) => x.ehItem)) {
+    if (d.jaConvertido) itensMarcados.add(`${d.sistema}|${d.id}`);
+    else if (d.dados.possui === SIM) { itensMarcados.add(`${d.sistema}|${d.id}`); gravar.push({ caminho: d.caminho, dados: d.novo }); }
+    else apagar.push(d.caminho);
+  }
+  for (const d of lidos.filter((x) => !x.ehItem)) {
+    const itemFica = typeof d.dados.itemId === "string" && itensMarcados.has(`${d.sistema}|${d.dados.itemId}`);
+    if (itemFica && d.jaConvertido) continue;
+    if (itemFica && d.dados.possui === SIM) gravar.push({ caminho: d.caminho, dados: d.novo });
+    else apagar.push(d.caminho);
   }
   return { gravar, apagar };
 }
@@ -53,7 +67,7 @@ async function principal() {
   const r = converterPadrao(docs);
   console.log(`Sistemas: ${sistemas.length}; documentos de padrão: ${docs.length}.`);
   console.log(`  ${String(r.gravar.length).padStart(5)}  ficam marcados (eram SIM)`);
-  console.log(`  ${String(r.apagar.length).padStart(5)}  saem (eram NÃO ou VERIFICAR)`);
+  console.log(`  ${String(r.apagar.length).padStart(5)}  saem (eram NÃO ou VERIFICAR, ou subitem de item que sai)`);
   console.log(`  ${String(docs.length - r.gravar.length - r.apagar.length).padStart(5)}  já estavam no formato novo`);
   for (const c of r.apagar) console.log(`     sai: ${c.slice(SISTEMAS.length + 1)}`);
   console.log("\nConversão conferida.");

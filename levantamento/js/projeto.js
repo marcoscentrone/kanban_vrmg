@@ -28,7 +28,7 @@ import { executarOps } from "./executar.js";
 import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
-  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar
+  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar, oferecerTrazer
 } from "./negocio.js";
 import {
   RAIZ, colecao, caminhoSenha, DEPARTAMENTO, normalizarCnpj, validarCnpj,
@@ -248,6 +248,8 @@ function barraDeItens() {
   const temLista = Object.keys(est.itens).length > 0;
   const incluir = fora.length ? `<select id="incluirSel"><option value="">Incluir item…</option>${fora.map((id) =>
     `<option value="${escapeHtml(id)}"${est.incluir && est.incluir.itemId === id ? " selected" : ""}>${escapeHtml(est.catalogo[id].descricao)}</option>`).join("")}</select>` : "";
+  const trazer = editavel() && oferecerTrazer({ sistemaId: est.projeto.sistemaId, itens: est.itens, catalogo: est.catalogo })
+    ? `<button class="btn-primary btn-sm" type="button" id="trazerBtn">Trazer os itens do sistema</button>` : "";
   const virar = est.supervisor && temLista
     ? `<button class="btn-ghost btn-sm" type="button" id="virarSistemaBtn">Virar sistema novo</button>` : "";
   let caixa = "";
@@ -261,7 +263,7 @@ function barraDeItens() {
     est.incluir = null;
   }
   const texto = temLista ? "Marque o que o cliente possui e o andamento de cada item." : SEM_ITENS;
-  return `<div class="lev-resumo"><span>${texto}</span>${incluir}${virar}</div>${caixa}`;
+  return `<div class="lev-resumo"><span>${texto}</span>${trazer}${incluir}${virar}</div>${caixa}`;
 }
 
 function renderItens() {
@@ -320,6 +322,17 @@ async function trazerDoSistema(sistemaId) {
   await gravarLista(listaDoSistema({
     catalogo: est.catalogo, padrao, ehPadrao: !!sistema.padrao, itensAtuais: est.itens, subitensAtuais: est.subitens
   }));
+}
+
+async function trazerManual(botao) {
+  botao.disabled = true;
+  try {
+    await trazerDoSistema(est.projeto.sistemaId);
+  } catch (e) {
+    erroDaLista(e, "trazer os itens do sistema");
+  } finally {
+    botao.disabled = false;
+  }
 }
 
 // "Incluir item" e "+ subitem": entram com o possui vazio.
@@ -424,6 +437,7 @@ $("abaItens").addEventListener("click", (ev) => {
   if (ev.target.id === "incluirBtn") incluirItem(ev.target);
   else if (ev.target.id === "incluirCancelar") { est.incluir = null; renderItens(); }
   else if (ev.target.id === "virarSistemaBtn") virarSistemaNovo(ev.target);
+  else if (ev.target.id === "trazerBtn") trazerManual(ev.target);
 });
 $("abaItens").addEventListener("focusout", () => {
   setTimeout(() => { if (est.itensAdiados) renderItens(); }, 0);

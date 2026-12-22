@@ -319,3 +319,13 @@ test("marcarNoPadrao: desmarcar subitem deixa o item marcado", () => {
   assert.deepEqual([...p.itens], ["i1"]);
   assert.deepEqual([...p.subitens], []);
 });
+
+import { oferecerTrazer } from "../../levantamento/js/negocio.js";
+
+test("oferecerTrazer: projeto com sistema e sem linha ativa", () => {
+  const cat = { i1: { descricao: "A", subitens: {} } };
+  assert.equal(oferecerTrazer({ sistemaId: "s1", itens: {}, catalogo: cat }), true);
+  assert.equal(oferecerTrazer({ sistemaId: "s1", itens: { zz: {} }, catalogo: cat }), true); // so linha excluida
+  assert.equal(oferecerTrazer({ sistemaId: "s1", itens: { i1: {} }, catalogo: cat }), false);
+  assert.equal(oferecerTrazer({ sistemaId: "", itens: {}, catalogo: cat }), false);
+});

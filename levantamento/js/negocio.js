@@ -66,6 +66,12 @@ export function listaDoSistema({ catalogo, padrao, ehPadrao, itensAtuais, subite
   return { itens, subitens };
 }
 
+// Botao "Trazer os itens do sistema": projeto com sistema e nenhuma linha ativa
+// (sistema escolhido pela tela antiga, gravacao que parou no meio, catalogo que nao carregou).
+export function oferecerTrazer({ sistemaId, itens, catalogo }) {
+  return !!sistemaId && !Object.keys(itens || {}).some((id) => linhaAtiva(id, null, catalogo));
+}
+
 // "Virar sistema novo": subitem migrado (e ativo) entra; item ativo entra se
 // estiver migrado ou tiver algum subitem migrado.
 export function sistemaDoProjeto({ itens, subitens, catalogo }) {
