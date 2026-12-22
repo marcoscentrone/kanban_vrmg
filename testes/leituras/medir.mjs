@@ -28,9 +28,9 @@ const TELAS = [
   ["Configurações › Projetos (supervisor, 1ª vez no dia)", "levantamento/gestao.html", "sup"],
   ["Configurações › Projetos (supervisor, outras vezes)", "levantamento/gestao.html?ls=" + encodeURIComponent('{"lev-resumos-conferidos":"hoje"}'), "sup"],
   ["Projeto, aberto (supervisor)", "levantamento/projeto.html?id=pr6", "sup"],
-  ["Projeto, aba Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "[data-aba=itens]"],
+  ["Projeto, aba Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "[data-aba=itens]", "Virar sistema novo"],
   // Finalizar sem abrir a aba Itens: as pendencias dos itens tem de aparecer.
-  ["Projeto, Finalizar sem abrir Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "#finalizarBtn", "ITEM 00 › SUB 0: falta migrar"],
+  ["Projeto, Finalizar sem abrir Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "#finalizarBtn", "ITEM 00: falta migrar, validar, atualizar"],
   ["Sistemas (supervisor)", "levantamento/sistemas.html", "sup"],
   ["Itens e Subitens (supervisor)", "levantamento/itens.html", "sup"]
 ];

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  pendenciasFinalizacao, itemPreenchido, aplicarPadraoSistema, montarCard, emLotes,
+  pendenciasFinalizacao, montarCard, emLotes,
   listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar
 } from "../../levantamento/js/negocio.js";
 import {
@@ -201,36 +201,6 @@ test("podeTirar", () => {
   assert.equal(podeTirar("i1", { i1: { atualizado: true } }, {}), false);
   assert.equal(podeTirar("i1", { i1: {} }, { s1: { itemId: "i1", validado: true } }), false);
   assert.equal(podeTirar("i1", { i1: {} }, { s1: { itemId: "outro", possui: SIM } }), true);
-});
-
-test("itemPreenchido", () => {
-  assert.equal(itemPreenchido({ possui: 2, migrado: false, validado: false, atualizado: false, observacao: "" }, 2), false);
-  assert.equal(itemPreenchido({ possui: 1, migrado: false, validado: false, atualizado: false, observacao: "" }, 2), true);
-  assert.equal(itemPreenchido({ possui: 2, migrado: true, validado: false, atualizado: false, observacao: "" }, 2), true);
-  assert.equal(itemPreenchido({ possui: 2, migrado: false, validado: false, atualizado: false, observacao: "x" }, 2), true);
-});
-
-const vazio = (possui) => ({ possui, migrado: false, validado: false, atualizado: false, observacao: "" });
-
-test("aplicarPadraoSistema: primeira vez cria todos do padrao", () => {
-  const r = aplicarPadraoSistema({ itensAtuais: {}, padraoAnterior: {}, padraoNovo: { produtos: { possui: SIM }, clientes: { possui: NAO } } });
-  assert.deepEqual(r, { produtos: vazio(SIM), clientes: vazio(NAO) });
-});
-
-test("aplicarPadraoSistema: nao mexe nos ja preenchidos", () => {
-  const r = aplicarPadraoSistema({
-    itensAtuais: { produtos: { ...vazio(SIM), migrado: true }, clientes: vazio(NAO) },
-    padraoAnterior: { produtos: { possui: SIM }, clientes: { possui: NAO } },
-    padraoNovo: { produtos: { possui: NAO }, clientes: { possui: SIM } }
-  });
-  assert.deepEqual(r, { clientes: vazio(SIM) });
-});
-
-test("aplicarPadraoSistema aplicado duas vezes dá o mesmo resultado", () => {
-  const args = { itensAtuais: {}, padraoAnterior: {}, padraoNovo: { produtos: { possui: SIM } } };
-  const r1 = aplicarPadraoSistema(args);
-  const r2 = aplicarPadraoSistema({ itensAtuais: r1, padraoAnterior: {}, padraoNovo: args.padraoNovo });
-  assert.deepEqual({ ...r1, ...r2 }, r1);
 });
 
 const AGORA = { agora: true };

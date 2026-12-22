@@ -126,28 +126,6 @@ function faltando(r, cobraAtualizado) {
   return falta;
 }
 
-// Item ja mexido por alguem: possui diferente do padrao, caixa marcada ou observacao.
-export function itemPreenchido(registro, possuiPadraoAnterior) {
-  if (!registro) return false;
-  return registro.possui !== possuiPadraoAnterior
-    || !!registro.migrado || !!registro.validado || !!registro.atualizado
-    || !!(registro.observacao && String(registro.observacao).trim());
-}
-
-// Itens a gravar ao informar/trocar o sistema: so os ainda nao preenchidos
-// recebem o "possui" do padrao novo. Idempotente (id = id do catalogo).
-export function aplicarPadraoSistema({ itensAtuais, padraoAnterior, padraoNovo }) {
-  const gravar = {};
-  for (const [itemId, padrao] of Object.entries(padraoNovo || {})) {
-    const atual = (itensAtuais || {})[itemId];
-    const anterior = (padraoAnterior || {})[itemId]?.possui;
-    if (atual && itemPreenchido(atual, anterior ?? atual.possui)) continue;
-    if (atual && atual.possui === padrao.possui) continue;
-    gravar[itemId] = { possui: padrao.possui, migrado: false, validado: false, atualizado: false, observacao: "" };
-  }
-  return gravar;
-}
-
 // Card do Kanban ligado ao projeto (mesmos campos que o quadro grava).
 export function montarCard({ projetoId, razaoSocial, responsavel, dataInicio, dataPrevista, departamento, criadoPor, AGORA }) {
   return {

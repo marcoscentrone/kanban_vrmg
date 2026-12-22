@@ -172,20 +172,6 @@ test("salvar card ligado trocando responsavel: card uma vez + projeto, no mesmo 
   });
 });
 
-import { opsItensDoPadrao } from "../../levantamento/js/operacoes.js";
-
-test("itens do padrao: item leva projetoId; subitem sem atualizado e com itemId", () => {
-  const ops = opsItensDoPadrao({
-    projetoId: "p1",
-    itens: { i1: { possui: 1, migrado: false, validado: false, atualizado: false, observacao: "" } },
-    subitens: { s1: { itemId: "i1", possui: 2, migrado: false, validado: false, atualizado: false, observacao: "" } }
-  });
-  assert.deepEqual(ops, [
-    { tipo: "set", caminho: `${P}/p1/itens/i1`, dados: { projetoId: "p1", possui: 1, migrado: false, validado: false, atualizado: false, observacao: "" } },
-    { tipo: "set", caminho: `${P}/p1/subitens/s1`, dados: { projetoId: "p1", itemId: "i1", possui: 2, migrado: false, validado: false, observacao: "" } }
-  ]);
-});
-
 import { opsMarcarItem } from "../../levantamento/js/operacoes.js";
 
 test("marcar item existente: update so do campo", () => {

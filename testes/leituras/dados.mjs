@@ -62,8 +62,8 @@ export function gerarDados() {
     if (situacao === 2) db[`cards_finalizados/${kid}`] = card(i, { departamento: "MIGRACAO", responsavelEmail: dono, levantamentoId: id });
     if (situacao === 3) db[`cards_cancelados/${kid}`] = card(i, { departamento: "MIGRACAO", responsavelEmail: dono, levantamentoId: id });
     if (situacao) {
-      for (let j = 0; j < VOLUME.catalogoItens; j++) db[`${PROJ}/${id}/itens/i${j}`] = { projetoId: id, possui: 1, migrado: false, validado: false, atualizado: false };
-      for (let j = 0; j < VOLUME.catalogoSubitens; j++) db[`${PROJ}/${id}/subitens/s${j}`] = { projetoId: id, itemId: `i${j}`, possui: 1, migrado: false, validado: false };
+      for (let j = 0; j < VOLUME.catalogoItens; j++) db[`${PROJ}/${id}/itens/i${j}`] = { projetoId: id, descricao: `ITEM ${String(j).padStart(2, "0")}`, temAtualizado: true, possui: 1, migrado: false, validado: false, atualizado: false };
+      for (let j = 0; j < VOLUME.catalogoSubitens; j++) db[`${PROJ}/${id}/subitens/s${j}`] = { projetoId: id, itemId: `i${j}`, descricao: `SUB ${j}`, possui: 1, migrado: false, validado: false };
     }
     db[`${R}/resumosCnpj/${id}`] = { cnpj: db[`${PROJ}/${id}`].cnpj, razaoSocial: `CLIENTE ${i}`, responsavelNome: dono ? pessoas[i % 2] : "", situacao };
   }
