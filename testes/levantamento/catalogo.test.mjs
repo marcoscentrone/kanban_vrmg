@@ -1,12 +1,12 @@
 // Catalogo de itens num documento so (levantamento/js/catalogo.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catalogoComoMapa, ordenarCatalogo, opsCatalogoPronto, comItem, CAMINHO_CATALOGO_PRONTO } from "../../levantamento/js/catalogo.js";
+import { catalogoComoMapa, ordenarCatalogo, opsCatalogoPronto, comItem, semItem, CAMINHO_CATALOGO_PRONTO } from "../../levantamento/js/catalogo.js";
 import { AGORA } from "../../levantamento/js/operacoes.js";
 
 const lista = [
   { id: "b", descricao: "Produtos", tipoItem: 1, temAtualizado: true, observacao: "", subitens: [
-    { id: "s2", descricao: "Peso", perguntar: false }, { id: "s1", descricao: "Codigo", perguntar: true }] },
+    { id: "s2", descricao: "Peso" }, { id: "s1", descricao: "Codigo" }] },
   { id: "a", descricao: "Clientes", tipoItem: 2, temAtualizado: false, observacao: "x", subitens: [] }
 ];
 
@@ -32,7 +32,7 @@ test("documento pronto: lista ordenada e data do servidor", () => {
   assert.deepEqual(Object.keys(op.dados).sort(), ["atualizadoEm", "itens"]);
   assert.equal(op.dados.atualizadoEm, AGORA);
   assert.deepEqual(op.dados.itens.map((i) => i.id), ["a", "b"]);
-  assert.deepEqual(op.dados.itens[1].subitens[0], { id: "s1", descricao: "Codigo", perguntar: true });
+  assert.deepEqual(op.dados.itens[1].subitens[0], { id: "s1", descricao: "Codigo" });
 });
 
 test("item salvo entra no catalogo: substitui pelo id ou acrescenta", () => {
@@ -40,6 +40,12 @@ test("item salvo entra no catalogo: substitui pelo id ou acrescenta", () => {
   assert.deepEqual(comItem(lista, novo).map((i) => i.descricao), ["Produtos", "Clientes 2"]);
   assert.deepEqual(comItem(lista, { ...novo, id: "c" }).map((i) => i.id), ["b", "a", "c"]);
   assert.equal(lista[1].descricao, "Clientes");
+});
+
+test("item excluido sai do catalogo pronto, sem mudar a lista recebida", () => {
+  assert.deepEqual(semItem(lista, "b").map((i) => i.id), ["a"]);
+  assert.deepEqual(semItem(lista, "zz").map((i) => i.id), ["b", "a"]);
+  assert.equal(lista.length, 2);
 });
 
 // Revisao final I3: sem o documento pronto, ou sem permissao para le-lo (regra

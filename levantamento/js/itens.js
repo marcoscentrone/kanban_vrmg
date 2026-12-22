@@ -3,7 +3,7 @@
    --------------------------------------------------------------------------
    Catalogo de itens que o cliente pode ter (e os subitens de cada um).
    Quem entra no Levantamento ve; so supervisor de MIGRACAO e admin gravam.
-   Nada e apagado: os projetos guardam as marcacoes pelo id do item/subitem.
+   Excluir tira do catalogo; nos projetos que ja usam, a linha fica inativa.
    ========================================================================== */
 
 import { db } from "../../js/firebase-config.js";
@@ -11,13 +11,14 @@ import { doc, collection } from "https://www.gstatic.com/firebasejs/12.19.0/fire
 import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
 import { montarTopo } from "../../js/topo.js";
 import { lerCatalogoPronto, lerCatalogoItemPorItem, veTodosProjetos, entraNoLevantamento } from "./dados.js";
-import { opsSalvarItemCatalogo } from "./operacoes.js";
-import { opsCatalogoPronto, comItem } from "./catalogo.js";
+import { opsSalvarItemCatalogo, opsExcluirItemCatalogo } from "./operacoes.js";
+import { opsCatalogoPronto, comItem, semItem } from "./catalogo.js";
 import { executarOps } from "./executar.js";
 import { RAIZ, colecao, caminhoCatalogoItem, TIPOS_ITEM } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const est = { podeGravar: false, itens: [], editando: null, subs: [] };
+const est = { podeGravar: false, itens: [], editando: null, subs: [], excluidos: [] };
+const AVISO_INATIVO = "Nos projetos que já usam, ele fica inativo.";
 
 const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 
@@ -55,13 +56,15 @@ async function carregar() {
 function renderSubs() {
   $("iSubitens").innerHTML = est.subs.length ? est.subs.map((s, i) => `<div class="lev-cad-sub">
       <input type="text" data-i="${i}" data-campo="descricao" maxlength="255" value="${escapeHtml(s.descricao)}" placeholder="Descrição do subitem">
-      <label><input type="checkbox" data-i="${i}" data-campo="perguntar"${s.perguntar ? " checked" : ""}> Perguntar ao cliente</label>
+      <button type="button" class="sub-remover" data-excluir-sub="${i}" title="Excluir subitem">&times;</button>
     </div>`).join("") : `<p class="lev-vazio">Nenhum subitem.</p>`;
 }
 
 function abrir(item) {
   est.editando = item || null;
-  est.subs = item ? item.subitens.map((s) => ({ ...s })) : [];
+  est.subs = item ? item.subitens.map((s) => ({ id: s.id, descricao: s.descricao })) : [];
+  est.excluidos = [];
+  $("excluirItem").style.display = item ? "" : "none";
   $("tituloItem").textContent = item ? "Editar item" : "Novo item";
   $("iDescricao").value = item ? item.descricao : "";
   $("iTipo").innerHTML = TIPOS_ITEM.map((t) =>
@@ -81,13 +84,24 @@ function fechar() {
 $("iSubitens").addEventListener("input", (ev) => {
   const i = ev.target.dataset.i;
   if (i == null) return;
-  const s = est.subs[Number(i)];
-  if (ev.target.dataset.campo === "perguntar") s.perguntar = ev.target.checked;
-  else s.descricao = ev.target.value;
+  est.subs[Number(i)].descricao = ev.target.value;
+});
+
+// Subitem salvo pede confirmacao e so sai do catalogo ao salvar; novo so sai da lista.
+$("iSubitens").addEventListener("click", (ev) => {
+  const b = ev.target.closest("[data-excluir-sub]");
+  if (!b) return;
+  const s = est.subs[Number(b.dataset.excluirSub)];
+  if (s.id) {
+    if (!confirm(`Excluir o subitem "${s.descricao}"? ${AVISO_INATIVO}`)) return;
+    est.excluidos.push(s.id);
+  }
+  est.subs.splice(Number(b.dataset.excluirSub), 1);
+  renderSubs();
 });
 
 $("addSub").addEventListener("click", () => {
-  est.subs.push({ id: null, descricao: "", perguntar: false });
+  est.subs.push({ id: null, descricao: "" });
   renderSubs();
   const campos = $("iSubitens").querySelectorAll("input[type=text]");
   campos[campos.length - 1].focus();
@@ -128,9 +142,9 @@ async function salvar() {
     // O documento pronto sai do catalogo como esta agora no servidor (outra
     // pessoa pode ter salvo um item depois que esta tela abriu).
     const atual = await lerCatalogoItemPorItem(db);
-    const item = { id: itemId, ...dados, subitens: subitens.map((s) => ({ id: s.id, descricao: s.descricao, perguntar: !!s.perguntar })) };
+    const item = { id: itemId, ...dados, subitens: subitens.map((s) => ({ id: s.id, descricao: s.descricao })) };
     await executarOps(db, [ // um lote: item, subitens e o documento pronto juntos
-      ...opsSalvarItemCatalogo({ itemId, dados, subitens }),
+      ...opsSalvarItemCatalogo({ itemId, dados, subitens, excluidos: est.excluidos }),
       ...opsCatalogoPronto(comItem(atual, item))
     ]);
     fechar();
@@ -145,6 +159,33 @@ async function salvar() {
   }
 }
 
+async function excluirItem() {
+  const item = est.editando;
+  if (!item || !confirm(`Excluir o item "${item.descricao}"? ${AVISO_INATIVO}`)) return;
+  const erro = $("erroItem");
+  erro.textContent = "";
+  const btn = $("excluirItem");
+  btn.disabled = true;
+  try {
+    const atual = await lerCatalogoItemPorItem(db);
+    const doServidor = atual.find((x) => x.id === item.id);
+    const subitemIds = (doServidor || item).subitens.map((s) => s.id);
+    await executarOps(db, [ // um lote: subitens, item e o documento pronto juntos
+      ...opsExcluirItemCatalogo({ itemId: item.id, subitemIds }),
+      ...opsCatalogoPronto(semItem(atual, item.id))
+    ]);
+    fechar();
+    await carregar();
+  } catch (e) {
+    console.error("[levantamento] falha ao excluir item:", e);
+    erro.textContent = e.code === "permission-denied"
+      ? "Você não tem permissão para alterar o cadastro."
+      : "Erro ao excluir. Verifique a conexão e tente novamente.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 $("corpo").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-editar]");
   if (b) abrir(est.itens.find((x) => x.id === b.dataset.editar));
@@ -152,6 +193,7 @@ $("corpo").addEventListener("click", (ev) => {
 $("novoBtn").addEventListener("click", () => abrir(null));
 $("fecharItem").addEventListener("click", fechar);
 $("salvarItem").addEventListener("click", salvar);
+$("excluirItem").addEventListener("click", excluirItem);
 document.addEventListener("keydown", (ev) => {
   if (ev.key === "Escape" && $("overlayItem").classList.contains("show")) fechar();
 });

@@ -37,11 +37,11 @@ export function gerarDados() {
   const R = "levantamento/dados";
   for (let i = 0; i < VOLUME.catalogoItens; i++) {
     db[`${R}/catalogoItens/i${i}`] = { descricao: `ITEM ${String(i).padStart(2, "0")}`, tipoItem: 1, temAtualizado: true, observacao: "" };
-    if (i < VOLUME.catalogoSubitens) db[`${R}/catalogoItens/i${i}/catalogoSubitens/s${i}`] = { descricao: `SUB ${i}`, perguntar: false };
+    if (i < VOLUME.catalogoSubitens) db[`${R}/catalogoItens/i${i}/catalogoSubitens/s${i}`] = { descricao: `SUB ${i}` };
   }
   db[`${R}/catalogoPronto/atual`] = { atualizadoEm: dia(0), itens: Array.from({ length: VOLUME.catalogoItens }, (_, i) => ({
     id: `i${i}`, descricao: `ITEM ${String(i).padStart(2, "0")}`, tipoItem: 1, temAtualizado: true, observacao: "",
-    subitens: i < VOLUME.catalogoSubitens ? [{ id: `s${i}`, descricao: `SUB ${i}`, perguntar: false }] : []
+    subitens: i < VOLUME.catalogoSubitens ? [{ id: `s${i}`, descricao: `SUB ${i}` }] : []
   })) };
   for (let s = 0; s < VOLUME.sistemas; s++) {
     db[`${R}/sistemas/sis${s}`] = { nome: `SISTEMA ${s}` };

@@ -8,7 +8,7 @@ export const CAMINHO_CATALOGO_PRONTO = `${RAIZ}/${colecao("catalogoPronto")}/atu
 
 const porNome = (a, b) => a.descricao.localeCompare(b.descricao, "pt-BR");
 
-// [{ id, descricao, tipoItem, temAtualizado, observacao, subitens: [{ id, descricao, perguntar }] }]
+// [{ id, descricao, tipoItem, temAtualizado, observacao, subitens: [{ id, descricao }] }]
 export function ordenarCatalogo(lista) {
   return lista.map((i) => ({ ...i, subitens: [...i.subitens].sort(porNome) })).sort(porNome);
 }
@@ -30,6 +30,11 @@ export function opsCatalogoPronto(lista) {
 // Catalogo com o item salvo: troca o de mesmo id ou acrescenta no fim.
 export function comItem(lista, item) {
   return lista.some((i) => i.id === item.id) ? lista.map((i) => (i.id === item.id ? item : i)) : [...lista, item];
+}
+
+// Catalogo sem o item excluido.
+export function semItem(lista, itemId) {
+  return lista.filter((i) => i.id !== itemId);
 }
 
 // Le o documento pronto; sem ele (null) ou sem permissao (regra R1 ainda nao

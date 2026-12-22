@@ -171,7 +171,7 @@ export async function contarPadraoDoSistema(db, sistemaId) {
 }
 
 // Catalogo com todos os campos, por descricao:
-//   [{ id, descricao, tipoItem, temAtualizado, observacao, subitens: [{ id, descricao, perguntar }] }]
+//   [{ id, descricao, tipoItem, temAtualizado, observacao, subitens: [{ id, descricao }] }]
 // Vem do documento pronto (1 leitura); sem ele, item por item.
 export async function lerCatalogoCompleto(db) {
   return lerComReserva(() => lerCatalogoPronto(db), () => lerCatalogoItemPorItem(db));
@@ -197,7 +197,7 @@ export async function lerCatalogoItemPorItem(db) {
       tipoItem: x.tipoItem || 1,
       temAtualizado: x.temAtualizado !== false,
       observacao: x.observacao || "",
-      subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "", perguntar: !!s.data().perguntar }))
+      subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "" }))
     };
   }));
   return ordenarCatalogo(lista);
