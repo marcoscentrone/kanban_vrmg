@@ -9,8 +9,9 @@ import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_
 import {
   opsCriarProjeto, opsLiberar, opsEditarProjeto, opsFinalizar, opsCancelar,
   opsReabrir, opsTrocarResponsavelCard, opsExcluirCadastrado, opsSalvarCardLigado,
-  opsMarcarItem, opsSalvarItemCatalogo, opsSalvarSistema
+  opsMarcarItem, opsSalvarItemCatalogo, opsSalvarSistema, opsExcluirItemCatalogo, opsListaDoProjeto, opsTirarDoProjeto
 } from "../../levantamento/js/operacoes.js";
+import { listaDoSistema } from "../../levantamento/js/negocio.js";
 
 const R = "levantamento/dados";
 const PROJ = `${R}/projetos`;
@@ -242,11 +243,36 @@ const itemCat = (nome) => aplicarOps(como(nome), opsSalvarItemCatalogo({
 caso("sup grava item do catalogo com subitem", true, () => itemCat("sup"));
 caso("ana grava item do catalogo", false, () => itemCat("ana"));
 
-// Formato novo (lista de marcar). A Task 3 troca por opsSalvarSistema.
-const sistema = (nome) => aplicarOps(como(nome), [
-  { tipo: "set", caminho: `${R}/sistemas/sx`, dados: { nome: "Sistema X", padrao: false } },
-  { tipo: "set", caminho: `${R}/sistemas/sx/padraoItens/7`, dados: {} },
-  { tipo: "set", caminho: `${R}/sistemas/sx/padraoSubitens/c1`, dados: { itemId: "7" } }
-]);
+const sistema = (nome) => aplicarOps(como(nome), opsSalvarSistema({
+  sistemaId: "sx", nome: "Sistema X", padrao: false,
+  antes: { itens: new Set(), subitens: new Map() },
+  depois: { itens: new Set(["7"]), subitens: new Map([["c1", "7"]]) }
+}));
 caso("sup grava sistema com o padrao", true, () => sistema("sup"));
 caso("ana grava sistema", false, () => sistema("ana"));
+caso("sup desmarca item e subitem do sistema", true, async () => {
+  await sistema("sup");
+  return aplicarOps(como("sup"), opsSalvarSistema({
+    sistemaId: "sx", nome: "Sistema X", padrao: true,
+    antes: { itens: new Set(["7"]), subitens: new Map([["c1", "7"]]) },
+    depois: { itens: new Set(), subitens: new Map() }
+  }));
+});
+caso("sup exclui item do catalogo com subitem", true, async () => {
+  await itemCat("sup");
+  return aplicarOps(como("sup"), opsExcluirItemCatalogo({ itemId: "8", subitemIds: ["c1"] }));
+});
+caso("ana exclui item do catalogo", false, () => aplicarOps(como("ana"), opsExcluirItemCatalogo({ itemId: "8", subitemIds: [] })));
+
+const CAT_LISTA = { 7: { descricao: "PRODUTOS", temAtualizado: true, subitens: { c1: { descricao: "EAN" }, c2: { descricao: "PESO" } } } };
+const lista = (nome, ehPadrao) => aplicarOps(como(nome), opsListaDoProjeto({ projetoId: "p1", ...listaDoSistema({
+  catalogo: CAT_LISTA, padrao: { itens: new Set(["7"]), subitens: new Map([["c1", "7"], ["c2", "7"]]) },
+  ehPadrao, itensAtuais: {}, subitensAtuais: {}
+}) }));
+caso("ana (responsavel) grava a lista do sistema migrado no projeto", true, () => lista("ana", false));
+caso("ana grava a lista do sistema padrao (possui vazio)", true, () => lista("ana", true));
+caso("beto grava a lista no projeto da ana", false, () => lista("beto", false));
+caso("ana tira do projeto item que ninguem mexeu", true, async () => {
+  await lista("ana", true);
+  return aplicarOps(como("ana"), opsTirarDoProjeto({ projetoId: "p1", itemId: "7", subitemIds: ["c1", "c2"] }));
+});

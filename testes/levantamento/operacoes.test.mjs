@@ -209,38 +209,71 @@ test("marcar item novo sem possui: erro (a tela pede o possui antes)", () => {
   assert.throws(() => opsMarcarItem({ projetoId: "p1", id: "i1", atual: null, campo: "migrado", valor: true }));
 });
 
-import { opsSalvarItemCatalogo, opsSalvarSistema } from "../../levantamento/js/operacoes.js";
+import { opsSalvarItemCatalogo, opsSalvarSistema, opsExcluirItemCatalogo, opsListaDoProjeto, opsTirarDoProjeto } from "../../levantamento/js/operacoes.js";
 const D = "levantamento/dados";
 
-test("item do catalogo: grava o item e cada subitem", () => {
+test("item do catalogo: grava o item e cada subitem (so a descricao); excluido apaga", () => {
   const ops = opsSalvarItemCatalogo({
     itemId: "i1",
     dados: { descricao: "Produtos", tipoItem: 1, temAtualizado: false, observacao: "" },
-    subitens: [{ id: "s1", descricao: "Balanca", perguntar: true }]
+    subitens: [{ id: "s1", descricao: "Balanca", perguntar: true }],
+    excluidos: ["s9"]
   });
   assert.deepEqual(ops, [
     { tipo: "set", caminho: `${D}/catalogoItens/i1`, dados: { descricao: "Produtos", tipoItem: 1, temAtualizado: false, observacao: "" } },
-    { tipo: "set", caminho: `${D}/catalogoItens/i1/catalogoSubitens/s1`, dados: { descricao: "Balanca", perguntar: true } }
+    { tipo: "set", caminho: `${D}/catalogoItens/i1/catalogoSubitens/s1`, dados: { descricao: "Balanca" } },
+    { tipo: "delete", caminho: `${D}/catalogoItens/i1/catalogoSubitens/s9` }
   ]);
 });
 
-test("sistema: grava o nome e so o padrao que mudou; possui vazio apaga", () => {
+test("excluir item do catalogo: apaga os subitens e o item", () => {
+  assert.deepEqual(opsExcluirItemCatalogo({ itemId: "i1", subitemIds: ["s1", "s2"] }), [
+    { tipo: "delete", caminho: `${D}/catalogoItens/i1/catalogoSubitens/s1` },
+    { tipo: "delete", caminho: `${D}/catalogoItens/i1/catalogoSubitens/s2` },
+    { tipo: "delete", caminho: `${D}/catalogoItens/i1` }
+  ]);
+});
+
+test("lista do projeto: grava cada linha com projetoId e descricao", () => {
+  const ops = opsListaDoProjeto({
+    projetoId: "p1",
+    itens: { i1: { descricao: "PRODUTOS", temAtualizado: true, migrado: false, validado: false, atualizado: false, observacao: "" } },
+    subitens: { s1: { itemId: "i1", descricao: "EAN", possui: 1, migrado: false, validado: false, observacao: "" } }
+  });
+  assert.deepEqual(ops, [
+    { tipo: "set", caminho: `${P}/p1/itens/i1`, dados: { projetoId: "p1", descricao: "PRODUTOS", temAtualizado: true, migrado: false, validado: false, atualizado: false, observacao: "" } },
+    { tipo: "set", caminho: `${P}/p1/subitens/s1`, dados: { projetoId: "p1", itemId: "i1", descricao: "EAN", possui: 1, migrado: false, validado: false, observacao: "" } }
+  ]);
+});
+
+test("tirar do projeto: apaga o item e os subitens dele", () => {
+  assert.deepEqual(opsTirarDoProjeto({ projetoId: "p1", itemId: "i1", subitemIds: ["s1"] }), [
+    { tipo: "delete", caminho: `${P}/p1/subitens/s1` },
+    { tipo: "delete", caminho: `${P}/p1/itens/i1` }
+  ]);
+});
+
+test("sistema: grava nome e marca de padrao; marca o novo e apaga o desmarcado", () => {
   const ops = opsSalvarSistema({
     sistemaId: "x",
     nome: "Sistema X",
-    antes: {
-      itens: { i1: { possui: 1, observacao: "" }, i2: { possui: 2, observacao: "" } },
-      subitens: { s1: { itemId: "i1", possui: 1, observacao: "" } }
-    },
-    depois: {
-      itens: { i1: { possui: 1, observacao: "" }, i2: { possui: null, observacao: "" }, i3: { possui: 3, observacao: "ver" } },
-      subitens: { s1: { itemId: "i1", possui: 2, observacao: "" }, s2: { itemId: "i1", possui: null, observacao: "" } }
-    }
+    padrao: true,
+    antes: { itens: new Set(["i1", "i2"]), subitens: new Map([["s1", "i1"], ["s2", "i1"]]) },
+    depois: { itens: new Set(["i1", "i3"]), subitens: new Map([["s2", "i1"], ["s3", "i3"]]) }
   });
   assert.deepEqual(ops, [
-    { tipo: "set", caminho: `${D}/sistemas/x`, dados: { nome: "Sistema X" } },
+    { tipo: "set", caminho: `${D}/sistemas/x`, dados: { nome: "Sistema X", padrao: true } },
+    { tipo: "set", caminho: `${D}/sistemas/x/padraoItens/i3`, dados: {} },
     { tipo: "delete", caminho: `${D}/sistemas/x/padraoItens/i2` },
-    { tipo: "set", caminho: `${D}/sistemas/x/padraoItens/i3`, dados: { possui: 3, observacao: "ver" } },
-    { tipo: "set", caminho: `${D}/sistemas/x/padraoSubitens/s1`, dados: { itemId: "i1", possui: 2, observacao: "" } }
+    { tipo: "set", caminho: `${D}/sistemas/x/padraoSubitens/s3`, dados: { itemId: "i3" } },
+    { tipo: "delete", caminho: `${D}/sistemas/x/padraoSubitens/s1` }
+  ]);
+});
+
+test("sistema novo sem marca de padrao grava padrao false", () => {
+  const ops = opsSalvarSistema({ sistemaId: "y", nome: "Y", depois: { itens: new Set(["i1"]), subitens: new Map() } });
+  assert.deepEqual(ops, [
+    { tipo: "set", caminho: `${D}/sistemas/y`, dados: { nome: "Y", padrao: false } },
+    { tipo: "set", caminho: `${D}/sistemas/y/padraoItens/i1`, dados: {} }
   ]);
 });

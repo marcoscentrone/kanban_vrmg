@@ -214,36 +214,48 @@ export function opsMarcarItem({ projetoId, subitem = false, id, itemId, atual, c
 }
 
 // Cadastro "Itens e Subitens": o item e os subitens dele (id = id do catalogo).
-// Subitem nao e apagado: o projeto guarda as marcacoes pelo id dele.
-export function opsSalvarItemCatalogo({ itemId, dados, subitens = [] }) {
+// Subitem excluido sai do catalogo; nos projetos a linha dele fica inativa.
+export function opsSalvarItemCatalogo({ itemId, dados, subitens = [], excluidos = [] }) {
   return [
     set(caminhoCatalogoItem(itemId), {
       descricao: dados.descricao, tipoItem: dados.tipoItem,
       temAtualizado: dados.temAtualizado !== false, observacao: dados.observacao || ""
     }),
-    ...subitens.map((s) => set(caminhoCatalogoSubitem(itemId, s.id), { descricao: s.descricao, perguntar: !!s.perguntar }))
+    ...subitens.map((s) => set(caminhoCatalogoSubitem(itemId, s.id), { descricao: s.descricao })),
+    ...excluidos.map((id) => del(caminhoCatalogoSubitem(itemId, id)))
   ];
 }
 
-// Cadastro "Sistemas": nome e padrao por item/subitem. So grava o que mudou;
-// "possui" vazio apaga o padrao daquele item.
-//   antes/depois: { itens: {[id]: {possui, observacao}}, subitens: {[id]: {itemId, possui, observacao}} }
-export function opsSalvarSistema({ sistemaId, nome, antes = {}, depois = {} }) {
-  const ops = [set(caminhoSistema(sistemaId), { nome })];
-  const comparar = (mapaAntes = {}, mapaDepois = {}, caminho, dadosDe) => {
-    for (const [id, r] of Object.entries(mapaDepois)) {
-      const velho = mapaAntes[id];
-      if (!r.possui) {
-        if (velho) ops.push(del(caminho(sistemaId, id)));
-        continue;
-      }
-      const dados = dadosDe(r);
-      if (!velho || JSON.stringify(dadosDe(velho)) !== JSON.stringify(dados)) ops.push(set(caminho(sistemaId, id), dados));
-    }
-  };
-  comparar(antes.itens, depois.itens, caminhoPadraoItem,
-    (r) => ({ possui: r.possui, observacao: r.observacao || "" }));
-  comparar(antes.subitens, depois.subitens, caminhoPadraoSubitem,
-    (r) => ({ itemId: r.itemId, possui: r.possui, observacao: r.observacao || "" }));
+// Excluir item do catalogo: os subitens e o item. Nos projetos as linhas ficam inativas.
+export function opsExcluirItemCatalogo({ itemId, subitemIds = [] }) {
+  return [...subitemIds.map((id) => del(caminhoCatalogoSubitem(itemId, id))), del(caminhoCatalogoItem(itemId))];
+}
+
+// Linhas novas da lista do projeto (saida de listaDoSistema ou "Incluir item").
+export function opsListaDoProjeto({ projetoId, itens = {}, subitens = {} }) {
+  return [
+    ...Object.entries(itens).map(([id, r]) => set(caminhoItemProjeto(projetoId, id), { projetoId, ...r })),
+    ...Object.entries(subitens).map(([id, r]) => set(caminhoSubitemProjeto(projetoId, id), { projetoId, ...r }))
+  ];
+}
+
+// "Tirar do projeto": o item e os subitens dele (a tela so oferece se ninguem mexeu).
+export function opsTirarDoProjeto({ projetoId, itemId, subitemIds = [] }) {
+  return [...subitemIds.map((id) => del(caminhoSubitemProjeto(projetoId, id))), del(caminhoItemProjeto(projetoId, itemId))];
+}
+
+// Cadastro "Sistemas": nome, marca de "padrao para sistema novo" e a lista de
+// marcar. Marcado grava; desmarcado apaga; o resto nao muda.
+//   antes/depois: { itens: Set<itemId>, subitens: Map<subId, itemId> }
+export function opsSalvarSistema({ sistemaId, nome, padrao = false, antes = {}, depois = {} }) {
+  const ops = [set(caminhoSistema(sistemaId), { nome, padrao: !!padrao })];
+  const itensAntes = antes.itens || new Set(), itensDepois = depois.itens || new Set();
+  const subsAntes = antes.subitens || new Map(), subsDepois = depois.subitens || new Map();
+  for (const id of itensDepois) if (!itensAntes.has(id)) ops.push(set(caminhoPadraoItem(sistemaId, id), {}));
+  for (const id of itensAntes) if (!itensDepois.has(id)) ops.push(del(caminhoPadraoItem(sistemaId, id)));
+  for (const [id, itemId] of subsDepois) {
+    if (subsAntes.get(id) !== itemId) ops.push(set(caminhoPadraoSubitem(sistemaId, id), { itemId }));
+  }
+  for (const id of subsAntes.keys()) if (!subsDepois.has(id)) ops.push(del(caminhoPadraoSubitem(sistemaId, id)));
   return ops;
 }
