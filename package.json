@@ -5,7 +5,7 @@
   "scripts": {
     "instalar:testes": "node testes/instalar.mjs",
     "test:regras": "node ambiente-teste/gerar.mjs && node testes/emulador.mjs",
-    "test:unid": "node --test \"testes/levantamento/*.test.mjs\" \"testes/ambiente-teste/*.test.mjs\" \"testes/kanban/*.test.mjs\"",
+    "test:unid": "node --test \"testes/levantamento/*.test.mjs\" \"testes/ambiente-teste/*.test.mjs\" \"testes/kanban/*.test.mjs\" \"testes/efetivacao/*.test.mjs\"",
     "simulacao": "node --import ./testes/resolver.mjs testes/simulacao/iniciar.mjs",
     "gerar:teste": "node ambiente-teste/gerar.mjs",
     "publicar:teste": "node ambiente-teste/publicar.mjs"
