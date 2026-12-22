@@ -79,6 +79,27 @@ export function sistemaDoProjeto({ itens, subitens, catalogo }) {
   return { itens: lista, subitens: subs.filter(([, itemId]) => lista.includes(itemId)) };
 }
 
+// Padrao do sistema a partir dos documentos lidos (existir = marcado).
+//   itens: [{ id }], subitens: [{ id, itemId }] -> { itens: Set, subitens: Map<subId, itemId> }
+export function padraoDosDocs(itens, subitens) {
+  return { itens: new Set((itens || []).map((d) => d.id)), subitens: new Map((subitens || []).map((d) => [d.id, d.itemId])) };
+}
+
+// Uma caixa da tela Sistemas. Marcar subitem marca o item; desmarcar o item
+// desmarca os subitens dele. Devolve um padrao novo.
+export function marcarNoPadrao(padrao, { itemId, subId, marcado }) {
+  const itens = new Set(padrao.itens), subitens = new Map(padrao.subitens);
+  if (subId) {
+    if (marcado) { subitens.set(subId, itemId); itens.add(itemId); } else subitens.delete(subId);
+  } else if (marcado) {
+    itens.add(itemId);
+  } else {
+    itens.delete(itemId);
+    for (const [s, i] of padrao.subitens) if (i === itemId) subitens.delete(s);
+  }
+  return { itens, subitens };
+}
+
 // Mensagem de erro do nome do sistema, ou "" se ele serve.
 export function nomeDeSistemaValido(nome, sistemas) {
   const n = String(nome ?? "").trim();

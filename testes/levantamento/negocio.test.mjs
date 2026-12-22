@@ -320,3 +320,32 @@ test("juntarItens so entrega quando itens e subitens chegaram", () => {
     { itens: { i1: { possui: "SIM" } }, subitens: { s1: { possui: "VERIFICAR" } } });
   assert.deepEqual(chegar("itens", {}), { itens: {}, subitens: { s1: { possui: "VERIFICAR" } } });
 });
+
+// ---- Tela Sistemas: lista de marcar ----
+import { padraoDosDocs, marcarNoPadrao } from "../../levantamento/js/negocio.js";
+
+test("padraoDosDocs: documento existir = marcado", () => {
+  const p = padraoDosDocs([{ id: "i1" }, { id: "i2" }], [{ id: "s1", itemId: "i1" }]);
+  assert.deepEqual([...p.itens], ["i1", "i2"]);
+  assert.deepEqual([...p.subitens], [["s1", "i1"]]);
+});
+
+test("marcarNoPadrao: marcar subitem marca o item", () => {
+  const p = marcarNoPadrao({ itens: new Set(), subitens: new Map() }, { itemId: "i1", subId: "s1", marcado: true });
+  assert.deepEqual([...p.itens], ["i1"]);
+  assert.deepEqual([...p.subitens], [["s1", "i1"]]);
+});
+
+test("marcarNoPadrao: desmarcar o item desmarca os subitens dele", () => {
+  const antes = { itens: new Set(["i1", "i2"]), subitens: new Map([["s1", "i1"], ["s2", "i2"]]) };
+  const p = marcarNoPadrao(antes, { itemId: "i1", marcado: false });
+  assert.deepEqual([...p.itens], ["i2"]);
+  assert.deepEqual([...p.subitens], [["s2", "i2"]]);
+  assert.deepEqual([...antes.itens], ["i1", "i2"]); // nao muda o recebido
+});
+
+test("marcarNoPadrao: desmarcar subitem deixa o item marcado", () => {
+  const p = marcarNoPadrao({ itens: new Set(["i1"]), subitens: new Map([["s1", "i1"]]) }, { itemId: "i1", subId: "s1", marcado: false });
+  assert.deepEqual([...p.itens], ["i1"]);
+  assert.deepEqual([...p.subitens], []);
+});

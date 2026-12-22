@@ -4,7 +4,7 @@ import {
   doc, getDoc, getDocs, getDocsFromServer, collection, onSnapshot, query, where, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, DEPARTAMENTO } from "./modelo.js";
-import { nomeDoEmail, ondeProcurarCard, juntarItens } from "./negocio.js";
+import { nomeDoEmail, ondeProcurarCard, juntarItens, padraoDosDocs } from "./negocio.js";
 import { CAMINHO_CATALOGO_PRONTO, ordenarCatalogo, catalogoComoMapa, lerComReserva } from "./catalogo.js";
 
 // Projeto pelo id, ou null se nao existir. Sem permissao, o erro sobe.
@@ -146,22 +146,18 @@ export async function lerSenha(db, id) {
 // Sistemas cadastrados: [{ id, nome }].
 export async function lerSistemas(db) {
   const snap = await getDocs(collection(db, `${RAIZ}/${colecao("sistemas")}`));
-  return snap.docs.map((d) => ({ id: d.id, nome: d.data().nome || "" }))
+  return snap.docs.map((d) => ({ id: d.id, nome: d.data().nome || "", padrao: d.data().padrao === true }))
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
 }
 
 // Padrao de um sistema: { itens: {[itemId]: {possui, observacao}}, subitens: {[subId]: {itemId, possui, observacao}} }.
 export async function lerPadraoDoSistema(db, sistemaId) {
-  if (!sistemaId) return { itens: {}, subitens: {} };
+  if (!sistemaId) return padraoDosDocs([], []);
   const [it, sub] = await Promise.all([
     getDocs(collection(db, `${caminhoSistema(sistemaId)}/${colecao("padraoItens")}`)),
     getDocs(collection(db, `${caminhoSistema(sistemaId)}/${colecao("padraoSubitens")}`))
   ]);
-  const itens = {};
-  const subitens = {};
-  it.forEach((d) => { itens[d.id] = d.data(); });
-  sub.forEach((d) => { subitens[d.id] = d.data(); });
-  return { itens, subitens };
+  return padraoDosDocs(it.docs.map((d) => ({ id: d.id })), sub.docs.map((d) => ({ id: d.id, itemId: d.data().itemId })));
 }
 
 // Quantos itens tem o padrao de um sistema (1 leitura, sem trazer os itens).

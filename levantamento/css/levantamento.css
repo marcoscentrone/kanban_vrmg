@@ -117,6 +117,7 @@
 .lev-check{display:flex; gap:8px; align-items:center; font-size:13px;}
 .lev-check input{width:18px; height:18px; accent-color:var(--vr-orange);}
 .modal.modal-padrao{max-width:860px;}
+.lev-marcar tr.sub td{padding-left:34px;}
 
 /* ---- Transferencia com aceite ---- */
 .lev-bloco.aceitar{border-left:5px solid var(--vr-orange);}

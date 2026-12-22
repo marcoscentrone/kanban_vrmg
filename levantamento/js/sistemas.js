@@ -1,9 +1,10 @@
 /* ==========================================================================
    sistemas.js - Cadastro "Sistemas" do Levantamento
    --------------------------------------------------------------------------
-   Sistema de origem do cliente e o padrao dele: o que costuma ter (possui)
-   por item/subitem do catalogo. O projeto usa este padrao ao informar o
-   sistema. Quem entra no Levantamento ve; supervisor de MIGRACAO e admin gravam.
+   Sistema de origem do cliente e o padrao dele: uma lista de marcar com os
+   itens/subitens do catalogo que ele tem. O projeto traz esta lista ao
+   escolher o sistema. Um sistema e o "padrao para sistema novo".
+   Quem entra no Levantamento ve; supervisor de MIGRACAO e admin gravam.
    ========================================================================== */
 
 import { db } from "../../js/firebase-config.js";
@@ -13,18 +14,17 @@ import { montarTopo } from "../../js/topo.js";
 import {
   lerSistemas, lerPadraoDoSistema, contarPadraoDoSistema, lerCatalogoCompleto, veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
-import { opsSalvarSistema } from "./operacoes.js";
+import { opsSalvarSistema, opsTirarMarcaDePadrao } from "./operacoes.js";
 import { executarOps } from "./executar.js";
-import { emLotes } from "./negocio.js";
-import { RAIZ, colecao, RESPOSTAS, RESP_SIM, RESP_NAO, RESP_VERIFICAR } from "./modelo.js";
+import { emLotes, marcarNoPadrao, nomeDeSistemaValido } from "./negocio.js";
+import { RAIZ, colecao } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const est = { podeGravar: false, sistemas: [], contagens: {}, catalogo: [], editando: null, antes: null };
+const est = { podeGravar: false, sistemas: [], contagens: {}, catalogo: [], editando: null, antes: null, depois: null };
 
 const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 
 const novoId = (caminho) => doc(collection(db, caminho)).id;
-const classePossui = (v) => (v === RESP_SIM ? "sim" : v === RESP_NAO ? "nao" : v === RESP_VERIFICAR ? "ver" : "");
 
 /* ---------------- Lista ---------------- */
 
@@ -34,7 +34,7 @@ function render() {
   $("corpo").innerHTML = est.sistemas.length ? est.sistemas.map((s) => {
     const n = est.contagens[s.id] ?? "…";
     return `<tr>
-      <td>${escapeHtml(s.nome)}</td>
+      <td>${escapeHtml(s.nome)}${s.padrao ? " <small>(padrão)</small>" : ""}</td>
       <td>${n}</td>
       <td class="acoes"><button class="btn-ghost btn-sm" type="button" data-abrir="${escapeHtml(s.id)}">${est.podeGravar ? "Editar" : "Ver padrão"}</button></td>
     </tr>`;
@@ -54,16 +54,19 @@ async function carregar() {
 
 /* ---------------- Modal ---------------- */
 
-function linha(r, attrs, rotulo, sub) {
+// Uma caixa por item e por subitem (subitem recuado). Existir no padrao = marcado.
+function linha(attrs, rotulo, marcado, sub) {
   const travado = est.podeGravar ? "" : " disabled";
-  const possui = r ? r.possui : null;
-  return `<tr${sub ? ` class="sub"` : ""}><td>${escapeHtml(rotulo)}</td>
-    <td><select ${attrs} data-campo="possui" class="${classePossui(possui)}"${travado}>
-      <option value="">—</option>${RESPOSTAS.map((o) =>
-        `<option value="${o.id}"${o.id === possui ? " selected" : ""}>${o.descricao === "NAO" ? "NÃO" : o.descricao}</option>`).join("")}
-    </select></td>
-    <td><input class="obs" ${attrs} data-campo="observacao" maxlength="5000" value="${escapeHtml(r ? r.observacao || "" : "")}"${travado}></td>
-  </tr>`;
+  return `<tr${sub ? ` class="sub"` : ""}><td><label class="lev-check"><input type="checkbox" ${attrs}${marcado ? " checked" : ""}${travado}> ${escapeHtml(rotulo)}</label></td></tr>`;
+}
+
+function renderPadrao() {
+  const p = est.depois;
+  $("sPadrao").innerHTML = est.catalogo.length ? est.catalogo.map((it) =>
+    linha(`data-item="${escapeHtml(it.id)}"`, it.descricao, p.itens.has(it.id), false) +
+    it.subitens.map((s) => linha(`data-item="${escapeHtml(it.id)}" data-sub="${escapeHtml(s.id)}"`,
+      s.descricao, p.subitens.has(s.id), true)).join("")
+  ).join("") : `<tr><td class="lev-vazio">Cadastre os itens em "Itens e Subitens" primeiro.</td></tr>`;
 }
 
 async function abrir(sistema) {
@@ -72,19 +75,18 @@ async function abrir(sistema) {
   $("tituloSistema").textContent = sistema ? (est.podeGravar ? "Editar sistema" : sistema.nome) : "Novo sistema";
   $("sNome").value = sistema ? sistema.nome : "";
   $("sNome").disabled = !est.podeGravar;
+  $("sEhPadrao").checked = !!(sistema && sistema.padrao);
+  $("sEhPadrao").disabled = !est.podeGravar;
   $("salvarSistema").style.display = est.podeGravar ? "" : "none";
   try {
-    est.antes = sistema ? await lerPadraoDoSistema(db, sistema.id) : { itens: {}, subitens: {} };
+    est.antes = await lerPadraoDoSistema(db, sistema ? sistema.id : null);
   } catch (e) {
     console.error("[levantamento] padrao:", e);
     alert("Não foi possível ler o padrão deste sistema.");
     return;
   }
-  $("sPadrao").innerHTML = est.catalogo.length ? est.catalogo.map((it) =>
-    linha(est.antes.itens[it.id], `data-id="${escapeHtml(it.id)}"`, it.descricao, false) +
-    it.subitens.map((s) => linha(est.antes.subitens[s.id],
-      `data-id="${escapeHtml(s.id)}" data-item="${escapeHtml(it.id)}"`, s.descricao, true)).join("")
-  ).join("") : `<tr><td colspan="3" class="lev-vazio">Cadastre os itens em "Itens e Subitens" primeiro.</td></tr>`;
+  est.depois = { itens: new Set(est.antes.itens), subitens: new Map(est.antes.subitens) };
+  renderPadrao();
   $("overlaySistema").classList.add("show");
   if (est.podeGravar) $("sNome").focus();
 }
@@ -94,33 +96,26 @@ function fechar() {
 }
 
 $("sPadrao").addEventListener("change", (ev) => {
-  if (ev.target.dataset.campo === "possui") ev.target.className = classePossui(Number(ev.target.value));
+  const c = ev.target;
+  if (!c.dataset.item) return;
+  est.depois = marcarNoPadrao(est.depois, { itemId: c.dataset.item, subId: c.dataset.sub, marcado: c.checked });
+  renderPadrao();
 });
-
-// O padrao como esta no modal: { itens, subitens } no formato de opsSalvarSistema.
-function lerPadraoDoModal() {
-  const depois = { itens: {}, subitens: {} };
-  $("sPadrao").querySelectorAll("select[data-campo=possui]").forEach((sel) => {
-    const linhaEl = sel.closest("tr");
-    const obs = linhaEl.querySelector("input[data-campo=observacao]").value.trim();
-    const r = { possui: sel.value ? Number(sel.value) : null, observacao: obs };
-    if (sel.dataset.item) depois.subitens[sel.dataset.id] = { ...r, itemId: sel.dataset.item };
-    else depois.itens[sel.dataset.id] = r;
-  });
-  return depois;
-}
 
 async function salvar() {
   const erro = $("erroSistema");
   erro.textContent = "";
   const nome = $("sNome").value.trim();
-  if (!nome) { erro.textContent = "Informe o nome do sistema."; $("sNome").focus(); return; }
-  const repetido = est.sistemas.some((x) => x.nome.toLowerCase() === nome.toLowerCase()
-    && (!est.editando || x.id !== est.editando.id));
-  if (repetido) { erro.textContent = "Já existe um sistema com este nome."; return; }
+  const outros = est.sistemas.filter((x) => !est.editando || x.id !== est.editando.id);
+  const msg = nomeDeSistemaValido(nome, outros);
+  if (msg) { erro.textContent = msg; $("sNome").focus(); return; }
 
   const sistemaId = est.editando ? est.editando.id : novoId(`${RAIZ}/${colecao("sistemas")}`);
-  const ops = opsSalvarSistema({ sistemaId, nome, antes: est.antes, depois: lerPadraoDoModal() });
+  const padrao = $("sEhPadrao").checked;
+  const ops = [
+    ...opsSalvarSistema({ sistemaId, nome, padrao, antes: est.antes, depois: est.depois }),
+    ...(padrao ? opsTirarMarcaDePadrao(est.sistemas, sistemaId) : [])
+  ];
 
   const btn = $("salvarSistema");
   btn.disabled = true;
@@ -134,7 +129,7 @@ async function salvar() {
     erro.textContent = e.code === "permission-denied"
       ? "Você não tem permissão para alterar o cadastro."
       : "Erro ao salvar (parte do padrão pode não ter sido gravada). Tente salvar de novo.";
-    if (!est.editando) est.editando = { id: sistemaId, nome };
+    if (!est.editando) est.editando = { id: sistemaId, nome, padrao };
     est.antes = await lerPadraoDoSistema(db, sistemaId).catch(() => est.antes);
   } finally {
     btn.disabled = false;

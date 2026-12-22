@@ -44,9 +44,9 @@ export function gerarDados() {
     subitens: i < VOLUME.catalogoSubitens ? [{ id: `s${i}`, descricao: `SUB ${i}` }] : []
   })) };
   for (let s = 0; s < VOLUME.sistemas; s++) {
-    db[`${R}/sistemas/sis${s}`] = { nome: `SISTEMA ${s}` };
-    for (let i = 0; i < VOLUME.catalogoItens; i++) db[`${R}/sistemas/sis${s}/padraoItens/i${i}`] = { possui: 1, observacao: "" };
-    for (let i = 0; i < VOLUME.catalogoSubitens; i++) db[`${R}/sistemas/sis${s}/padraoSubitens/s${i}`] = { itemId: `i${i}`, possui: 1, observacao: "" };
+    db[`${R}/sistemas/sis${s}`] = { nome: `SISTEMA ${s}`, padrao: s === 0 };
+    for (let i = 0; i < VOLUME.catalogoItens; i++) db[`${R}/sistemas/sis${s}/padraoItens/i${i}`] = {};
+    for (let i = 0; i < VOLUME.catalogoSubitens; i++) db[`${R}/sistemas/sis${s}/padraoSubitens/s${i}`] = { itemId: `i${i}` };
   }
   const total = VOLUME.projetosAbertos + VOLUME.projetosEncerrados;
   for (let i = 0; i < total; i++) {

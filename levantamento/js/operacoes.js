@@ -226,6 +226,12 @@ export function opsSalvarItemCatalogo({ itemId, dados, subitens = [], excluidos 
   ];
 }
 
+// So um sistema e o "padrao para sistema novo": os outros perdem a marca.
+export function opsTirarMarcaDePadrao(sistemas, exceto) {
+  return (sistemas || []).filter((s) => s.padrao && s.id !== exceto)
+    .map((s) => set(caminhoSistema(s.id), { nome: s.nome, padrao: false }));
+}
+
 // Excluir item do catalogo: os subitens e o item. Nos projetos as linhas ficam inativas.
 export function opsExcluirItemCatalogo({ itemId, subitemIds = [] }) {
   return [...subitemIds.map((id) => del(caminhoCatalogoSubitem(itemId, id))), del(caminhoCatalogoItem(itemId))];
