@@ -1,14 +1,15 @@
 // Levantamento: regras de negocio puras (sem Firebase), usadas pelas telas, pelo
 // Kanban (card ligado) e pelos testes.
-import { DEPARTAMENTO, RESP_SIM, RESP_VERIFICAR, tituloCard } from "./modelo.js";
+import { DEPARTAMENTO, RESP_SIM, RESP_NAO, RESP_VERIFICAR, tituloCard } from "./modelo.js";
 import { colunasDe } from "../../js/colunas.js";
 import { lerPadroes, subtarefasIniciais } from "../../js/subtarefas.js";
 
 // O que ainda impede finalizar o projeto (e o card ligado). Lista vazia = pode.
-//   itens:    { [itemId]: { possui, migrado, validado, atualizado } }
-//   subitens: { [subId]: { itemId, possui, migrado, validado } }
+//   itens:    { [itemId]: { descricao, possui?, migrado, validado, atualizado } } (a lista do projeto)
+//   subitens: nao contam para finalizar (ficam so como anotacao do que foi migrado)
 //   catalogo: { [itemId]: { descricao, temAtualizado, subitens: { [subId]: { descricao } } } }
-export function pendenciasFinalizacao({ subtarefas, itens, subitens, catalogo, colunaCard, colunaFinal }) {
+// So contam as linhas ativas (item ainda no catalogo).
+export function pendenciasFinalizacao({ subtarefas, itens, catalogo, colunaCard, colunaFinal }) {
   const lista = [];
   if (colunaCard !== colunaFinal) lista.push("Mova o card para a última coluna do Kanban primeiro");
 
@@ -16,34 +17,84 @@ export function pendenciasFinalizacao({ subtarefas, itens, subitens, catalogo, c
     if (s.estado !== "feito") lista.push(`Subtarefa "${s.nome}" não está feita`);
   }
 
-  const subsPorItem = {};
-  for (const [subId, s] of Object.entries(subitens || {})) {
-    (subsPorItem[s.itemId] ||= []).push([subId, s]);
-  }
+  const ativos = Object.entries(itens || {}).filter(([itemId]) => linhaAtiva(itemId, null, catalogo));
+  if (!ativos.length) lista.push("Escolha o sistema do cliente para trazer os itens");
 
-  for (const [itemId, cat] of Object.entries(catalogo || {})) {
-    const item = (itens || {})[itemId];
-    if (!item) continue;
-    const nome = cat.descricao;
+  for (const [itemId, item] of ativos) {
+    const cat = catalogo[itemId];
+    const nome = cat.descricao ?? item.descricao ?? itemId;
     if (item.possui === RESP_VERIFICAR) {
       lista.push(`${nome}: possui está VERIFICAR`);
     } else if (item.possui === RESP_SIM) {
       const falta = faltando(item, cat.temAtualizado !== false);
       if (falta.length) lista.push(`${nome}: falta ${falta.join(", ")}`);
-    } else {
-      continue; // item NAO: ele e os subitens dele ficam fora da conta
-    }
-
-    for (const [subId, sub] of subsPorItem[itemId] || []) {
-      const nomeSub = `${nome} › ${(cat.subitens || {})[subId]?.descricao ?? subId}`;
-      if (sub.possui === RESP_VERIFICAR) lista.push(`${nomeSub}: possui está VERIFICAR`);
-      else if (sub.possui === RESP_SIM) {
-        const falta = faltando(sub, false);
-        if (falta.length) lista.push(`${nomeSub}: falta ${falta.join(", ")}`);
-      }
+    } else if (item.possui !== RESP_NAO) {
+      lista.push(`${nome}: possui não respondido`);
     }
   }
   return lista;
+}
+
+// A linha do projeto vale (conta e pode ser mexida) enquanto o item, e o
+// subitem quando for subitem, existem no catalogo. Excluido = inativa.
+export function linhaAtiva(itemId, subId, catalogo) {
+  const cat = (catalogo || {})[itemId];
+  if (!cat) return false;
+  return subId == null || !!(cat.subitens || {})[subId];
+}
+
+// Linhas a acrescentar na lista do projeto ao escolher (ou trocar) o sistema:
+// so o que ainda nao esta na lista; o que ja esta nunca muda.
+//   padrao: { itens: Set<itemId>, subitens: Map<subId, itemId> }
+//   ehPadrao: sistema novo (PADRAO) -> possui fica vazio; migrado -> SIM.
+export function listaDoSistema({ catalogo, padrao, ehPadrao, itensAtuais, subitensAtuais }) {
+  const itens = {}, subitens = {};
+  const resp = ehPadrao ? {} : { possui: RESP_SIM };
+  const linhaItem = (itemId) => {
+    if ((itensAtuais || {})[itemId] || itens[itemId] || !linhaAtiva(itemId, null, catalogo)) return;
+    const cat = catalogo[itemId];
+    itens[itemId] = { descricao: cat.descricao, temAtualizado: cat.temAtualizado !== false, ...resp,
+      migrado: false, validado: false, atualizado: false, observacao: "" };
+  };
+  for (const itemId of padrao?.itens || []) linhaItem(itemId);
+  for (const [subId, itemId] of padrao?.subitens || []) {
+    if ((subitensAtuais || {})[subId] || !linhaAtiva(itemId, subId, catalogo)) continue;
+    linhaItem(itemId); // subitem marcado traz o item dele junto
+    subitens[subId] = { itemId, descricao: catalogo[itemId].subitens[subId].descricao, ...resp,
+      migrado: false, validado: false, observacao: "" };
+  }
+  return { itens, subitens };
+}
+
+// "Virar sistema novo": subitem migrado (e ativo) entra; item ativo entra se
+// estiver migrado ou tiver algum subitem migrado.
+export function sistemaDoProjeto({ itens, subitens, catalogo }) {
+  const subs = Object.entries(subitens || {})
+    .filter(([subId, s]) => s.migrado && linhaAtiva(s.itemId, subId, catalogo))
+    .map(([subId, s]) => [subId, s.itemId]);
+  const comSub = new Set(subs.map(([, itemId]) => itemId));
+  const lista = Object.entries(itens || {})
+    .filter(([itemId, i]) => linhaAtiva(itemId, null, catalogo) && (i.migrado || comSub.has(itemId)))
+    .map(([itemId]) => itemId);
+  return { itens: lista, subitens: subs.filter(([, itemId]) => lista.includes(itemId)) };
+}
+
+// Mensagem de erro do nome do sistema, ou "" se ele serve.
+export function nomeDeSistemaValido(nome, sistemas) {
+  const n = String(nome ?? "").trim();
+  if (!n) return "Informe o nome do sistema.";
+  if (n.length > 60) return "O nome do sistema pode ter até 60 letras.";
+  const igual = (x) => String(x ?? "").trim().toLocaleUpperCase("pt-BR") === n.toLocaleUpperCase("pt-BR");
+  if ((sistemas || []).some((s) => igual(s.nome))) return "Já existe um sistema com este nome.";
+  return "";
+}
+
+// "Tirar do projeto" so quando ninguem mexeu no item nem nos subitens dele.
+export function podeTirar(itemId, itens, subitens) {
+  const mexido = (r) => !!r && (r.possui != null || !!r.migrado || !!r.validado || !!r.atualizado
+    || !!(r.observacao && String(r.observacao).trim()));
+  if (mexido((itens || {})[itemId])) return false;
+  return !Object.values(subitens || {}).some((s) => s.itemId === itemId && mexido(s));
 }
 
 function faltando(r, cobraAtualizado) {

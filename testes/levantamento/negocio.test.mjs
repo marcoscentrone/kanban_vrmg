@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  pendenciasFinalizacao, itemPreenchido, aplicarPadraoSistema, montarCard, emLotes
+  pendenciasFinalizacao, itemPreenchido, aplicarPadraoSistema, montarCard, emLotes,
+  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar
 } from "../../levantamento/js/negocio.js";
 import {
   SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO, SITUACOES_PROJETO
@@ -87,11 +88,119 @@ test("pendencias: subitem SIM de item NAO nao conta", () => {
   assert.deepEqual(pendenciasFinalizacao(b), []);
 });
 
-test("pendencias: subitem SIM sem validado de item SIM bloqueia", () => {
+test("pendencias: subitem nao conta (nem SIM sem validar, nem VERIFICAR)", () => {
   const b = base(); b.subitens.reforma = { itemId: "produtos", possui: SIM, migrado: true, validado: false };
-  const p = pendenciasFinalizacao(b);
-  assert.ok(p.includes("Produtos › Reforma tributária: falta validar"));
-  assert.ok(!p.some((x) => x.includes("Reforma") && x.includes("atualizar")));
+  assert.deepEqual(pendenciasFinalizacao(b), []);
+  b.subitens.reforma = { itemId: "produtos", possui: VERIFICAR };
+  assert.deepEqual(pendenciasFinalizacao(b), []);
+});
+
+test("pendencias: item SIM sem atualizado, com temAtualizado", () => {
+  const cat = { produtos: { descricao: "PRODUTOS", temAtualizado: true, subitens: {} } };
+  const p = pendenciasFinalizacao(base({ catalogo: cat, itens: { produtos: { possui: SIM, migrado: true, validado: true, atualizado: false } }, subitens: {} }));
+  assert.deepEqual(p, ["PRODUTOS: falta atualizar"]);
+});
+
+test("pendencias: item sem possui bloqueia", () => {
+  const cat = { produtos: { descricao: "PRODUTOS", temAtualizado: true, subitens: {} } };
+  const p = pendenciasFinalizacao(base({ catalogo: cat, itens: { produtos: { descricao: "PRODUTOS", migrado: false } }, subitens: {} }));
+  assert.deepEqual(p, ["PRODUTOS: possui não respondido"]);
+});
+
+test("pendencias: projeto sem itens nao finaliza", () => {
+  assert.deepEqual(pendenciasFinalizacao(base({ itens: {}, subitens: {} })), ["Escolha o sistema do cliente para trazer os itens"]);
+});
+
+test("pendencias: item excluido do catalogo (e seus subitens) fica fora", () => {
+  const b = base();
+  b.itens.sumiu = { descricao: "SUMIU", possui: VERIFICAR };
+  b.subitens.x = { itemId: "sumiu", descricao: "X", possui: VERIFICAR };
+  assert.deepEqual(pendenciasFinalizacao(b), []);
+});
+
+test("pendencias: catalogo com item que nao esta na lista nao conta", () => {
+  const b = base(); delete b.itens.clientes;
+  assert.deepEqual(pendenciasFinalizacao(b), []);
+});
+
+// ---- Lista propria do projeto ----
+const CAT = {
+  i1: { descricao: "PRODUTOS", temAtualizado: true, subitens: { s1: { descricao: "EAN" }, s2: { descricao: "PESO" } } },
+  i2: { descricao: "CLIENTES", temAtualizado: false, subitens: {} }
+};
+const padraoDe = (itens, subs) => ({ itens: new Set(itens), subitens: new Map(subs) });
+
+test("listaDoSistema: sistema migrado traz possui SIM", () => {
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i1"], [["s1", "i1"]]), ehPadrao: false, itensAtuais: {}, subitensAtuais: {} });
+  assert.deepEqual(r, {
+    itens: { i1: { descricao: "PRODUTOS", temAtualizado: true, possui: SIM, migrado: false, validado: false, atualizado: false, observacao: "" } },
+    subitens: { s1: { itemId: "i1", descricao: "EAN", possui: SIM, migrado: false, validado: false, observacao: "" } }
+  });
+});
+
+test("listaDoSistema: sistema padrao traz sem possui", () => {
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i2"], []), ehPadrao: true, itensAtuais: {}, subitensAtuais: {} });
+  assert.deepEqual(r.itens, { i2: { descricao: "CLIENTES", temAtualizado: false, migrado: false, validado: false, atualizado: false, observacao: "" } });
+  assert.ok(!("possui" in r.itens.i2));
+});
+
+test("listaDoSistema: o que ja esta na lista nao volta (trocar de sistema nao muda nada)", () => {
+  const r = listaDoSistema({
+    catalogo: CAT, padrao: padraoDe(["i1", "i2"], [["s1", "i1"], ["s2", "i1"]]), ehPadrao: false,
+    itensAtuais: { i1: { possui: NAO, observacao: "x" } }, subitensAtuais: { s1: { itemId: "i1", possui: NAO } }
+  });
+  assert.deepEqual(Object.keys(r.itens), ["i2"]);
+  assert.deepEqual(Object.keys(r.subitens), ["s2"]);
+});
+
+test("listaDoSistema: id fora do catalogo e ignorado", () => {
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["zz"], [["s9", "i1"], ["s1", "zz"]]), ehPadrao: false, itensAtuais: {}, subitensAtuais: {} });
+  assert.deepEqual(r, { itens: {}, subitens: {} });
+});
+
+test("listaDoSistema: subitem marcado traz o item dele junto", () => {
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe([], [["s1", "i1"]]), ehPadrao: false, itensAtuais: {}, subitensAtuais: {} });
+  assert.deepEqual(Object.keys(r.itens), ["i1"]);
+});
+
+test("linhaAtiva", () => {
+  assert.equal(linhaAtiva("i1", null, CAT), true);
+  assert.equal(linhaAtiva("zz", null, CAT), false);
+  assert.equal(linhaAtiva("i1", "s1", CAT), true);
+  assert.equal(linhaAtiva("i1", "s9", CAT), false);
+  assert.equal(linhaAtiva("zz", "s1", CAT), false);
+});
+
+test("sistemaDoProjeto: item nao migrado com subitem migrado entra com o subitem", () => {
+  const r = sistemaDoProjeto({ catalogo: CAT, itens: { i1: { migrado: false } }, subitens: { s1: { itemId: "i1", migrado: true }, s2: { itemId: "i1", migrado: false } } });
+  assert.deepEqual(r, { itens: ["i1"], subitens: [["s1", "i1"]] });
+});
+
+test("sistemaDoProjeto: item migrado, subitem nao: so o item", () => {
+  const r = sistemaDoProjeto({ catalogo: CAT, itens: { i1: { migrado: true }, i2: { migrado: false } }, subitens: { s1: { itemId: "i1", migrado: false } } });
+  assert.deepEqual(r, { itens: ["i1"], subitens: [] });
+});
+
+test("sistemaDoProjeto: linha inativa fica fora", () => {
+  const r = sistemaDoProjeto({ catalogo: CAT, itens: { zz: { migrado: true } }, subitens: { s9: { itemId: "i1", migrado: true } } });
+  assert.deepEqual(r, { itens: [], subitens: [] });
+});
+
+test("nomeDeSistemaValido", () => {
+  assert.equal(nomeDeSistemaValido("  ", []), "Informe o nome do sistema.");
+  assert.equal(nomeDeSistemaValido("alterdata", [{ nome: "ALTERDATA" }]), "Já existe um sistema com este nome.");
+  assert.equal(nomeDeSistemaValido(" Alterdata ", [{ nome: "alterdata" }]), "Já existe um sistema com este nome.");
+  assert.equal(nomeDeSistemaValido("A".repeat(61), []), "O nome do sistema pode ter até 60 letras.");
+  assert.equal(nomeDeSistemaValido("SIAD", [{ nome: "ALTERDATA" }]), "");
+});
+
+test("podeTirar", () => {
+  assert.equal(podeTirar("i1", { i1: { possui: undefined, migrado: false, observacao: "" } }, { s1: { itemId: "i1", observacao: "" } }), true);
+  assert.equal(podeTirar("i1", { i1: { observacao: "" } }, { s1: { itemId: "i1", observacao: "anotado" } }), false);
+  assert.equal(podeTirar("i1", { i1: { possui: NAO } }, {}), false);
+  assert.equal(podeTirar("i1", { i1: { atualizado: true } }, {}), false);
+  assert.equal(podeTirar("i1", { i1: {} }, { s1: { itemId: "i1", validado: true } }), false);
+  assert.equal(podeTirar("i1", { i1: {} }, { s1: { itemId: "outro", possui: SIM } }), true);
 });
 
 test("itemPreenchido", () => {
