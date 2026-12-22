@@ -18,6 +18,7 @@
 
 import { db, COLECAO_AUDITORIA } from "./firebase-config.js";
 import { ESTADO_INFO } from "./subtarefas.js";
+import { linhasAuditoriaTransferencia, textoTransferencia } from "./transferencias.js";
 import {
   collection, addDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
@@ -34,19 +35,6 @@ export const CAMPOS_AUDITADOS = {
   inicioPrevisto: "Início previsto",
   fimPrevisto: "Término previsto",
   coluna: "Lista"
-};
-
-export const ACOES = {
-  criou: "criou a tarefa",
-  alterou: "alterou",
-  excluiu: "excluiu a tarefa",
-  finalizou: "finalizou a tarefa",
-  cancelou: "cancelou a tarefa",
-  restaurou: "restaurou a tarefa",
-  sub_add: "adicionou a etapa",
-  sub_del: "removeu a etapa",
-  sub_nome: "renomeou a etapa",
-  sub_estado: "mudou o estado da etapa"
 };
 
 /* -------------------------------------------------------------------------- */
@@ -104,6 +92,11 @@ export function registrarFinalizacao(card, usuario) {
 
 export function registrarCancelamento(card, usuario) {
   return gravar([{ ...base(card, usuario), acao: "cancelou", alvo: "tarefa", campo: "", de: card.titulo || "", para: "" }]);
+}
+
+// Um passo do pedido de transferencia (linhas montadas em transferencias.js).
+export function registrarTransferencia(pedido, acao, usuario) {
+  return gravar(linhasAuditoriaTransferencia(pedido, acao).map((l) => ({ ...l, ...usuarioAtual(usuario) })));
 }
 
 export function registrarRestauracao(card, usuario) {
@@ -224,6 +217,11 @@ export function descrever(reg) {
     case "sub_del":    return `removeu a etapa "${reg.de}"`;
     case "sub_nome":   return `renomeou a etapa "${reg.de}" para "${reg.para}"`;
     case "sub_estado": return `marcou a etapa "${reg.campo}" como ${reg.para}`;
+    case "pediu_transf":
+    case "aceitou_transf":
+    case "recusou_transf":
+    case "desistiu_transf":
+    case "cancelou_transf": return textoTransferencia(reg);
     case "alterou":
       if (!reg.de) return `preencheu ${rotuloCampo} com "${reg.para}"`;
       if (!reg.para) return `limpou ${rotuloCampo} (era "${reg.de}")`;

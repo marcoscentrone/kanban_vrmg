@@ -106,7 +106,13 @@ caso("card sem projeto pode ganhar levantamentoId? nao: so na criacao", false, (
 // ---- Editar ----
 caso("ana edita o proprio projeto", true, () => como("ana").doc(`${PROJ}/p1`).update({ observacao: "nova" }));
 caso("ana nao troca o responsavel", false, () => como("ana").doc(`${PROJ}/p1`).update({ responsavelEmail: "beto" + D }));
-caso("supervisor troca o responsavel", true, () => como("sup").doc(`${PROJ}/p1`).update({ responsavelEmail: "beto" + D }));
+caso("supervisor troca o responsavel junto com o card", true, () => {
+  const db = como("sup");
+  const b = db.batch();
+  b.update(db.doc(`${PROJ}/p1`), { responsavelEmail: "beto" + D });
+  b.update(db.doc("kanban_cards/k1"), { responsavelEmail: "beto" + D });
+  return b.commit();
+});
 caso("supervisor nao troca para quem nao e da MIGRACAO", false, () => como("sup").doc(`${PROJ}/p1`).update({ responsavelEmail: "carla" + D }));
 caso("ana nao muda criadoPor", false, () => como("ana").doc(`${PROJ}/p1`).update({ criadoPor: "ana" + D }));
 caso("ninguem muda a origem", false, () => como("sup").doc(`${PROJ}/p1`).update({ origem: { tipo: "artia", id: "9" } }));
@@ -116,6 +122,16 @@ caso("ana nao troca o card ja ligado", false, () => como("ana").doc(`${PROJ}/p1`
 caso("ana nao coloca situacao invalida", false, () => como("ana").doc(`${PROJ}/p1`).update({ situacao: 7 }));
 
 // ---- Apagar ----
-caso("ana apaga o proprio projeto", true, () => como("ana").doc(`${PROJ}/p1`).delete());
+caso("ana nao apaga o proprio projeto liberado", false, () => como("ana").doc(`${PROJ}/p1`).delete());
 caso("beto nao apaga projeto da ana", false, () => como("beto").doc(`${PROJ}/p1`).delete());
-caso("supervisor apaga qualquer projeto", true, () => como("sup").doc(`${PROJ}/p2`).delete());
+caso("supervisor nao apaga projeto liberado (so o aguardando liberacao)", false, () => como("sup").doc(`${PROJ}/p2`).delete());
+
+// ---- Consultas das listas: so os abertos; encerrados quando o filtro pede ----
+caso("ana lista os projetos abertos dela", true, () =>
+  como("ana").collection(PROJ).where("responsavelEmail", "==", "ana" + D).where("situacao", "in", [0, 1]).get());
+caso("ana lista os projetos encerrados dela", true, () =>
+  como("ana").collection(PROJ).where("responsavelEmail", "==", "ana" + D).where("situacao", "in", [2, 3]).get());
+caso("ana nao lista os abertos de todos", false, () =>
+  como("ana").collection(PROJ).where("situacao", "in", [0, 1]).get());
+caso("supervisor lista os abertos de todos", true, () =>
+  como("sup").collection(PROJ).where("situacao", "in", [0, 1]).get());

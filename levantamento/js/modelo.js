@@ -2,11 +2,19 @@
 // Modulo puro (sem Firebase): usado pelas telas e pelos testes.
 
 export const DEPARTAMENTO = "MIGRACAO";
-export const RAIZ = "levantamento/dados";
+// Prefixo das colecoes: "" em producao. O ambiente de teste (ambiente-teste/gerar.mjs)
+// troca esta linha por "teste_", e todas as colecoes passam a ser teste_<nome>.
+export const PREFIXO = "";
+const c = (nome) => PREFIXO + nome;
+// Nome de uma colecao/subcolecao com o prefixo do ambiente (use nas consultas).
+export const colecao = c;
+
+export const RAIZ = `${c("levantamento")}/dados`;
 
 // ---- Tabelas fixas (mesmos ids e descricoes do sistema antigo) ----
-export const SIT_NAO_INICIADO = 0;
-export const SIT_EM_ANDAMENTO = 1;
+// 0: aguardando liberacao (sem responsavel e sem card); 1: liberado (com card).
+export const SIT_CADASTRADO = 0;
+export const SIT_LIBERADO = 1;
 export const SIT_CONCLUIDO = 2;
 export const SIT_CANCELADO = 3;
 
@@ -15,12 +23,17 @@ export const RESP_NAO = 2;
 export const RESP_VERIFICAR = 3;
 
 export const SITUACOES_PROJETO = [
-  { id: SIT_NAO_INICIADO, descricao: "NAO INICIADO" },
-  { id: SIT_EM_ANDAMENTO, descricao: "EM ANDAMENTO" },
+  { id: SIT_CADASTRADO, descricao: "CADASTRADO" },
+  { id: SIT_LIBERADO, descricao: "LIBERADO" },
   { id: SIT_CONCLUIDO, descricao: "CONCLUIDO" },
   { id: SIT_CANCELADO, descricao: "CANCELADO" }
 ];
-export const SITUACOES_ATIVIDADE = SITUACOES_PROJETO.slice(0, 3);
+// Atividades (sem uso na fase 2: o roteiro vem das subtarefas do card).
+export const SITUACOES_ATIVIDADE = [
+  { id: 0, descricao: "NAO INICIADO" },
+  { id: 1, descricao: "EM ANDAMENTO" },
+  { id: 2, descricao: "CONCLUIDO" }
+];
 export const RESPOSTAS = [
   { id: RESP_SIM, descricao: "SIM" },
   { id: RESP_NAO, descricao: "NAO" },
@@ -47,19 +60,19 @@ export const TIPOS_ITEM = [
 ];
 
 // ---- Caminhos ----
-export const caminhoProjeto = (id) => `${RAIZ}/projetos/${id}`;
-export const caminhoAtividade = (pid, aid) => `${caminhoProjeto(pid)}/atividades/${aid}`;
-export const caminhoItemProjeto = (pid, itemId) => `${caminhoProjeto(pid)}/itens/${itemId}`;
-export const caminhoSubitemProjeto = (pid, subId) => `${caminhoProjeto(pid)}/subitens/${subId}`;
-export const caminhoSenha = (pid) => `${caminhoProjeto(pid)}/privado/senhaBanco`;
-export const caminhoTipo = (id) => `${RAIZ}/tiposProjeto/${id}`;
-export const caminhoModelo = (tipoId, mid) => `${caminhoTipo(tipoId)}/atividadesModelo/${mid}`;
-export const caminhoSistema = (id) => `${RAIZ}/sistemas/${id}`;
-export const caminhoPadraoItem = (sid, itemId) => `${caminhoSistema(sid)}/padraoItens/${itemId}`;
-export const caminhoPadraoSubitem = (sid, subId) => `${caminhoSistema(sid)}/padraoSubitens/${subId}`;
-export const caminhoCatalogoItem = (id) => `${RAIZ}/catalogoItens/${id}`;
-export const caminhoCatalogoSubitem = (itemId, subId) => `${caminhoCatalogoItem(itemId)}/catalogoSubitens/${subId}`;
-export const caminhoAuditoria = (id) => `${RAIZ}/auditoria/${id}`;
+export const caminhoProjeto = (id) => `${RAIZ}/${c("projetos")}/${id}`;
+export const caminhoAtividade = (pid, aid) => `${caminhoProjeto(pid)}/${c("atividades")}/${aid}`;
+export const caminhoItemProjeto = (pid, itemId) => `${caminhoProjeto(pid)}/${c("itens")}/${itemId}`;
+export const caminhoSubitemProjeto = (pid, subId) => `${caminhoProjeto(pid)}/${c("subitens")}/${subId}`;
+export const caminhoSenha = (pid) => `${caminhoProjeto(pid)}/${c("privado")}/senhaBanco`;
+export const caminhoTipo = (id) => `${RAIZ}/${c("tiposProjeto")}/${id}`;
+export const caminhoModelo = (tipoId, mid) => `${caminhoTipo(tipoId)}/${c("atividadesModelo")}/${mid}`;
+export const caminhoSistema = (id) => `${RAIZ}/${c("sistemas")}/${id}`;
+export const caminhoPadraoItem = (sid, itemId) => `${caminhoSistema(sid)}/${c("padraoItens")}/${itemId}`;
+export const caminhoPadraoSubitem = (sid, subId) => `${caminhoSistema(sid)}/${c("padraoSubitens")}/${subId}`;
+export const caminhoCatalogoItem = (id) => `${RAIZ}/${c("catalogoItens")}/${id}`;
+export const caminhoCatalogoSubitem = (itemId, subId) => `${caminhoCatalogoItem(itemId)}/${c("catalogoSubitens")}/${subId}`;
+export const caminhoAuditoria = (id) => `${RAIZ}/${c("auditoria")}/${id}`;
 
 // ---- CNPJ ----
 export function normalizarCnpj(valor) {

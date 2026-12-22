@@ -48,3 +48,8 @@ test("tabelas fixas", () => {
   assert.deepEqual(SITUACOES_PROJETO.map((s) => s.id), [0, 1, 2, 3]);
   assert.deepEqual(RESPOSTAS.map((s) => s.descricao), ["SIM", "NAO", "VERIFICAR"]);
 });
+
+test("em producao o prefixo e vazio", async () => {
+  const m = await import("../../levantamento/js/modelo.js");
+  assert.equal(m.PREFIXO, "");
+});

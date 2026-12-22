@@ -14,15 +14,27 @@
 
 import {
   db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS, COLECAO_ACESSOS, AMBIENTE, ADMIN_ABERTO,
-  COLECAO_FINALIZADOS, COLECAO_CANCELADOS
+  COLECAO_FINALIZADOS, COLECAO_CANCELADOS, COLECAO_TRANSFERENCIAS
 } from "./firebase-config.js";
 import { protegerPagina, montarBarraUsuario } from "./auth.js";
-import { COLUNAS_PADRAO, lerColunas, colunasDe } from "./colunas.js";
+import { COLUNAS_PADRAO, lerColunas, colunasDe, idColunaFinal } from "./colunas.js";
 import {
   registrarCriacao, registrarExclusao, registrarEdicao,
   registrarEstadoSubtarefa, registrarMovimento,
-  registrarFinalizacao, registrarCancelamento
+  registrarFinalizacao, registrarCancelamento, registrarTransferencia
 } from "./auditoria.js";
+import {
+  MAX_MOTIVO, validarPedido,
+  podePedirTransferencia, podeDesistir, statusFechamentoJunto, precisaFecharPedido,
+  comPedidoFechado, acaoDoFechamento, manterResponsavelComPedido
+} from "./transferencias.js";
+import {
+  escutarPedidosParaMim, lerPedido, lerHistorico, colegasDoDepartamento,
+  pedirTransferencia, fecharPedido, aceitarPedido as gravarAceite
+} from "./transferencias-dados.js";
+import { dataHora, htmlHistorico, opcoesColegas } from "./passar-para.js";
+import { executarOps } from "../levantamento/js/executar.js";
+import { montarTopo } from "./topo.js";
 import {
   MAX_SUBTAREFAS, ESTADO_INFO, proximoEstado, lerSubtarefas, lerPadroes,
   gerarIdSubtarefa, subtarefasIniciais, progresso
@@ -45,6 +57,29 @@ import {
   serverTimestamp,
   writeBatch
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { dadosParaArquivo } from "./arquivo.js";
+import { filtrosDaUrl } from "./filtros-url.js";
+import { emailParaGravar, camposMudados } from "./responsavel.js";
+import { $, escapeHtml, nomeDoEmail, criarStatus } from "./util.js";
+
+// Card ligado a um projeto do Levantamento (levantamentoId): finalizar,
+// cancelar e trocar o responsavel levam o projeto junto, no mesmo lote.
+// Os modulos do Levantamento so carregam quando um card ligado precisa deles:
+// o quadro dos cards sem projeto nao depende deles para abrir.
+let modulosLevantamento = null;
+function carregarLevantamento() {
+  if (!modulosLevantamento) {
+    modulosLevantamento = Promise.all([
+      import("../levantamento/js/modelo.js"),
+      import("../levantamento/js/negocio.js"),
+      import("../levantamento/js/operacoes.js"),
+      import("../levantamento/js/executar.js"),
+      import("../levantamento/js/dados.js")
+    ]).then(([modelo, negocio, operacoes, executar, dados]) => ({ ...modelo, ...negocio, ...operacoes, ...executar, ...dados }))
+      .catch((e) => { modulosLevantamento = null; throw e; });
+  }
+  return modulosLevantamento;
+}
 
 /* --------------------------------------------------------------------------
    1. Configuracao do quadro
@@ -77,6 +112,9 @@ let editando = { colunaId: null, cardId: null }; // alvo do modal
 let arrastando = null;                           // id do card em drag
 let filtroDepartamento = "";   // departamento de trabalho (sempre um)
 let filtroResponsavel = "";    // e-mail do responsavel filtrado ("" = todos)
+// Filtros pedidos pela URL (link do Levantamento). Cada um e aplicado quando o
+// dado que ele precisa chega (departamentos, pessoas, card) e depois zerado.
+let pedidoUrl = { departamento: "", responsavel: "", cardId: "" };
 let unsubCards = null;          // cancela a assinatura dos cards do depto atual
 let departamentoAssinado = null;
 let usuario = null;   // { user, email, permissao } - preenchido no boot
@@ -99,8 +137,6 @@ const cardsRef = collection(db, COLECAO_CARDS);
    3. Atalhos de DOM
    -------------------------------------------------------------------------- */
 
-const $ = (id) => document.getElementById(id);
-
 const groupsEl   = $("groups");
 const statusEl   = $("statusLine");
 const liveBadge  = $("liveBadge");
@@ -115,29 +151,12 @@ const erroModal  = $("modalError");
    4. Utilidades
    -------------------------------------------------------------------------- */
 
-function setStatus(msg, isErro = false) {
-  statusEl.textContent = msg;
-  statusEl.classList.toggle("error", !!isErro);
-}
+const setStatus = criarStatus(statusEl);
 
 function setLive(ligado, texto) {
   liveBadge.classList.toggle("on", ligado);
   liveBadge.classList.toggle("off", !ligado);
   liveText.textContent = texto;
-}
-
-function escapeHtml(str) {
-  // Escapa tambem " e ' de proposito. O truque textContent->innerHTML escapa
-  // so < > & - o suficiente para TEXTO, mas NAO para dentro de um atributo
-  // (title="...", value="...", data-x="..."). Como varios desses atributos
-  // recebem dado do usuario, uma aspa nao escapada quebra o atributo e injeta
-  // um manipulador de evento (XSS armazenado). Escapar as aspas fecha isso.
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function iniciais(nome) {
@@ -192,16 +211,6 @@ function podePegar(card) {
   return (usuario.permissao.departamentos || []).includes(card.departamento || "");
 }
 
-// E-mail do responsavel, a partir do nome escolhido (so cadastrados tem e-mail).
-// Gravado no card alem do nome, para o Firestore conseguir checar permissao -
-// no servidor so existe o e-mail do token, nunca o "nome".
-function emailDoResponsavel(nome) {
-  const n = (nome || "").trim().toLowerCase();
-  if (!n) return "";
-  const pessoa = PESSOAS.find((x) => x.nome.toLowerCase() === n && x.email.includes("@"));
-  return pessoa ? pessoa.email.toLowerCase() : "";
-}
-
 // Comparacao por e-mail quando o card tem responsavelEmail (exato); cai para o
 // nome so em cards antigos, criados antes deste campo existir.
 function ehOResponsavel(card) {
@@ -224,7 +233,6 @@ function finalizadaEm(card) {
   const ts = card.finalizadoEm || card.atualizadoEm;
   return ts && typeof ts.toDate === "function" ? ts.toDate() : null;
 }
-
 
 // Cards de uma coluna, sempre na mesma ordem: os mais perto de vencer no topo,
 // os folgados abaixo, e os SEM data de termino sempre por ultimo. Nao existe
@@ -293,17 +301,6 @@ function cardsVisiveis(colunaId) {
     return true;
   });
 }
-
-// "marcos.centrone@vrbelohorizonte.com.br" -> "Marcos Centrone"
-function nomeDoEmail(email) {
-  return (email || "")
-    .split("@")[0]
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((p) => p[0].toUpperCase() + p.slice(1))
-    .join(" ");
-}
-
 
 /* --------------------------------------------------------------------------
    5. Leitura em tempo real (onSnapshot)
@@ -413,7 +410,11 @@ function escutarQuadro() {
           criadoPor: (dados.criadoPor || "").toLowerCase(),
           subtarefas: lerSubtarefas(dados),
           criadoEm: dados.criadoEm || null,
-          atualizadoEm: dados.atualizadoEm || null
+          atualizadoEm: dados.atualizadoEm || null,
+          // Projeto do Levantamento ligado ("" = card sem projeto, como sempre).
+          levantamentoId: typeof dados.levantamentoId === "string" ? dados.levantamentoId : "",
+          // Pedido de transferencia pendente ("" = sem pedido, como sempre).
+          transferenciaId: typeof dados.transferenciaId === "string" ? dados.transferenciaId : ""
         };
       });
 
@@ -465,7 +466,15 @@ function escutarQuadro() {
 // Sugestoes do campo "Responsavel": os e-mails cadastrados na area
 // administrativa, convertidos em nome. Quem ainda nao foi cadastrado mas ja
 // aparece como responsavel de alguma tarefa entra junto, para nao sumir da lista.
+// A regra so deixa admin e supervisor lerem a lista inteira: para o usuario
+// comum a lista e ele mesmo, sem consulta.
 function escutarPessoas() {
+  if (soVeProprias()) {
+    PESSOAS = [{ ...quemSouEu(), departamentos: usuario.permissao.departamentos || [] }];
+    montarSugestoes();
+    preencherSelectResponsavel();
+    return;
+  }
   onSnapshot(
     collection(db, COLECAO_ACESSOS),
     (snap) => {
@@ -615,6 +624,18 @@ function render() {
     gDiv.appendChild(colsDiv);
     groupsEl.appendChild(gDiv);
   });
+  destacarCardPedido();
+}
+
+// Card pedido pela URL: rola ate ele e destaca por 2 s (uma vez so).
+function destacarCardPedido() {
+  if (!pedidoUrl.cardId || pedidoUrl.departamento) return;
+  const el = groupsEl.querySelector(`[data-id="${CSS.escape(pedidoUrl.cardId)}"]`);
+  if (!el) return;
+  pedidoUrl.cardId = "";
+  el.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+  el.classList.add("destaque");
+  setTimeout(() => el.classList.remove("destaque"), 2000);
 }
 
 function renderColuna(col) {
@@ -684,8 +705,12 @@ function renderCard(col, card) {
     ${renderBolinha(card, col)}
     <div class="task-title">${escapeHtml(card.titulo)}</div>
     ${card.descricao ? `<div class="task-desc">${escapeHtml(card.descricao)}</div>` : ""}
-    ${card.departamento
-      ? `<div class="task-tags"><span class="tag-dept">${escapeHtml(card.departamento)}</span></div>`
+    ${card.departamento || card.levantamentoId || card.transferenciaId
+      ? `<div class="task-tags${card.levantamentoId ? " com-lev" : ""}">${card.departamento ? `<span class="tag-dept">${escapeHtml(card.departamento)}</span>` : ""}${card.levantamentoId
+          ? `<a class="tag-lev" href="levantamento/projeto.html?id=${encodeURIComponent(card.levantamentoId)}" draggable="false" title="Abrir o projeto no Levantamento">Levantamento</a>`
+          : ""}${card.transferenciaId
+          ? `<span class="tag-transf" title="Pedido de transferência aguardando o colega aceitar">aguardando aceite</span>`
+          : ""}</div>`
       : ""}
     ${renderDatas(card, col)}
     ${renderRetencao(card, col)}
@@ -722,6 +747,9 @@ function renderCard(col, card) {
     arrastando = null;
     div.classList.remove("dragging");
   });
+
+  const linkLev = div.querySelector(".tag-lev");
+  if (linkLev) linkLev.addEventListener("click", (e) => e.stopPropagation());
 
   div.querySelector('[data-action="edit"]').onclick = () => abrirModal(col.id, card.id);
   div.querySelector('[data-action="left"]').onclick  = () => moverColunaVizinha(card.id, -1);
@@ -973,6 +1001,15 @@ function preencherSelectResponsavel() {
   filtroRespSel.innerHTML = '<option value="">Todos</option>' +
     pessoas.map((p) => `<option value="${escapeHtml(p.email)}">${escapeHtml(p.nome)}</option>`).join("");
 
+  // Responsavel pedido pela URL: vale depois do departamento, quando a pessoa
+  // aparece na lista dele.
+  if (pedidoUrl.responsavel && !pedidoUrl.departamento
+      && pessoas.some((p) => p.email === pedidoUrl.responsavel)) {
+    filtroResponsavel = pedidoUrl.responsavel;
+    pedidoUrl.responsavel = "";
+    agendarRender();
+  }
+
   // Mantem a selecao se o responsavel ainda existe na lista; senao, "Todos".
   if (filtroResponsavel && pessoas.some((p) => p.email === filtroResponsavel)) {
     filtroRespSel.value = filtroResponsavel;
@@ -990,6 +1027,13 @@ function preencherSelectsDepartamento() {
   filtroSel.innerHTML = lista.length
     ? lista.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join("")
     : '<option value="">— nenhum departamento —</option>';
+
+  // Departamento pedido pela URL, se a pessoa o tiver.
+  if (pedidoUrl.departamento && lista.includes(pedidoUrl.departamento)) {
+    filtroDepartamento = pedidoUrl.departamento;
+    pedidoUrl.departamento = "";
+    lembrarDepartamento();
+  }
 
   // mantem o que ja estava escolhido; senao, o primeiro da lista
   if (lista.includes(filtroDepartamento)) filtroSel.value = filtroDepartamento;
@@ -1048,8 +1092,11 @@ function abrirModal(colunaId, cardId) {
     // Dono, responsavel ou admin alteram tudo; os demais so visualizam.
     const alteravel = podeAlterar(card);
     setModalSomenteLeitura(!alteravel);
+    // Card ligado a um projeto do Levantamento nao muda de departamento.
+    if (card.levantamentoId) $("fDepartamento").disabled = true;
     $("modalTitle").textContent = alteravel ? "Editar tarefa" : "Ver tarefa (somente leitura)";
     configurarBotaoSaida(card, alteravel);
+    configurarTransferenciaModal(card);
     $("hintDono").textContent = !alteravel
       ? "Você não pode alterar esta tarefa — só o dono, o responsável ou um administrador."
       : card.criadoPor === usuario.email
@@ -1075,6 +1122,7 @@ function abrirModal(colunaId, cardId) {
     $("deleteBtn").style.display = "none";
     const fb = $("fFinalizadoBox");
     if (fb) fb.style.display = "none";
+    configurarTransferenciaModal(null);
     $("hintDono").textContent = "Quem cria a tarefa é o dono e pode alterá-la e excluí-la depois.";
   }
 
@@ -1307,6 +1355,7 @@ $("novaSubModal").addEventListener("keydown", (e) => {
 
 function fecharModal() {
   overlay.classList.remove("show");
+  overlayPassar.classList.remove("show");
   editando = { colunaId: null, cardId: null };
 }
 
@@ -1339,6 +1388,20 @@ async function salvarTarefa() {
     return;
   }
 
+  // O e-mail vai no card alem do nome: no servidor so existe o e-mail do token.
+  // null = nome sem e-mail conhecido (a lista ainda nao carregou): nao grava,
+  // para a tarefa nao virar "sem responsavel".
+  const responsavelEmail = emailParaGravar({
+    nome: responsavel,
+    card: editando.cardId ? cardPorId(editando.cardId) : null,
+    pessoas: PESSOAS,
+    usuario: quemSouEu()
+  });
+  if (responsavelEmail === null) {
+    erroModal.textContent = "A lista de pessoas ainda não carregou. Aguarde um instante e salve de novo.";
+    return;
+  }
+
   const inicioPrevisto = $("fInicio").value; // "AAAA-MM-DD" ou ""
   const fimPrevisto = $("fFim").value;
   if (inicioPrevisto && fimPrevisto && fimPrevisto < inicioPrevisto) {
@@ -1357,13 +1420,21 @@ async function salvarTarefa() {
     descricao: $("fDesc").value.trim(),
     departamento: $("fDepartamento").value,
     responsavel,
-    responsavelEmail: emailDoResponsavel(responsavel),
+    responsavelEmail,
     prioridade: $("fPriority").value,
     subtarefas,
     inicioPrevisto,
     fimPrevisto,
     atualizadoEm: serverTimestamp()
   };
+
+  // Card ligado a um projeto do Levantamento: caminho proprio (o projeto vai
+  // junto quando o responsavel muda). Card sem projeto segue abaixo, como sempre.
+  const cardLigado = editando.cardId ? cardPorId(editando.cardId) : null;
+  if (cardLigado && cardLigado.levantamentoId) {
+    await salvarCardLigado(cardLigado, dados, subtarefas);
+    return;
+  }
 
   const btn = $("saveBtn");
   btn.disabled = true;
@@ -1372,10 +1443,27 @@ async function salvarTarefa() {
     if (editando.cardId) {
       // Fotografia de antes, para a auditoria comparar campo a campo.
       const antes = { ...cardPorId(editando.cardId) };
-      await updateDoc(doc(db, COLECAO_CARDS, editando.cardId), dados);
+      // Card sem pedido: dadosCard === dados (como sempre).
+      const dadosCard = manterResponsavelComPedido(antes, dados);
+      if (precisaFecharPedido(antes, dadosCard)) {
+        // Pedido aberto e responsavel/departamento trocado: o pedido fecha no
+        // mesmo lote (uma escrita so no card, com transferenciaId "").
+        const fecho = fechamentoJunto(antes);
+        if (!fecho) { erroModal.textContent = MSG_PEDIDO_TRAVA; return; }
+        await executarOps(db, comPedidoFechado(
+          [{ tipo: "update", caminho: `${COLECAO_CARDS}/${editando.cardId}`, dados: dadosCard }],
+          { pedidoId: antes.transferenciaId, cardId: antes.id, status: fecho.status, usuario: quemSouEu(), col: COL_KANBAN }
+        ));
+        registrarTransferencia(fecho.pedido, acaoDoFechamento(fecho.status), quemSouEu());
+      } else {
+        // So o que mudou; sem mudanca, nao grava nem registra nada.
+        const mudou = camposMudados(antes, dadosCard);
+        if (!Object.keys(mudou).length) { fecharModal(); return; }
+        await updateDoc(doc(db, COLECAO_CARDS, editando.cardId), { ...mudou, atualizadoEm: serverTimestamp() });
+      }
       registrarEdicao(
         antes,
-        { ...antes, ...dados, subtarefas },
+        { ...antes, ...dadosCard, subtarefas },
         quemSouEu(),
         nomeDaLista
       );
@@ -1398,28 +1486,26 @@ async function salvarTarefa() {
   }
 }
 
-// Campos do card copiados para a colecao de arquivo.
-function dadosParaArquivo(card) {
-  return {
-    titulo: card.titulo || "",
-    descricao: card.descricao || "",
-    coluna: card.coluna || "",
-    departamento: card.departamento || "",
-    responsavel: card.responsavel || "",
-    responsavelEmail: card.responsavelEmail || "",
-    prioridade: card.prioridade || "media",
-    inicioPrevisto: card.inicioPrevisto || "",
-    fimPrevisto: card.fimPrevisto || "",
-    finalizadoEm: card.finalizadoEm || null,
-    criadoPor: card.criadoPor || "",
-    criadoEm: card.criadoEm || null,
-    subtarefas: card.subtarefas || []
-  };
-}
+// Campos do card copiados para a colecao de arquivo: dadosParaArquivo, em
+// js/arquivo.js (compartilhado com o Levantamento).
 
 // Move a tarefa de kanban_cards para uma colecao de arquivo, num lote atomico:
 // ou grava o arquivo e apaga do quadro, ou nada acontece.
+// Com pedido de transferencia aberto, o pedido fecha (cancelada) no mesmo lote.
 async function arquivarTarefa(card, colecao, status) {
+  if (card.transferenciaId) {
+    await executarOps(db, comPedidoFechado([
+      { tipo: "set", caminho: `${colecao}/${card.id}`, dados: {
+        ...dadosParaArquivo(card),
+        status,
+        arquivadoEm: serverTimestamp(),
+        arquivadoPor: usuario ? usuario.email : ""
+      } },
+      { tipo: "delete", caminho: `${COLECAO_CARDS}/${card.id}` }
+    ], { pedidoId: card.transferenciaId, cardId: card.id, status: "cancelada", usuario: quemSouEu(), col: COL_KANBAN }));
+    registrarTransferencia(pedidoDoCard(card), "cancelou_transf", quemSouEu());
+    return;
+  }
   const lote = writeBatch(db);
   lote.set(doc(db, colecao, card.id), {
     ...dadosParaArquivo(card),
@@ -1438,7 +1524,8 @@ async function finalizarTarefa() {
     erroModal.textContent = "Só o dono, o responsável, o supervisor ou um administrador pode finalizar esta tarefa.";
     return;
   }
-  if (!confirm(`Finalizar a tarefa "${card.titulo}"?\n\nEla sai do quadro e passa a aparecer só no relatório.`)) return;
+  if (card.levantamentoId) { await finalizarCardLigado(card); return; }
+  if (!confirm(`Finalizar a tarefa "${card.titulo}"?\n\nEla sai do quadro e passa a aparecer só no relatório.${avisoPedidoAberto(card)}`)) return;
   try {
     await arquivarTarefa(card, COLECAO_FINALIZADOS, "finalizado");
     registrarFinalizacao(card, quemSouEu());
@@ -1456,7 +1543,8 @@ async function cancelarTarefa() {
     erroModal.textContent = "Só o dono, o responsável, o supervisor ou um administrador pode excluir esta tarefa.";
     return;
   }
-  if (!confirm(`Excluir a tarefa "${card.titulo}"?\n\nEla sai do quadro e fica registrada como cancelada no relatório.`)) return;
+  if (card.levantamentoId) { await cancelarCardLigado(card); return; }
+  if (!confirm(`Excluir a tarefa "${card.titulo}"?\n\nEla sai do quadro e fica registrada como cancelada no relatório.${avisoPedidoAberto(card)}`)) return;
   try {
     await arquivarTarefa(card, COLECAO_CANCELADOS, "cancelado");
     registrarCancelamento(card, quemSouEu());
@@ -1466,6 +1554,462 @@ async function cancelarTarefa() {
     erroModal.textContent = "Erro ao excluir. Tente novamente.";
   }
 }
+
+/* --------------------------------------------------------------------------
+   9b. Card ligado a um projeto do Levantamento (levantamentoId)
+   --------------------------------------------------------------------------
+   Finalizar, cancelar e trocar o responsavel mudam card e projeto no MESMO
+   lote (as regras exigem). As listas de gravacao vem de
+   levantamento/js/operacoes.js. Cards sem projeto nunca passam por aqui.
+   -------------------------------------------------------------------------- */
+
+const COL_KANBAN = {
+  cards: COLECAO_CARDS, finalizados: COLECAO_FINALIZADOS, cancelados: COLECAO_CANCELADOS,
+  transferencias: COLECAO_TRANSFERENCIAS
+};
+const MSG_RESP_LIGADO = "Card ligado a um projeto do Levantamento precisa de um responsável da MIGRACAO.";
+
+// Le o projeto do card. Sem permissao (ou sem projeto), avisa no modal e
+// devolve null. verbo: "finalizar" ou "excluir".
+async function lerProjetoLigado(lev, card, verbo) {
+  let projeto;
+  try {
+    projeto = await lev.lerProjeto(db, card.levantamentoId);
+  } catch (e) {
+    if (e && e.code === "permission-denied") {
+      erroModal.textContent = `Você não pode ${verbo} esta tarefa: ela está ligada a um projeto do Levantamento que você não edita.`;
+      return null;
+    }
+    throw e;
+  }
+  if (!projeto) {
+    erroModal.textContent = "O projeto do Levantamento ligado a esta tarefa não foi encontrado.";
+    return null;
+  }
+  return projeto;
+}
+
+// Lista as pendencias no modal, uma por linha.
+function mostrarPendencias(pendencias) {
+  const MAX = 15;
+  erroModal.textContent = "Não é possível finalizar: o projeto do Levantamento ainda tem pendências.";
+  const linhas = pendencias.slice(0, MAX);
+  if (pendencias.length > MAX) linhas.push(`… e mais ${pendencias.length - MAX}`);
+  for (const texto of linhas) {
+    const div = document.createElement("div");
+    div.textContent = "• " + texto;
+    erroModal.appendChild(div);
+  }
+}
+
+// Id novo para o registro de auditoria do Levantamento (gravado no lote).
+function novoIdAuditoriaLev(lev) {
+  return doc(collection(db, `${lev.RAIZ}/${lev.colecao("auditoria")}`)).id;
+}
+
+async function finalizarCardLigado(card) {
+  const btn = $("deleteBtn");
+  btn.disabled = true;
+  erroModal.textContent = "";
+  try {
+    const lev = await carregarLevantamento();
+    const projeto = await lerProjetoLigado(lev, card, "finalizar");
+    if (!projeto) return;
+
+    const [{ itens, subitens }, catalogo] = await Promise.all([
+      lev.lerItensDoProjeto(db, card.levantamentoId),
+      lev.lerCatalogo(db)
+    ]);
+    const dep = DEPARTAMENTOS_FULL.find((d) => d.nome === card.departamento);
+    const pendencias = lev.pendenciasFinalizacao({
+      subtarefas: card.subtarefas, itens, subitens, catalogo,
+      colunaCard: card.coluna, colunaFinal: idColunaFinal(colunasDe(dep))
+    });
+    if (pendencias.length) { mostrarPendencias(pendencias); return; }
+
+    if (!confirm(`Finalizar a tarefa "${card.titulo}"?\n\nEla sai do quadro e passa a aparecer só no relatório.\nO projeto do Levantamento também será concluído.${avisoPedidoAberto(card)}`)) return;
+    await lev.executarOps(db, comPedidoAberto(card, lev.opsFinalizar({
+      projetoId: card.levantamentoId, projeto, card,
+      auditId: novoIdAuditoriaLev(lev), usuario: quemSouEu(), col: COL_KANBAN
+    })));
+    registrarFinalizacao(card, quemSouEu());
+    if (card.transferenciaId) registrarTransferencia(pedidoDoCard(card), "cancelou_transf", quemSouEu());
+    fecharModal();
+  } catch (e) {
+    console.error("[kanban] falha ao finalizar card ligado:", e);
+    erroModal.textContent = "Erro ao finalizar. Tente novamente.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function cancelarCardLigado(card) {
+  const btn = $("deleteBtn");
+  btn.disabled = true;
+  erroModal.textContent = "";
+  try {
+    const lev = await carregarLevantamento();
+    const projeto = await lerProjetoLigado(lev, card, "excluir");
+    if (!projeto) return;
+
+    if (!confirm(`Excluir a tarefa "${card.titulo}"?\n\nEla sai do quadro e fica registrada como cancelada no relatório.\nO projeto do Levantamento também será cancelado.${avisoPedidoAberto(card)}`)) return;
+    await lev.executarOps(db, comPedidoAberto(card, lev.opsCancelar({
+      projetoId: card.levantamentoId, projeto, card,
+      auditId: novoIdAuditoriaLev(lev), usuario: quemSouEu(), col: COL_KANBAN
+    })));
+    registrarCancelamento(card, quemSouEu());
+    if (card.transferenciaId) registrarTransferencia(pedidoDoCard(card), "cancelou_transf", quemSouEu());
+    fecharModal();
+  } catch (e) {
+    console.error("[kanban] falha ao cancelar card ligado:", e);
+    erroModal.textContent = "Erro ao excluir. Tente novamente.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Salvar o modal de um card ligado. dadosModal: os campos que salvarTarefa
+// montou (ja validados). Responsavel vazio ou de fora da MIGRACAO e recusado;
+// trocado, vai para o projeto no mesmo lote do card.
+async function salvarCardLigado(card, dadosModal, subtarefas) {
+  const { atualizadoEm, ...dados } = dadosModal;
+
+  if (dados.departamento !== card.departamento) {
+    erroModal.textContent = "Card ligado a um projeto do Levantamento não muda de departamento.";
+    return;
+  }
+
+  const btn = $("saveBtn");
+  btn.disabled = true;
+  try {
+    const lev = await carregarLevantamento();
+
+    // Mesmo nome de antes: o responsavel nao mudou (mantem o e-mail gravado).
+    const mesmo = !!dados.responsavel
+      && dados.responsavel.toLowerCase() === (card.responsavel || "").trim().toLowerCase();
+    if (mesmo) {
+      dados.responsavel = card.responsavel;
+      dados.responsavelEmail = card.responsavelEmail;
+    }
+    const pessoa = PESSOAS.find((p) => p.email === dados.responsavelEmail);
+    const daMigracao = mesmo
+      ? !!card.responsavelEmail
+      : !!(pessoa && (pessoa.departamentos || []).includes(lev.DEPARTAMENTO));
+    if (!dados.responsavel || !dados.responsavelEmail || !daMigracao) {
+      erroModal.textContent = MSG_RESP_LIGADO;
+      $("fAssignee").focus();
+      return;
+    }
+
+    const antes = { ...card };
+    let ops = lev.opsSalvarCardLigado({ card, dados, col: COL_KANBAN });
+    // Pedido aberto e responsavel trocado direto: o pedido fecha no mesmo lote.
+    const fecho = precisaFecharPedido(card, dados) ? fechamentoJunto(card) : null;
+    if (precisaFecharPedido(card, dados)) {
+      if (!fecho) { erroModal.textContent = MSG_PEDIDO_TRAVA; return; }
+      ops = comPedidoFechado(ops, { pedidoId: card.transferenciaId, cardId: card.id, status: fecho.status, usuario: quemSouEu(), col: COL_KANBAN });
+    }
+    await lev.executarOps(db, ops);
+    registrarEdicao(antes, { ...antes, ...dados, subtarefas }, quemSouEu(), nomeDaLista);
+    if (fecho) registrarTransferencia(fecho.pedido, acaoDoFechamento(fecho.status), quemSouEu());
+    fecharModal();
+  } catch (e) {
+    console.error("[kanban] falha ao salvar card ligado:", e);
+    erroModal.textContent = "Erro ao salvar no Firestore. Verifique a conexão.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   9c. Passar a tarefa a um colega, com aceite (kanban_transferencias)
+   --------------------------------------------------------------------------
+   O card guarda em transferenciaId o pedido pendente. As listas de gravacao
+   vem de js/transferencias.js e rodam num lote (executarOps). Card sem
+   pedido nao passa por nada disto.
+   -------------------------------------------------------------------------- */
+
+const MSG_PEDIDO_TRAVA =
+  "Esta tarefa tem um pedido de transferência aberto. Para trocar o responsável ou o departamento, " +
+  "peça a quem fez o pedido, ao responsável ou ao supervisor que desista dele antes.";
+
+let pedidoModal = null;      // pedido aberto do card do modal (lido do servidor)
+let colegasPassar = [];      // opcoes do "Passar para..."
+let pedidosParaMim = [];     // pendentes para mim (tempo real)
+
+// O pedido aberto do card: o lido no modal ou, se ainda nao chegou (ou a
+// leitura foi negada), um retrato minimo montado do proprio card.
+function pedidoDoCard(card) {
+  if (pedidoModal && pedidoModal.id === card.transferenciaId) return pedidoModal;
+  return {
+    id: card.transferenciaId, cardId: card.id, cardTitulo: card.titulo || "",
+    departamento: card.departamento || "", deEmail: card.responsavelEmail || "",
+    deNome: card.responsavel || "", paraEmail: "", paraNome: "", motivo: "", pedidoPor: ""
+  };
+}
+
+// Status com que o pedido fecha junto com a troca de responsavel/departamento.
+function fechamentoJunto(card) {
+  const pedido = pedidoDoCard(card);
+  const status = statusFechamentoJunto(pedido, usuario);
+  return status ? { pedido, status } : null;
+}
+
+// Finalizar/cancelar com pedido aberto: o pedido fecha (cancelada) no lote.
+function comPedidoAberto(card, ops) {
+  if (!card.transferenciaId) return ops;
+  return comPedidoFechado(ops, { pedidoId: card.transferenciaId, cardId: card.id, status: "cancelada", usuario: quemSouEu(), col: COL_KANBAN });
+}
+
+function avisoPedidoAberto(card) {
+  return card.transferenciaId ? "\nO pedido de transferência aberto será cancelado." : "";
+}
+
+function dataCurta(iso) {
+  return formatarDataISO(iso) || "—";
+}
+
+/* ---- Modal do card: botao, faixa e historico ---- */
+
+// card null = tarefa nova (nada a mostrar).
+function configurarTransferenciaModal(card, pedidoConhecido = null) {
+  const box = $("transfBox");
+  const faixa = $("transfFaixa");
+  const passar = $("passarBtn");
+  const hist = $("transfHist");
+  pedidoModal = pedidoConhecido;
+
+  hist.open = false;
+  hist.dataset.cardId = "";
+  $("transfHistLista").innerHTML = "";
+
+  if (!card) { box.style.display = "none"; return; }
+  box.style.display = "";
+  passar.disabled = false;
+  $("desistirBtn").disabled = false;
+
+  if (!card.transferenciaId) {
+    faixa.style.display = "none";
+    passar.style.display = podePedirTransferencia(card, usuario) ? "" : "none";
+    return;
+  }
+
+  passar.style.display = "none";
+  mostrarFaixa(card);
+  if (pedidoConhecido) return;
+  const id = card.transferenciaId;
+  lerPedido(db, COL_KANBAN, id)
+    .then((p) => {
+      if (!p || editando.cardId !== card.id || p.id !== id) return;
+      pedidoModal = p;
+      mostrarFaixa(card);
+    })
+    .catch((e) => console.warn("[kanban] pedido de transferência não lido:", e.code || e));
+}
+
+function mostrarFaixa(card) {
+  const pedido = pedidoDoCard(card);
+  const quem = pedido.paraNome || (pedido.paraEmail ? nomeDoEmail(pedido.paraEmail) : "o colega");
+  $("transfFaixaTexto").textContent =
+    `Aguardando ${quem} aceitar` + (pedido.motivo ? ` · ${pedido.motivo}` : "");
+  $("desistirBtn").style.display = podeDesistir(pedido, usuario) ? "" : "none";
+  $("transfFaixa").style.display = "";
+}
+
+async function carregarHistorico() {
+  const hist = $("transfHist");
+  const card = cardPorId(editando.cardId);
+  if (!hist.open || !card || hist.dataset.cardId === card.id) return;
+  hist.dataset.cardId = card.id;
+  const lista = $("transfHistLista");
+  lista.innerHTML = '<p class="transf-vazio">Carregando…</p>';
+  try {
+    const pedidos = await lerHistorico(db, COL_KANBAN, card.id, { email: usuario.email });
+    if (editando.cardId !== card.id) return;
+    lista.innerHTML = htmlHistorico(pedidos);
+  } catch (e) {
+    console.error("[kanban] falha ao ler o histórico de transferências:", e);
+    hist.dataset.cardId = "";
+    lista.innerHTML = '<p class="transf-vazio">Não foi possível ler o histórico.</p>';
+  }
+}
+
+async function desistirDoPedido() {
+  const card = cardPorId(editando.cardId);
+  if (!card || !card.transferenciaId) return;
+  const pedido = pedidoDoCard(card);
+  if (!podeDesistir(pedido, usuario)) return;
+  if (!confirm("Desistir do pedido de passar esta tarefa?\n\nA tarefa continua com o responsável atual.")) return;
+  const btn = $("desistirBtn");
+  btn.disabled = true;
+  erroModal.textContent = "";
+  try {
+    await fecharPedido(db, { pedido, cardId: card.id, status: "desistida", usuario: quemSouEu(), col: COL_KANBAN });
+    configurarTransferenciaModal({ ...card, transferenciaId: "" });
+  } catch (e) {
+    console.error("[kanban] falha ao desistir do pedido:", e);
+    erroModal.textContent = "Não foi possível desistir do pedido. Ele pode já ter sido respondido — feche e abra a tarefa de novo.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ---- "Passar para..." (overlay pequeno) ---- */
+
+const overlayPassar = $("overlayPassar");
+
+async function abrirPassar() {
+  const card = cardPorId(editando.cardId);
+  if (!card || !podePedirTransferencia(card, usuario)) return;
+
+  const sel = $("pColega");
+  sel.innerHTML = '<option value="">Carregando colegas…</option>';
+  sel.disabled = true;
+  $("pMotivo").value = "";
+  $("pConta").textContent = `0/${MAX_MOTIVO}`;
+  $("pErro").textContent = "";
+  $("pTarefa").textContent = card.titulo;
+  $("pEnviar").disabled = true;
+  colegasPassar = [];
+  overlayPassar.classList.add("show");
+
+  try {
+    const colegas = await colegasDoDepartamento(db, COLECAO_ACESSOS, card.departamento, nomeDoEmail);
+    const opcoes = opcoesColegas(colegas, card.responsavelEmail);
+    colegasPassar = opcoes.lista;
+    sel.innerHTML = opcoes.html;
+    sel.disabled = !colegasPassar.length;
+    $("pEnviar").disabled = !colegasPassar.length;
+    if (colegasPassar.length) sel.focus();
+  } catch (e) {
+    console.error("[kanban] falha ao ler os colegas:", e);
+    sel.innerHTML = '<option value="">—</option>';
+    $("pErro").textContent = "Não foi possível carregar os colegas do departamento.";
+  }
+}
+
+function fecharPassar() {
+  overlayPassar.classList.remove("show");
+}
+
+async function enviarPedido() {
+  const card = cardPorId(editando.cardId);
+  if (!card) { fecharPassar(); return; }
+  const para = colegasPassar.find((p) => p.email === $("pColega").value) || null;
+  const motivo = $("pMotivo").value;
+  const erro = validarPedido({ card, para, motivo });
+  if (erro) { $("pErro").textContent = erro; return; }
+
+  const btn = $("pEnviar");
+  btn.disabled = true;
+  $("pErro").textContent = "";
+  try {
+    const pedido = await pedirTransferencia(db, { card, para, motivo, usuario: quemSouEu(), col: COL_KANBAN });
+    fecharPassar();
+    configurarTransferenciaModal({ ...card, transferenciaId: pedido.id }, pedido);
+    setStatus(`Pedido enviado: a tarefa passa para ${para.nome} quando ele(a) aceitar.`);
+  } catch (e) {
+    console.error("[kanban] falha ao pedir a transferência:", e);
+    $("pErro").textContent = e && e.code === "permission-denied"
+      ? "Não foi possível enviar: a tarefa pode ter mudado ou já ter um pedido aberto. Feche e abra a tarefa de novo."
+      : "Não foi possível enviar o pedido. Tente novamente.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ---- Topo: "Para aceitar (n)" ---- */
+
+const overlayAceitar = $("overlayAceitar");
+
+function atualizarParaAceitar() {
+  const n = pedidosParaMim.length;
+  $("paraAceitarN").textContent = String(n);
+  $("paraAceitarBtn").style.display = n > 0 ? "" : "none";
+  if (overlayAceitar.classList.contains("show")) {
+    if (n === 0) fecharAceitar();
+    else renderParaAceitar();
+  }
+}
+
+function renderParaAceitar() {
+  const lista = $("listaAceitar");
+  lista.innerHTML = "";
+  pedidosParaMim.forEach((p) => {
+    const item = document.createElement("div");
+    item.className = "aceite-item";
+    item.innerHTML = `
+      <div class="aceite-titulo">${escapeHtml(p.cardTitulo)}</div>
+      <div class="task-tags">${p.departamento ? `<span class="tag-dept">${escapeHtml(p.departamento)}</span>` : ""}${p.levantamentoId ? '<span class="tag-lev-info">Levantamento</span>' : ""}</div>
+      <div class="aceite-linha"><b>De:</b> ${escapeHtml(p.deNome || nomeDoEmail(p.deEmail))}${p.pedidoPor && p.pedidoPor !== p.deEmail ? ` <span class="aceite-apoio">(pedido por ${escapeHtml(nomeDoEmail(p.pedidoPor))})</span>` : ""}</div>
+      <div class="aceite-linha"><b>Motivo:</b> ${escapeHtml(p.motivo)}</div>
+      <div class="aceite-linha"><b>Início:</b> ${escapeHtml(dataCurta(p.inicioPrevisto))} · <b>Término:</b> ${escapeHtml(dataCurta(p.fimPrevisto))}</div>
+      <div class="aceite-linha aceite-apoio">Pedido em ${escapeHtml(dataHora(p.pedidoEm))}${p.levantamentoId ? " · o projeto do Levantamento passa junto" : ""}</div>
+      <div class="aceite-acoes">
+        <button type="button" class="btn-ghost" data-acao="recusar">Recusar</button>
+        <button type="button" class="btn-primary" data-acao="aceitar">Aceitar</button>
+      </div>`;
+    item.querySelector('[data-acao="aceitar"]').addEventListener("click", (e) => aceitarPedido(p, e.currentTarget));
+    item.querySelector('[data-acao="recusar"]').addEventListener("click", (e) => recusarPedido(p, e.currentTarget));
+    lista.appendChild(item);
+  });
+}
+
+function abrirAceitar() {
+  if (!pedidosParaMim.length) return;
+  $("aceitarErro").textContent = "";
+  renderParaAceitar();
+  overlayAceitar.classList.add("show");
+}
+
+function fecharAceitar() {
+  overlayAceitar.classList.remove("show");
+}
+
+async function aceitarPedido(pedido, btn) {
+  btn.disabled = true;
+  $("aceitarErro").textContent = "";
+  try {
+    await gravarAceite(db, { pedido, usuario: quemSouEu(), col: COL_KANBAN });
+    setStatus(`Você agora é o responsável por "${pedido.cardTitulo}".`);
+  } catch (e) {
+    console.error("[kanban] falha ao aceitar:", e);
+    $("aceitarErro").textContent = e && e.code === "permission-denied"
+      ? "Não foi possível aceitar: confira se você ainda está no departamento desta tarefa."
+      : "Não foi possível aceitar. Tente novamente.";
+    btn.disabled = false;
+  }
+}
+
+async function recusarPedido(pedido, btn) {
+  if (!confirm(`Recusar a tarefa "${pedido.cardTitulo}"?\n\nEla continua com ${pedido.deNome || nomeDoEmail(pedido.deEmail)}.`)) return;
+  btn.disabled = true;
+  $("aceitarErro").textContent = "";
+  try {
+    await fecharPedido(db, { pedido, cardId: pedido.cardId, status: "recusada", usuario: quemSouEu(), col: COL_KANBAN });
+  } catch (e) {
+    console.error("[kanban] falha ao recusar:", e);
+    $("aceitarErro").textContent = "Não foi possível recusar. Tente novamente.";
+    btn.disabled = false;
+  }
+}
+
+function escutarParaAceitar() {
+  escutarPedidosParaMim(db, COL_KANBAN, usuario.email,
+    (lista) => { pedidosParaMim = lista; atualizarParaAceitar(); },
+    (e) => console.warn("[kanban] pedidos para aceitar indisponíveis:", e.code || e));
+}
+
+$("passarBtn").addEventListener("click", abrirPassar);
+$("desistirBtn").addEventListener("click", desistirDoPedido);
+$("transfHist").addEventListener("toggle", carregarHistorico);
+$("pCancelar").addEventListener("click", fecharPassar);
+$("pEnviar").addEventListener("click", enviarPedido);
+$("pMotivo").addEventListener("input", () => {
+  $("pConta").textContent = `${$("pMotivo").value.length}/${MAX_MOTIVO}`;
+});
+$("paraAceitarBtn").addEventListener("click", abrirAceitar);
+$("aceitarFechar").addEventListener("click", fecharAceitar);
 
 /* --------------------------------------------------------------------------
    10. Ligacoes de eventos + boot
@@ -1482,7 +2026,7 @@ $("cancelBtn").onclick = fecharModal;
 // O modal so fecha pelos botoes (Cancelar / Salvar / Excluir / Pegar) - clicar
 // fora ou apertar Esc nao fecha, para nao perder o que foi digitado sem querer.
 document.addEventListener("keydown", (e) => {
-  if (!overlay.classList.contains("show")) return;
+  if (!overlay.classList.contains("show") || overlayPassar.classList.contains("show")) return;
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) salvarTarefa();
 });
 
@@ -1513,6 +2057,7 @@ $("fDepartamento").addEventListener("change", () => {
 });
 
 filtroSel.addEventListener("change", () => {
+  pedidoUrl = { departamento: "", responsavel: "", cardId: "" }; // a pessoa escolheu outro
   filtroDepartamento = filtroSel.value;
   filtroResponsavel = "";            // novo departamento = outras pessoas
   aplicarFluxoDoDepartamento();
@@ -1572,46 +2117,23 @@ document.addEventListener("drop", pararAutoScroll);
 // deixada aberta mostraria "sai em 3 dias" para sempre.
 setInterval(agendarRender, 60 * 60 * 1000);
 
-// O atalho para a area administrativa aparece para quem e administrador e
-// tambem enquanto NENHUM administrador existir - senao o primeiro acesso nao
-// teria por onde entrar para se cadastrar.
-function mostrarAtalhoAdmin(logado) {
-  const link = $("linkAdmin");
-  if (!link) return;
-
-  // Admin e supervisor abrem a Configuracao (o supervisor numa versao limitada).
-  // Em modo aberto (setup inicial), qualquer logado abre, para cadastrar o
-  // primeiro administrador. O dono entra sempre, pois e admin pela regra.
-  const abreConfig = logado.permissao.admin || logado.permissao.supervisor || ADMIN_ABERTO;
-
-  if (abreConfig) {
-    link.style.display = "inline-flex";
-    if (ADMIN_ABERTO && !logado.permissao.admin && !logado.permissao.supervisor) {
-      link.classList.add("primeiro-acesso");
-      link.title = "Área administrativa (modo aberto — cadastre o primeiro administrador)";
-    }
-    return;
-  }
-
-  // Usuario comum: o atalho leva direto ao Relatorio (so Relatorio e Auditoria,
-  // a aba Configuracao fica oculta la dentro).
-  link.href = "relatorio.html";
-  link.title = "Relatórios e auditoria";
-  link.setAttribute("aria-label", "Relatórios e auditoria");
-  link.style.display = "inline-flex";
-}
-
 // Nada roda antes do login: protegerPagina() so resolve com alguem autenticado.
 protegerPagina().then((logado) => {
   usuario = logado;
 
   montarBarraUsuario($("barraUsuario"), logado);
-  mostrarAtalhoAdmin(logado);
+  montarTopo(logado.permissao, { aberto: ADMIN_ABERTO });
 
   recuperarDepartamento();
+  // Link do Levantamento: ?dep=&resp=&card=. Limpa a URL para um F5 voltar ao normal.
+  pedidoUrl = filtrosDaUrl(location.search, { soVeProprias: soVeProprias() });
+  if (pedidoUrl.departamento || pedidoUrl.cardId) {
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
   preencherSelectsDepartamento();
   preencherSelectResponsavel();
   escutarDepartamentos();
   escutarPessoas();
   escutarQuadro();
+  escutarParaAceitar();
 });

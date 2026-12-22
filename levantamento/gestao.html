@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://www.gstatic.com; connect-src 'self' https://*.googleapis.com https://kanbanvr.firebaseapp.com https://apis.google.com https://www.gstatic.com; frame-src https://kanbanvr.firebaseapp.com https://accounts.google.com https://apis.google.com; base-uri 'none'; object-src 'none'">
+<title>Levantamento — Projetos</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="../css/kanban.css">
+<link rel="stylesheet" href="../css/admin.css">
+<link rel="stylesheet" href="../css/auth.css">
+<link rel="stylesheet" href="css/levantamento.css">
+<!-- modulepreload: gerado por testes/ambiente-teste/preload.mjs -->
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js">
+<link rel="modulepreload" href="../js/arquivo.js">
+<link rel="modulepreload" href="../js/auth.js">
+<link rel="modulepreload" href="../js/colunas.js">
+<link rel="modulepreload" href="../js/firebase-config.js">
+<link rel="modulepreload" href="../js/subtarefas.js">
+<link rel="modulepreload" href="../js/topo.js">
+<link rel="modulepreload" href="../js/util.js">
+<link rel="modulepreload" href="js/catalogo.js">
+<link rel="modulepreload" href="js/dados.js">
+<link rel="modulepreload" href="js/executar.js">
+<link rel="modulepreload" href="js/modelo.js">
+<link rel="modulepreload" href="js/negocio.js">
+<link rel="modulepreload" href="js/operacoes.js">
+<link rel="modulepreload" href="js/resumo-dados.js">
+<link rel="modulepreload" href="js/resumo.js">
+<!-- /modulepreload -->
+</head>
+<body>
+<div class="faixa-config">AMBIENTE DE CONFIGURAÇÃO</div>
+
+<div class="board-shell">
+
+  <div class="topo">
+    <nav class="abas" aria-label="Configurações">
+      <a href="../admin.html" id="abaQuadros">Quadros</a>
+      <a href="gestao.html" id="abaProjetos" class="ativa" aria-current="true" style="display:none;">Projetos</a>
+    </nav>
+    <div class="topo-dir">
+      <a class="btn-ghost btn-config" href="index.html">← Voltar aos projetos</a>
+      <div id="barraUsuario"></div>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div>
+      <h1>Levantamento de <span>Migração</span></h1>
+      <p>VR Software — Unidade Minas Gerais · projetos cadastrados e liberados</p>
+    </div>
+    <div class="actions-row">
+      <button class="btn-primary" type="button" id="novoProjetoBtn" style="display:none;">+ Novo projeto</button>
+    </div>
+  </div>
+
+  <nav class="submenu">
+    <a href="gestao.html" class="ativo" aria-current="page">Projetos</a>
+    <a href="sistemas.html">Sistemas</a>
+    <a href="itens.html">Itens e Subitens</a>
+  </nav>
+
+  <div class="status-line" id="statusLine">Carregando projetos…</div>
+
+  <div id="conteudo" style="display:none;">
+    <section class="lev-bloco espera" id="blocoEspera" style="display:none;">
+      <h2>Cadastrados — aguardando liberação <span class="n" id="nEspera">0</span></h2>
+      <p class="sub">Ainda não estão com ninguém. Ao liberar, o projeto vai para o responsável escolhido e o card aparece no Kanban dele.</p>
+      <table class="lev-tabela">
+        <thead>
+          <tr><th>Razão social</th><th>CNPJ</th><th>Responsável</th><th>Início</th><th>Prevista</th><th>Situação</th><th></th></tr>
+        </thead>
+        <tbody id="corpoEspera"></tbody>
+      </table>
+    </section>
+
+    <section class="lev-bloco liberado">
+      <h2>Liberados <span class="n" id="nLiberados">0</span></h2>
+      <p class="sub">Já estão com um responsável e têm card no Kanban.</p>
+      <div class="lev-filtros">
+        <input id="filtroBusca" type="search" placeholder="Buscar razão social ou CNPJ">
+        <select id="filtroResp"><option value="">Todos os responsáveis</option></select>
+        <select id="filtroSituacao"><option value="">Todas em andamento</option></select>
+      </div>
+      <table class="lev-tabela">
+        <thead>
+          <tr><th>Razão social</th><th>CNPJ</th><th>Responsável</th><th>Início</th><th>Prevista</th><th>Situação</th><th></th></tr>
+        </thead>
+        <tbody id="corpoLiberados"></tbody>
+      </table>
+    </section>
+  </div>
+
+  <div class="lev-negado" id="negado" style="display:none;">Acesso só para o departamento MIGRACAO.</div>
+
+</div>
+
+<div class="overlay" id="overlayNovo">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloNovo">
+    <h2 id="tituloNovo">Novo projeto</h2>
+    <div class="field"><label for="fRazao">Razão social</label><input id="fRazao" maxlength="255" autocomplete="off"></div>
+    <div class="field"><label for="fCnpj">CNPJ</label><input id="fCnpj" inputmode="numeric" maxlength="18" autocomplete="off"></div>
+    <div class="field">
+      <label for="fResp">Responsável</label>
+      <select id="fResp" style="display:none;"></select>
+      <div class="campo-dono" id="fRespFixo" style="display:none;"></div>
+    </div>
+    <p class="field-hint" id="hintResp"></p>
+    <div class="field-row">
+      <div class="field"><label for="fInicio">Data de início</label><input id="fInicio" type="date"></div>
+      <div class="field"><label for="fPrevista">Data prevista</label><input id="fPrevista" type="date"></div>
+    </div>
+    <p class="lev-aviso" id="avisoCard"></p>
+    <div class="modal-error" id="erroNovo"></div>
+    <div class="modal-actions">
+      <span></span>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-ghost" type="button" id="cancelarNovo">Cancelar</button>
+        <button class="btn-primary" type="button" id="salvarNovo">Criar projeto</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/lista.js"></script>
+<script type="module" src="js/novo.js"></script>
+</body>
+</html>

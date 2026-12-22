@@ -16,3 +16,9 @@ desktop.ini
 
 # Dependencias dos testes (npm install)
 node_modules/
+
+# Site de teste gerado (ambiente-teste/gerar.mjs)
+ambiente-teste/site/
+
+# Esbocos do brainstorm (visual companion)
+.superpowers/

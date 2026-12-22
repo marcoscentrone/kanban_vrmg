@@ -1,13 +1,17 @@
 // Ambiente comum dos testes de regras (emulador, projeto demo-kanban).
 import fs from "node:fs";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
+import firebase from "firebase/compat/app";
+import "firebase/compat/firestore";
+import { AGORA } from "../../levantamento/js/operacoes.js";
 
 export const D = "@vrbelohorizonte.com.br";
 
-export async function iniciarAmbiente() {
+// Por padrao testa regras/desenvolvimento.rules (a versao em evolucao).
+export async function iniciarAmbiente({ arquivo = process.env.REGRAS_ARQUIVO || "regras/desenvolvimento.rules", projectId = "demo-kanban" } = {}) {
   return initializeTestEnvironment({
-    projectId: "demo-kanban",
-    firestore: { rules: fs.readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8") }
+    projectId,
+    firestore: { rules: fs.readFileSync(new URL(`../../${arquivo}`, import.meta.url), "utf8") }
   });
 }
 
@@ -45,8 +49,7 @@ export const ACESSOS_LEV = {
 export const projetoBase = (extra) => ({
   razaoSocial: "CLIENTE TESTE LTDA",
   cnpj: "11222333000181",
-  situacao: 0,
-  tipoProjetoId: "t1",
+  situacao: 1,
   responsavelEmail: "ana" + D,
   criadoPor: "ana" + D,
   dataCadastro: new Date("2026-12-01T12:00:00Z"),
@@ -55,3 +58,25 @@ export const projetoBase = (extra) => ({
   ...extra
 });
 
+// Executa uma lista de operacoes (levantamento/js/operacoes.js) num lote so,
+// como o executor da tela: AGORA vira serverTimestamp().
+function trocarAgora(v) {
+  if (v === AGORA) return firebase.firestore.FieldValue.serverTimestamp();
+  if (Array.isArray(v)) return v.map(trocarAgora);
+  if (v && Object.getPrototypeOf(v) === Object.prototype) {
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, trocarAgora(x)]));
+  }
+  return v;
+}
+
+export function aplicarOps(db, ops) {
+  const b = db.batch();
+  for (const op of ops) {
+    const ref = db.doc(op.caminho);
+    if (op.tipo === "set") b.set(ref, trocarAgora(op.dados));
+    else if (op.tipo === "update") b.update(ref, trocarAgora(op.dados));
+    else if (op.tipo === "delete") b.delete(ref);
+    else throw new Error(`Operacao desconhecida: ${op.tipo}`);
+  }
+  return b.commit();
+}

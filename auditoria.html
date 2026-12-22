@@ -14,10 +14,41 @@
 <link rel="stylesheet" href="css/admin.css">
 <link rel="stylesheet" href="css/auth.css">
 <link rel="stylesheet" href="css/relatorio.css">
+<!-- modulepreload: gerado por testes/ambiente-teste/preload.mjs -->
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js">
+<link rel="modulepreload" href="js/arquivo.js">
+<link rel="modulepreload" href="js/auditoria-janela.js">
+<link rel="modulepreload" href="js/auditoria.js">
+<link rel="modulepreload" href="js/auth.js">
+<link rel="modulepreload" href="js/colunas.js">
+<link rel="modulepreload" href="js/cronograma.js">
+<link rel="modulepreload" href="js/firebase-config.js">
+<link rel="modulepreload" href="js/subtarefas.js">
+<link rel="modulepreload" href="js/topo.js">
+<link rel="modulepreload" href="js/transferencias.js">
+<link rel="modulepreload" href="js/util.js">
+<link rel="modulepreload" href="levantamento/js/modelo.js">
+<link rel="modulepreload" href="levantamento/js/negocio.js">
+<link rel="modulepreload" href="levantamento/js/operacoes.js">
+<!-- /modulepreload -->
 </head>
 <body>
+<div class="faixa-config">AMBIENTE DE CONFIGURAÇÃO</div>
 
 <div class="board-shell">
+
+  <div class="topo">
+    <nav class="abas" aria-label="Configurações">
+      <a href="admin.html" id="abaQuadros" class="ativa" aria-current="true">Quadros</a>
+      <a href="levantamento/gestao.html" id="abaProjetos" style="display:none;">Projetos</a>
+    </nav>
+    <div class="topo-dir">
+      <a class="btn-ghost btn-config" href="index.html">← Voltar ao quadro</a>
+      <div id="barraUsuario"></div>
+    </div>
+  </div>
 
   <div class="topbar">
     <div>
@@ -25,8 +56,6 @@
       <p>VR Software — Unidade Minas Gerais · quem alterou o quê, e quando</p>
     </div>
     <div class="actions-row">
-      <a class="btn-ghost" href="index.html">← Voltar ao quadro</a>
-      <div id="barraUsuario"></div>
       <div class="live-badge" id="liveBadge">
         <span class="live-dot"></span>
         <span id="liveText">conectando…</span>
@@ -88,6 +117,7 @@
       <tbody id="corpo"></tbody>
     </table>
   </div>
+  <p class="carregar-mais"><button class="btn-ghost" type="button" id="carregarMais" style="display:none;">Carregar mais 100</button></p>
 
 </div>
 

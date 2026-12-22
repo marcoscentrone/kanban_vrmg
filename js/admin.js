@@ -21,9 +21,14 @@
    ========================================================================== */
 
 import {
-  db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS, COLECAO_ACESSOS, ADMIN_ABERTO
+  db, COLECAO_CARDS, COLECAO_DEPARTAMENTOS, COLECAO_ACESSOS, COLECAO_TRANSFERENCIAS, ADMIN_ABERTO
 } from "./firebase-config.js";
+import { opsRenomearDepartamento, erroDepartamentoFixo } from "./transferencias.js";
+import { lerPedido } from "./transferencias-dados.js";
+import { registrarTransferencia } from "./auditoria.js";
+import { executarOps } from "../levantamento/js/executar.js";
 import { protegerPagina, montarBarraUsuario, ajustarSubmenu } from "./auth.js";
+import { montarTopo } from "./topo.js";
 import {
   MAX_COLUNAS, COLUNAS_PADRAO, lerColunas, colunasDe, gerarIdColuna
 } from "./colunas.js";
@@ -38,8 +43,13 @@ import {
   serverTimestamp,
   writeBatch,
   updateDoc,
-  deleteField
+  deleteField,
+  getDocs,
+  getCountFromServer,
+  query,
+  where
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { $, escapeHtml, criarStatus } from "./util.js";
 
 /* -------------------------------------------------------------------------- */
 /* Estado                                                                     */
@@ -47,7 +57,10 @@ import {
 
 let departamentos = [];   // [{id, nome}]
 let acessos = [];         // [{id, email, departamentos:[nomes]}]
-let cards = [];           // so para saber quantas tarefas usam cada departamento
+// Quantas tarefas usam cada departamento e cada lista: contadas no servidor
+// (1 leitura cada), sem trazer as tarefas. "—" = nao deu para contar.
+const usosDep = {};       // nome -> n
+const usosColuna = {};    // "dep|coluna" -> n
 
 let editandoDepartamento = null; // id
 let editandoAcesso = null;       // id (= e-mail)
@@ -57,30 +70,11 @@ const refDepartamentos = collection(db, COLECAO_DEPARTAMENTOS);
 const refAcessos = collection(db, COLECAO_ACESSOS);
 const refCards = collection(db, COLECAO_CARDS);
 
-const $ = (id) => document.getElementById(id);
-
 /* -------------------------------------------------------------------------- */
 /* Utilidades                                                                 */
 /* -------------------------------------------------------------------------- */
 
-function escapeHtml(str) {
-  // Escapa tambem " e ' de proposito. O truque textContent->innerHTML escapa
-  // so < > & - o suficiente para TEXTO, mas NAO para dentro de um atributo
-  // (title="...", value="...", data-x="..."). Como varios desses atributos
-  // recebem dado do usuario, uma aspa nao escapada quebra o atributo e injeta
-  // um manipulador de evento (XSS armazenado). Escapar as aspas fecha isso.
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function setStatus(msg, isErro = false) {
-  $("statusLine").textContent = msg;
-  $("statusLine").classList.toggle("error", !!isErro);
-}
+const setStatus = criarStatus($("statusLine"));
 
 function setLive(ligado, texto) {
   $("liveBadge").classList.toggle("on", ligado);
@@ -111,7 +105,66 @@ function normalizarDepartamento(v) {
 }
 
 function tarefasUsando(nome) {
-  return cards.filter((c) => c.departamento === nome).length;
+  return usosDep[nome] ?? "…";
+}
+
+const contarTarefas = (...filtros) =>
+  getCountFromServer(query(refCards, ...filtros)).then((s) => s.data().count);
+
+// Departamentos: so o admin ve o painel. Reconta quando os nomes mudam.
+let depsContados = "";
+async function contarDepartamentos() {
+  const chave = departamentos.map((d) => d.nome).join("|");
+  if (!(permissaoAtual && permissaoAtual.admin) || chave === depsContados) return;
+  depsContados = chave;
+  await Promise.all(departamentos.map(async (d) => {
+    usosDep[d.nome] = await contarTarefas(where("departamento", "==", d.nome)).catch(() => "—");
+  }));
+  renderDepartamentos();
+}
+
+// Listas do departamento escolhido. Reconta quando ele ou as listas mudam.
+let colunasContadas = "";
+async function contarColunas() {
+  const dep = depAtual();
+  if (!dep) return;
+  const cols = colunasDe(dep);
+  const chave = dep.nome + "|" + cols.map((c) => c.id).join("|");
+  if (chave === colunasContadas) return;
+  colunasContadas = chave;
+  await Promise.all(cols.map(async (c) => {
+    usosColuna[`${dep.nome}|${c.id}`] = await contarTarefas(
+      where("departamento", "==", dep.nome), where("coluna", "==", c.id)).catch(() => "—");
+  }));
+  renderColunas();
+}
+
+// Tarefas do departamento, lidas na hora (renomear precisa de todas).
+async function tarefasDoDepartamento(nome) {
+  const snap = await getDocs(query(refCards, where("departamento", "==", nome)));
+  return snap.docs.map((d) => ({
+    id: d.id,
+    departamento: d.data().departamento || "",
+    titulo: d.data().titulo || "",
+    responsavelEmail: d.data().responsavelEmail || "",
+    transferenciaId: d.data().transferenciaId || ""
+  }));
+}
+
+// Admin: tarefas com nome de responsavel e sem e-mail. Elas contam como "sem
+// responsavel" para as regras (qualquer pessoa do departamento pode pegar).
+async function avisarResponsavelSemEmail() {
+  if (!(permissaoAtual && permissaoAtual.admin)) return;
+  const snap = await getDocs(query(refCards, where("responsavelEmail", "==", "")));
+  const soltas = snap.docs.map((d) => d.data()).filter((c) => (c.responsavel || "").trim());
+  const el = $("avisoSemEmail");
+  el.style.display = soltas.length ? "" : "none";
+  el.innerHTML = soltas.length
+    ? `<b>${soltas.length} tarefa(s) com responsável mas sem e-mail</b> — contam como sem responsável. `
+      + "Abra cada uma no quadro, escolha o responsável de novo na lista e salve:<ul>"
+      + soltas.map((c) => `<li>${escapeHtml(c.titulo || "(sem título)")} — ${escapeHtml(c.departamento || "")} — ${escapeHtml(c.responsavel)}</li>`).join("")
+      + "</ul>"
+    : "";
 }
 
 /* -------------------------------------------------------------------------- */
@@ -141,6 +194,8 @@ function escutarTudo() {
     renderSelectColunas();
     renderColunas();
     renderSubs();
+    contarDepartamentos();
+    contarColunas();
   }, erroDe("departamentos"));
 
   onSnapshot(refAcessos, opcoes, (snap) => {
@@ -160,18 +215,6 @@ function escutarTudo() {
     marcarConexao(snap);
     renderAcessos();
   }, erroDe("acessos"));
-
-  // Somente leitura: serve para avisar quantas tarefas usam um departamento
-  // antes de exclui-lo ou renomea-lo.
-  onSnapshot(refCards, (snap) => {
-    cards = snap.docs.map((d) => ({
-      id: d.id,
-      departamento: d.data().departamento || "",
-      coluna: d.data().coluna || ""
-    }));
-    renderDepartamentos();
-    renderColunas();
-  }, erroDe("tarefas"));
 }
 
 function marcarConexao(snap) {
@@ -285,7 +328,15 @@ $("formDepartamento").addEventListener("submit", async (e) => {
 });
 
 // Renomear propaga para as tarefas e os acessos, porque ambos guardam o NOME.
+let usuarioLogado = null; // quem esta na tela (para a auditoria do renomear)
+
 async function renomearDepartamento(dep) {
+  const bloqueio = erroDepartamentoFixo(dep.nome);
+  if (bloqueio) {
+    $("erroDepartamento").textContent = bloqueio;
+    return;
+  }
+
   const novo = prompt(
     `Renomear "${dep.nome}" para:
 (sempre em CAIXA ALTA, sem acentos)`,
@@ -301,37 +352,59 @@ async function renomearDepartamento(dep) {
     return;
   }
 
-  const tarefas = cards.filter((c) => c.departamento === dep.nome);
+  let tarefas;
+  try {
+    tarefas = await tarefasDoDepartamento(dep.nome);
+  } catch (err) {
+    console.error("[admin] tarefas do departamento:", err);
+    $("erroDepartamento").textContent = "Não foi possível ler as tarefas do departamento. Tente de novo.";
+    return;
+  }
   const vinculos = acessos.filter((a) => a.departamentos.includes(dep.nome));
+  // Pedido de transferencia aberto apontaria o nome antigo: e cancelado no lote.
+  const comPedido = tarefas.filter((c) => c.transferenciaId);
+  if (comPedido.length && !confirm(
+    `${comPedido.length} tarefa(s) de "${dep.nome}" têm pedido de transferência aberto. Os pedidos serão cancelados. Continuar?`
+  )) return;
 
   try {
-    const lote = writeBatch(db);
-    lote.update(doc(db, COLECAO_DEPARTAMENTOS, dep.id), {
-      nome,
-      atualizadoEm: serverTimestamp()
+    const pedidos = await Promise.all(comPedido.map((c) =>
+      lerPedido(db, { transferencias: COLECAO_TRANSFERENCIAS }, c.transferenciaId).catch(() => null)));
+    const usuario = { email: usuarioLogado.email, nome: (usuarioLogado.user && usuarioLogado.user.displayName) || usuarioLogado.email };
+    await executarOps(db, opsRenomearDepartamento({
+      depId: dep.id, de: dep.nome, para: nome, cards: tarefas, acessos, usuario,
+      col: { cards: COLECAO_CARDS, transferencias: COLECAO_TRANSFERENCIAS, departamentos: COLECAO_DEPARTAMENTOS, acessos: COLECAO_ACESSOS }
+    }));
+    comPedido.forEach((c, i) => {
+      const base = pedidos[i] || { id: c.transferenciaId, cardId: c.id, cardTitulo: c.titulo, departamento: dep.nome,
+        deEmail: c.responsavelEmail || "", paraEmail: "" };
+      registrarTransferencia(base, "cancelou_transf", usuario);
     });
-    tarefas.forEach((c) =>
-      lote.update(doc(db, COLECAO_CARDS, c.id), { departamento: nome })
-    );
-    vinculos.forEach((a) =>
-      lote.update(doc(db, COLECAO_ACESSOS, a.id), {
-        departamentos: a.departamentos.map((n) => (n === dep.nome ? nome : n)),
-        atualizadoEm: serverTimestamp()
-      })
-    );
-    await lote.commit();
 
     setStatus(
       `Renomeado para "${nome}" — ${tarefas.length} tarefa(s) e ${vinculos.length} acesso(s) atualizados.`
     );
   } catch (err) {
     console.error("[admin] falha ao renomear:", err);
-    $("erroDepartamento").textContent = "Erro ao renomear.";
+    $("erroDepartamento").textContent = err.code === "permission-denied"
+      ? "O Firestore recusou a renomeação: sem permissão."
+      : "Erro ao renomear. Verifique a conexão.";
   }
 }
 
 async function excluirDepartamento(dep) {
-  const usos = tarefasUsando(dep.nome);
+  const bloqueio = erroDepartamentoFixo(dep.nome);
+  if (bloqueio) {
+    $("erroDepartamento").textContent = bloqueio;
+    return;
+  }
+
+  // Conta na hora: o numero na tela pode ter mudado. Sem contagem, nao exclui.
+  const usos = await contarTarefas(where("departamento", "==", dep.nome)).catch(() => null);
+  if (usos === null) {
+    $("erroDepartamento").textContent = "Não foi possível conferir as tarefas deste departamento. Tente de novo.";
+    return;
+  }
   if (usos > 0) {
     $("erroDepartamento").textContent =
       `"${dep.nome}" não pode ser excluído: ${usos} tarefa(s) ainda usam. Troque o departamento delas antes.`;
@@ -532,7 +605,7 @@ function renderColunas() {
 }
 
 function tarefasNaColuna(nomeDep, colId) {
-  return cards.filter((c) => c.departamento === nomeDep && c.coluna === colId).length;
+  return usosColuna[`${nomeDep}|${colId}`] ?? "…";
 }
 
 // Grava o array inteiro. Como sao no maximo 6 itens, reescrever tudo e mais
@@ -565,6 +638,7 @@ function colunasEditaveis() {
 
 $("depColunas").addEventListener("change", (e) => {
   depSelecionado = e.target.value;
+  contarColunas();
   renderColunas();
   renderSubs();
 });
@@ -624,7 +698,12 @@ async function excluirColuna(indice) {
   const atuais = colunasEditaveis();
   const alvo = atuais[indice];
 
-  const usos = tarefasNaColuna(dep.nome, alvo.id);
+  // Conta na hora: o numero na tela pode ter mudado. Sem contagem, nao exclui.
+  const usos = await contarTarefas(where("departamento", "==", dep.nome), where("coluna", "==", alvo.id)).catch(() => null);
+  if (usos === null) {
+    $("erroColuna").textContent = "Não foi possível conferir as tarefas desta lista. Tente de novo.";
+    return;
+  }
   if (usos > 0) {
     $("erroColuna").textContent =
       `"${alvo.nome}" tem ${usos} tarefa(s). Mova essas tarefas antes de excluir a lista.`;
@@ -1033,12 +1112,12 @@ async function aprovarPedido(ac) {
 /* Boot                                                                       */
 /* -------------------------------------------------------------------------- */
 
-
 // Esta pagina exige permissao de administrador (campo `admin` em kanban_acessos).
 // Excecao de primeiro acesso: se NENHUM administrador existir ainda, o primeiro
 // usuario autenticado consegue entrar e se cadastrar - senao o cadastro nasceria
 // trancado, sem ninguem capaz de abrir.
 protegerPagina({ exigirAdmin: false }).then((logado) => {
+  usuarioLogado = logado;
   const ehSupervisor = logado.permissao.supervisor === true;
   // So admin e supervisor abrem a configuracao. Em modo aberto (setup inicial),
   // qualquer logado entra para cadastrar o primeiro administrador. O dono entra
@@ -1062,6 +1141,7 @@ protegerPagina({ exigirAdmin: false }).then((logado) => {
   permissaoAtual = logado.permissao;
   montarBarraUsuario($("barraUsuario"), logado);
   ajustarSubmenu(logado.permissao);
+  montarTopo(logado.permissao, { aberto: ADMIN_ABERTO });
 
   // Supervisor (que nao e admin) so gerencia listas/subtarefas dos deps dele:
   // esconde os paineis de Departamentos e de Acessos.
@@ -1071,6 +1151,7 @@ protegerPagina({ exigirAdmin: false }).then((logado) => {
   renderColunas();
   renderSubs();
   escutarTudo();
+  avisarResponsavelSemEmail().catch((e) => console.error("[admin] tarefas sem e-mail:", e));
 });
 
 // Deixa a tela de configuracao so com o painel de Listas/Subtarefas.

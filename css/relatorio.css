@@ -309,3 +309,6 @@
   border-radius:4px;
   font-weight:600;
 }
+
+/* Auditoria e relatorio: "Carregar mais" abaixo da tabela */
+.carregar-mais{text-align:center; margin:12px 0 0;}

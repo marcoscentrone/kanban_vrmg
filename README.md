@@ -275,9 +275,10 @@ Na hora de plugar o **Firebase Authentication** do portal, o único ponto a muda
 basta trocar pelo `displayName` do usuário logado e apertar as regras do
 Firestore para `request.auth != null`.
 
-## Levantamento (em construção)
+## Levantamento
 
-O sistema de Levantamento de migração está vindo para este mesmo projeto Firebase,
+O sistema de Levantamento de migração fica neste mesmo projeto Firebase (vai para a
+produção na efetivação de dezembro/2026, ver [docs/efetivacao.md](docs/efetivacao.md)),
 só para o departamento **MIGRACAO**. O desenho aprovado está em
 [docs/superpowers/specs/2026-12-16-levantamento-online-design.md](docs/superpowers/specs/2026-12-16-levantamento-online-design.md).
 
@@ -287,6 +288,72 @@ só para o departamento **MIGRACAO**. O desenho aprovado está em
   supervisor de MIGRACAO vê todos os projetos; o usuário comum só os dele.
 - O projeto só pode ser criado junto com o card do Kanban, no mesmo lote.
 - Módulo compartilhado: `levantamento/js/modelo.js`.
+
+## Ambiente de teste — https://kanbanvr-teste.web.app
+
+Cópia do Kanban (e do Levantamento) num **site separado**, com **dados separados**:
+todas as coleções levam `teste_` na frente (`teste_kanban_cards`,
+`teste_levantamento/...`). O Kanban em uso (kanbanvr.web.app) não é afetado.
+
+- **Regras:** `regras/producao.rules` é a cópia do que está NO AR (não editar à
+  toa); `regras/desenvolvimento.rules` é onde a versão nova evolui. O
+  `firestore.rules` é **gerado** (`npm run gerar:teste`): produção intacta + um
+  bloco de teste gerado do desenvolvimento, com os nomes `teste_`.
+- **Índices:** `regras/indices.json` (fonte) → `firestore.indexes.json` (gerado, com cópias `teste_`).
+- **Site de teste:** gerado em `ambiente-teste/site/` a partir das páginas do
+  repositório, com as coleções trocadas e a faixa "AMBIENTE DE TESTE".
+- **Publicar o teste:** `npm run publicar:teste` (ou `-- --seco`). Gera, roda os
+  testes e **só publica se a parte de produção for idêntica às regras no ar**.
+  Publica regras, índices e o site `teste`; nunca o site de produção.
+- **Cadastros do teste:** `node ambiente-teste/copiar-cadastros.mjs` copia uma vez
+  pessoas e departamentos para `teste_`.
+- **Efetivar** (levar o teste para a produção): passo a passo em
+  [docs/efetivacao.md](docs/efetivacao.md). Scripts em `efetivacao/` (cópia de
+  segurança, cópia dos cadastros do Levantamento e `efetivar.mjs`, que faz o dia);
+  ensaio com os dados reais em `testes/efetivacao/ensaio.mjs`.
+- O site de produção só é publicado com `--only hosting:producao` (os dois sites
+  são alvos separados em `.firebaserc`).
+
+### Levantamento no ambiente de teste
+
+- **Entrar:** na barra do topo (Quadros | Projetos), a aba **Projetos** aparece para o admin e
+  para quem é da MIGRACAO (ou direto em `https://kanbanvr-teste.web.app/levantamento/`).
+- **Projetos (início):** só os projetos em que a pessoa logada é a responsável, o
+  "+ Novo projeto" e os pedidos para ela aceitar. Vale também para supervisão e admin.
+- **Configurações › Projetos** (`levantamento/gestao.html`): os cadastrados
+  aguardando liberação, os liberados de todos, Sistemas e Itens e Subitens. Só
+  supervisão de MIGRACAO e admin veem todos e alteram os cadastros.
+- **O projeto:** dados, Atividades (subtarefas do card), Itens do sistema,
+  finalizar/cancelar.
+- **Primeiro uso:** cadastre os itens em "Itens e Subitens" e depois os sistemas
+  com o padrão de cada um; ao informar o sistema num projeto, os itens ainda não
+  preenchidos recebem esse padrão.
+- **Quem vê um projeto:** o responsável, a supervisão de MIGRACAO e o admin (a
+  mesma regra de leitura dos cards). Projeto sem responsável fica "aguardando
+  liberação" e só a supervisão vê.
+- **CNPJ repetido:** ao criar um projeto ou trocar o CNPJ, a tela mostra os outros
+  projetos abertos com aquele CNPJ (nome, com quem está ou aguardando liberação) e
+  pergunta se quer continuar. Finalizados e cancelados não contam. A equipe lê só esse resumo
+  (`levantamento/dados/resumosCnpj`), não a ficha. O resumo é atualizado a cada
+  gravação do projeto; **na primeira vez, um admin ou a supervisão precisa abrir
+  Configurações › Projetos**, que cria os resumos dos projetos que já existiam.
+
+### Passar tarefa para um colega (com aceite)
+
+- **Passar para…:** no card (Kanban) ou no projeto (Levantamento), o responsável,
+  a supervisão do departamento ou o admin escolhe um colega do **mesmo
+  departamento** e escreve o motivo (até 200 caracteres). O card mostra
+  "aguardando aceite" e continua com o responsável atual até a resposta; quem
+  pediu pode **Desistir**.
+- **Para aceitar (n):** o colega vê os pedidos no topo do quadro (e no bloco
+  "Projetos para você aceitar" da lista de Projetos). **Aceitar** troca o responsável do card e,
+  se o card for ligado a um projeto, do projeto junto; **Recusar** não muda nada.
+- Trocar o responsável direto, mudar o departamento, finalizar, cancelar ou
+  excluir com pedido aberto fecha o pedido no mesmo lote (desistida ou cancelada).
+  Renomear o departamento (configuração) cancela os pedidos abertos dele. A
+  MIGRACAO não pode ser renomeada nem excluída: o Levantamento depende dela.
+- Tudo fica em `teste_kanban_transferencias` (histórico no card/projeto) e no
+  relatório de auditoria.
 
 ## Testes
 

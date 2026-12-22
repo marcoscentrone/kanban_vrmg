@@ -45,6 +45,7 @@ import {
   where,
   limit
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { escapeHtml } from "./util.js";
 
 const provider = new GoogleAuthProvider();
 // Sempre perguntar qual conta usar - evita entrar com a conta pessoal sem querer.
@@ -465,18 +466,6 @@ export function protegerPagina({ exigirAdmin = false } = {}) {
 /* -------------------------------------------------------------------------- */
 /* Barra do usuario logado (canto superior)                                   */
 /* -------------------------------------------------------------------------- */
-
-// Escapa < > & " ' para uso seguro em texto E em atributos. Mesma funcao das
-// outras telas; auth.js nao tinha uma porque so inseria dado "confiavel" - mas
-// email e photoURL vem de fora (token/Google) e nao devem ir crus para o HTML.
-function escapeHtml(str) {
-  return String(str == null ? "" : str)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
 
 // A aba "Configuracao" (admin.html) so faz sentido para administrador. Quem nao
 // e admin fica apenas com Relatorio e Auditoria no submenu - some o link dele.

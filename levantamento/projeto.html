@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://www.gstatic.com; connect-src 'self' https://*.googleapis.com https://kanbanvr.firebaseapp.com https://apis.google.com https://www.gstatic.com; frame-src https://kanbanvr.firebaseapp.com https://accounts.google.com https://apis.google.com; base-uri 'none'; object-src 'none'">
+<title>Levantamento — Projeto</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="../css/kanban.css">
+<link rel="stylesheet" href="../css/admin.css">
+<link rel="stylesheet" href="../css/auth.css">
+<link rel="stylesheet" href="css/levantamento.css">
+<!-- modulepreload: gerado por testes/ambiente-teste/preload.mjs -->
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js">
+<link rel="modulepreload" href="../js/arquivo.js">
+<link rel="modulepreload" href="../js/auditoria.js">
+<link rel="modulepreload" href="../js/auth.js">
+<link rel="modulepreload" href="../js/colunas.js">
+<link rel="modulepreload" href="../js/filtros-url.js">
+<link rel="modulepreload" href="../js/firebase-config.js">
+<link rel="modulepreload" href="../js/passar-para.js">
+<link rel="modulepreload" href="../js/subtarefas.js">
+<link rel="modulepreload" href="../js/topo.js">
+<link rel="modulepreload" href="../js/transferencias-dados.js">
+<link rel="modulepreload" href="../js/transferencias.js">
+<link rel="modulepreload" href="../js/util.js">
+<link rel="modulepreload" href="js/catalogo.js">
+<link rel="modulepreload" href="js/dados.js">
+<link rel="modulepreload" href="js/executar.js">
+<link rel="modulepreload" href="js/modelo.js">
+<link rel="modulepreload" href="js/negocio.js">
+<link rel="modulepreload" href="js/operacoes.js">
+<link rel="modulepreload" href="js/projeto-transf.js">
+<link rel="modulepreload" href="js/resumo-dados.js">
+<link rel="modulepreload" href="js/resumo.js">
+<!-- /modulepreload -->
+</head>
+<body>
+
+<div class="board-shell">
+
+  <div class="topo">
+    <nav class="abas" aria-label="Principal">
+      <a href="../index.html">Quadros</a>
+      <a href="index.html" id="abaProjetos" class="ativa" aria-current="true" style="display:none;">Projetos</a>
+    </nav>
+    <div class="topo-dir">
+      <a class="btn-ghost btn-config" href="../admin.html" id="linkAdmin" style="display:none;">⚙ Configurações</a>
+      <div id="barraUsuario"></div>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div>
+      <h1>Levantamento de <span>Migração</span></h1>
+      <p>VR Software — Unidade Minas Gerais · projeto</p>
+    </div>
+    <div class="actions-row">
+      <a class="btn-ghost" href="index.html" id="voltarProjetos">← Projetos</a>
+    </div>
+  </div>
+
+  <div class="status-line" id="statusLine">Carregando projeto…</div>
+
+  <main class="lev-bloco" id="cartao" style="display:none;">
+    <div class="lev-cab">
+      <div>
+        <h2 id="pRazao"></h2>
+        <div class="sub" id="pSub"></div>
+      </div>
+      <div class="lev-acoes">
+        <button class="btn-ghost btn-sm" type="button" id="editarBtn">Editar</button>
+        <button class="btn-ghost btn-sm" type="button" id="passarBtn" style="display:none;">Passar para…</button>
+        <button class="btn-primary btn-sm" type="button" id="finalizarBtn">Finalizar</button>
+        <button class="link-btn" type="button" id="cancelarBtn">Cancelar projeto</button>
+      </div>
+    </div>
+    <div class="lev-bloqueio" id="pendencias" style="display:none;"></div>
+    <div class="lev-transf" id="transfFaixa" style="display:none;">
+      <span id="transfTexto"></span>
+      <button class="link-btn" type="button" id="desistirBtn" style="display:none;">Desistir</button>
+    </div>
+
+    <h4 class="lev-sec">Dados do levantamento</h4>
+    <div class="lev-dados" id="pDados"></div>
+
+    <div class="lev-abas">
+      <button type="button" class="ativo" data-aba="atividades">Atividades</button>
+      <button type="button" data-aba="itens">Itens do sistema</button>
+    </div>
+    <section id="abaAtividades"></section>
+    <section id="abaItens" style="display:none;"></section>
+
+    <details class="lev-historico" id="historicoBox" style="display:none;">
+      <summary>Histórico de transferências</summary>
+      <div id="historicoCorpo" class="lev-vazio">Carregando…</div>
+    </details>
+  </main>
+</div>
+
+<div class="overlay" id="overlayEditar">
+  <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="tituloEditar">
+    <h2 id="tituloEditar">Editar projeto</h2>
+    <div class="field"><label for="eRazao">Razão social</label><input id="eRazao" maxlength="255"></div>
+    <div class="field-row">
+      <div class="field"><label for="eCnpj">CNPJ</label><input id="eCnpj" maxlength="18"></div>
+      <div class="field"><label for="eResp">Responsável</label><select id="eResp"></select></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="eInicio">Data de início</label><input id="eInicio" type="date"></div>
+      <div class="field"><label for="ePrevista">Data prevista</label><input id="ePrevista" type="date"></div>
+    </div>
+    <h4 class="lev-sec">Questionário</h4>
+    <div class="field-row">
+      <div class="field"><label for="eSistema">Sistema atual</label><select id="eSistema"></select></div>
+      <div class="field"><label for="eLojas">Quantidade de lojas</label><input id="eLojas" type="number" min="0" step="1"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="eRegime">Regime tributário</label><select id="eRegime"></select></div>
+      <div class="field"><label for="eModelo">Modelo do banco</label><select id="eModelo"></select></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="eUsuario">Usuário do banco</label><input id="eUsuario" maxlength="100"></div>
+      <div class="field"><label for="eSenha">Senha do banco</label><input id="eSenha" maxlength="255" autocomplete="off"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="eUnificado">Banco unificado</label><select id="eUnificado" data-resposta></select></div>
+      <div class="field"><label for="eBackup">Tem backup</label><select id="eBackup" data-resposta></select></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="ePlanilha">Gera planilhas</label><select id="ePlanilha" data-resposta></select></div>
+      <div class="field"><label for="eSofthouse">Softhouse sabe da troca</label><select id="eSofthouse" data-resposta></select></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="eTi">Tem profissional de T.I.</label><select id="eTi" data-resposta></select></div>
+      <div class="field"><label for="ePeriodo">Disponibilidade</label><select id="ePeriodo"></select></div>
+    </div>
+    <div class="field"><label for="eValidacao">Quem vai validar</label><input id="eValidacao" maxlength="255"></div>
+    <div class="field"><label for="eObs">Observações</label><textarea id="eObs" rows="3" maxlength="5000"></textarea></div>
+    <div class="modal-error" id="erroEditar"></div>
+    <div class="modal-actions">
+      <span></span>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-ghost" type="button" id="fecharEditar">Cancelar</button>
+        <button class="btn-primary" type="button" id="salvarEditar">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayPassar">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tituloPassar">
+    <h2 id="tituloPassar">Passar o projeto para…</h2>
+    <p class="sub">O colega precisa aceitar. Até lá, o projeto e o card continuam com o responsável atual.</p>
+    <div class="field"><label for="pColega">Colega</label><select id="pColega"></select></div>
+    <div class="field"><label for="pMotivo">Motivo</label><textarea id="pMotivo" rows="3" maxlength="200"></textarea></div>
+    <div class="modal-error" id="erroPassar"></div>
+    <div class="modal-actions">
+      <span></span>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-ghost" type="button" id="fecharPassar">Cancelar</button>
+        <button class="btn-primary" type="button" id="enviarPassar">Enviar pedido</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/projeto.js"></script>
+</body>
+</html>
