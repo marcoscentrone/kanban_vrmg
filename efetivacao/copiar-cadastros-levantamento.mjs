@@ -5,8 +5,7 @@
 // num destino, e cada gravacao exige que o documento ainda nao exista (nada e sobrescrito).
 // Rodar: node efetivacao/copiar-cadastros-levantamento.mjs           (padrao: so mostra, nada grava)
 //        node efetivacao/copiar-cadastros-levantamento.mjs --gravar  (grava; so com o OK do Marcos)
-import { fileURLToPath } from "node:url";
-import { PROJETO, clienteDeLeitura, tokenDoCli, docDoRest, camposParaRest } from "./firestore-rest.mjs";
+import { PROJETO, clienteDeLeitura, tokenDoCli, docDoRest, camposParaRest, ehPrincipal } from "./firestore-rest.mjs";
 
 const RAIZ_TESTE = "teste_levantamento/dados";
 const RAIZ_DOCS = `projects/${PROJETO}/databases/(default)/documents`;
@@ -103,4 +102,4 @@ async function principal() {
   console.log(`Copiados ${copiar.length} documentos.`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) await principal();
+if (ehPrincipal(import.meta.url, process.argv[1])) await principal();

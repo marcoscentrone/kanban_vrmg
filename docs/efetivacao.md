@@ -25,8 +25,9 @@ O site de teste publica regras, índices e site juntos; a produção não. A ord
 
 1. `node efetivacao/copia-seguranca.mjs` — cópia de segurança (só lê). Fica em
    `C:\Users\<usuário>\kanban-copias\AAAA-MM-DD-HHmm\`, fora do repositório.
-2. `ENSAIO_COPIA=<essa pasta> node testes/emulador.mjs testes/efetivacao/ensaio.mjs`
-   — ensaio no emulador local (2 a 3 minutos). As listas **(a)** e **(b)** de
+2. Ensaio no emulador local (cerca de 1 minuto). No PowerShell:
+   `$env:ENSAIO_COPIA='<essa pasta>'; node testes/emulador.mjs testes/efetivacao/ensaio.mjs`
+   (no Git Bash: `ENSAIO_COPIA=<essa pasta> node testes/emulador.mjs testes/efetivacao/ensaio.mjs`). As listas **(a)** e **(b)** de
    `ensaio.txt` têm de estar vazias; se não estiverem, **não efetivar**.
 3. `node efetivacao/copiar-cadastros-levantamento.mjs` — mostra o que será copiado
    (só lê) e confere que a produção está vazia nesses destinos.

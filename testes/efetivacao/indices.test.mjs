@@ -20,3 +20,19 @@ test("um CREATING aparece em faltam, com a coleção e os campos", () => {
 test("resposta sem índices", () => {
   assert.deepEqual(indicesProntos({}), { prontos: 0, total: 0, faltam: [] });
 });
+
+import { camposProntos } from "../../efetivacao/indices.mjs";
+const campo = (cg, f, states) => ({
+  name: `projects/kanbanvr/databases/(default)/collectionGroups/${cg}/fields/${f}`,
+  indexConfig: { usesAncestorConfig: false, indexes: states.map((state) => ({ queryScope: "COLLECTION_GROUP", state })) },
+});
+
+test("índices de campo (fieldOverrides): todos READY", () => {
+  assert.deepEqual(camposProntos({ fields: [campo("atividades", "situacao", ["READY", "READY"])] }), { prontos: 2, total: 2, faltam: [] });
+});
+
+test("índice de campo ainda CREATING aparece em faltam", () => {
+  assert.deepEqual(camposProntos({ fields: [campo("itens", "possui", ["READY", "CREATING"])] }),
+    { prontos: 1, total: 2, faltam: ["itens.possui (COLLECTION_GROUP) — CREATING"] });
+  assert.deepEqual(camposProntos({}), { prontos: 0, total: 0, faltam: [] });
+});

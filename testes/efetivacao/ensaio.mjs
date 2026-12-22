@@ -14,10 +14,10 @@ import path from "node:path";
 import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
-import { gravacoesDoCard, gravacaoCriar, gravacaoRestaurar, gravacoesDeAdmin, gravacoesDePedido } from "./gravacoes-main.mjs";
+import { gravacoesDoCard, gravacaoCriar, gravacaoRestaurar, gravacoesDeAdmin, gravacoesDePedido,
+  gravacoesDeCadastro, gravacoesDoDepartamento, cardComoAMainLe } from "./gravacoes-main.mjs";
 
 const PASTA = process.env.ENSAIO_COPIA;
-const AMOSTRA = 5;
 const PARALELO = 24;
 const D = "@vrbelohorizonte.com.br";
 // Pessoas de mentira, UMA por departamento (as tentativas de departamentos diferentes
@@ -97,17 +97,17 @@ test("ensaio geral da efetivação", { timeout: 15 * 60 * 1000 }, async () => {
   // (b) gravacoes da main, como cada pessoa, numa amostra por departamento.
   const prepCard = (c) => ({ [`kanban_cards/${c.id}`]: c.dados, [`cards_finalizados/${c.id}`]: null, [`cards_cancelados/${c.id}`]: null });
   for (const lista of Object.values(cardsPorDep)) {
-    for (const c of lista.slice(0, AMOSTRA)) {
+    for (const c of lista) {
       const colunas = colunasDe(c.dados.departamento);
       for (const q of pessoas) {
         // O card vai no formato do SDK (Timestamps), como a main o le e regrava.
-        for (const g of gravacoesDoCard({ id: c.id, card: paraSdk(c.dados), eu: q, colunas, fv })) {
+        for (const g of gravacoesDoCard({ id: c.id, card: paraSdk(cardComoAMainLe(c.dados)), eu: q, colunas, fv })) {
           tentativas.push({ lista: "b", chave: c.id, quem: q, nome: g.nome, preparar: prepCard(c), fazer: g.fazer });
         }
       }
     }
   }
-  for (const a of arquivados.slice(0, 2 * AMOSTRA)) {
+  for (const a of arquivados) {
     const g = gravacaoRestaurar({ colecao: a.colecao, id: a.id, card: paraSdk(a.dados), colunas: colunasDe(a.dados.departamento), fv });
     for (const q of pessoas) {
       tentativas.push({ lista: "b", chave: a.id, quem: q, nome: g.nome, fazer: g.fazer,
@@ -129,11 +129,41 @@ test("ensaio geral da efetivação", { timeout: 15 * 60 * 1000 }, async () => {
           preparar: { [`kanban_acessos/${PENDENTE}`]: pendenteDoc, [`kanban_departamentos/${d.id}`]: d.dados } });
       }
     }
+    const MEMBRO = `ensaio-membro-${nome.toLowerCase()}${D}`, ACESSO = `ensaio-acesso-${nome.toLowerCase()}${D}`;
+    for (const q of pessoas) {
+      for (const g of gravacoesDeCadastro({ novoAcesso: ACESSO, membro: MEMBRO, departamento: nome, fv })) {
+        tentativas.push({ lista: "b", chave: nome, quem: q, nome: g.nome, fazer: g.fazer, preparar: {
+          [`kanban_acessos/${ACESSO}`]: null,
+          [`kanban_acessos/${MEMBRO}`]: { email: MEMBRO, departamentos: [nome], admin: false, supervisor: false } } });
+      }
+    }
+    // Lotes do departamento: mexem em tarefas e acessos reais, entao rodam sozinhos, no fim,
+    // e cada um volta antes tudo o que o lote toca.
+    const cardsDoDep = cards.filter((c) => c.dados.departamento === nome);
+    const vinculos = acessos.filter((a) => (a.departamentos || []).includes(nome)).map((a) => ({ email: a.email, departamentos: a.departamentos }));
+    const prepDep = { [`kanban_departamentos/${d.id}`]: d.dados,
+      ...Object.fromEntries(cardsDoDep.map((c) => [`kanban_cards/${c.id}`, c.dados])),
+      ...Object.fromEntries(docsDe("kanban_acessos").map((a) => [`kanban_acessos/${a.id}`, a.dados])) };
+    for (const q of pessoas) {
+      for (const g of gravacoesDoDepartamento({ departamentoId: d.id, nome, cardIds: cardsDoDep.map((c) => c.id), vinculos, fv })) {
+        tentativas.push({ lista: "b", chave: "__sozinha", sozinha: true, quem: q, nome: g.nome, fazer: g.fazer, preparar: prepDep,
+          recusaAprovada: nome === "MIGRACAO" ? "MIGRACAO não é renomeada nem excluída (aprovado em 21/12/2026)" : "" });
+      }
+    }
     for (const g of gravacoesDePedido({ novo: NOVO, pendente: PENDENTE, departamento: nome, fv })) {
       tentativas.push({ lista: "b", chave: nome, quem: g.quem, nome: g.nome, fazer: g.fazer,
         preparar: { [`kanban_acessos/${NOVO}`]: null, [`kanban_acessos/${PENDENTE}`]: pendenteDoc } });
     }
   }
+
+  // ---- Trava: cada gravação da main entra pelo menos uma vez ----
+  const COBERTURA = ["avançar etapa", "mover de lista", "pegar para mim", "salvar o modal", "finalizar", "cancelar",
+    "auditoria: registrar alteração", "auditoria: registrar etapa", "criar tarefa", "restaurar de cards_finalizados",
+    "restaurar de cards_cancelados", "aprovar pedido", "salvar acesso (formulário)", "cadastrar acesso novo",
+    "remover acesso", "criar departamento", "renomear departamento", "excluir departamento", "salvar listas",
+    "salvar etapas-padrão", "pedir acesso (primeiro login)", "trocar o pedido de acesso"];
+  const semTentativa = COBERTURA.filter((n) => !tentativas.some((t) => t.nome.startsWith(n)));
+  assert.deepEqual(semTentativa, [], "gravações da main sem nenhuma tentativa no ensaio");
 
   // ---- Roda tudo com as regras de hoje e com as novas ----
   const resultados = {}; // regras -> { tentativas: [..], leituras: Map("pessoa|caminho" -> bool) }
@@ -155,7 +185,14 @@ test("ensaio geral da efetivação", { timeout: 15 * 60 * 1000 }, async () => {
       }
     });
     await semear(copia);
-    const dbDe = (email) => env.authenticatedContext(uid(email), { email, email_verified: true }).firestore();
+    // Uma conexao por pessoa e por grupo de tentativas (abrir uma por tentativa esgota a
+    // memoria; dividir uma entre grupos paralelos faz o SDK repetir gravacoes recusadas).
+    const conexoes = new Map();
+    const dbDe = (email, grupo = "leitura") => {
+      const k = `${email}|${grupo}`;
+      if (!conexoes.has(k)) conexoes.set(k, env.authenticatedContext(uid(email), { email, email_verified: true }).firestore());
+      return conexoes.get(k);
+    };
 
     // (d) leitura doc a doc, com os dados intactos.
     const leituras = new Map();
@@ -166,19 +203,21 @@ test("ensaio geral da efetivação", { timeout: 15 * 60 * 1000 }, async () => {
 
     // Gravacoes: as do mesmo card/departamento em sequencia (uma prepara o que a outra mexeu).
     const porChave = {};
-    for (const [i, t] of tentativas.entries()) (porChave[t.chave] ||= []).push(i);
+    for (const [i, t] of tentativas.entries()) if (!t.sozinha) (porChave[t.chave] ||= []).push(i);
     const saida = new Array(tentativas.length);
-    await Promise.all(Object.values(porChave).map(async (idx) => {
+    const rodarEmOrdem = async (idx) => {
       for (const i of idx) {
         const t = tentativas[i];
         await semear(t.preparar);
-        try { await t.fazer(dbDe(t.quem)); saida[i] = "ok"; }
+        try { await t.fazer(dbDe(t.quem, t.chave)); saida[i] = "ok"; }
         catch (e) {
           saida[i] = e.code !== "permission-denied" ? `erro: ${e.message}`
             : /maximum of 1000 expressions/.test(e.message) ? "recusado (limite de 1000 expressões)" : "recusado";
         }
       }
-    }));
+    };
+    await Promise.all(Object.values(porChave).map(rodarEmOrdem));
+    await rodarEmOrdem(tentativas.map((t, i) => (t.sozinha ? i : -1)).filter((i) => i >= 0));
     resultados[rotulo] = { saida, leituras };
     await env.cleanup();
   }
@@ -191,8 +230,10 @@ test("ensaio geral da efetivação", { timeout: 15 * 60 * 1000 }, async () => {
       const c = cards.find((x) => x.id === t.chave).dados;
       return `card ${t.chave} "${c.titulo}" (${c.departamento ?? "sem departamento"}) | ${t.quem} | nova: ${nova.saida[i]}, hoje: ${hoje.saida[i]} | motivo provável: ${motivosDoCard(c).join("; ") || "outra regra"}`;
     });
-  const listaB = tentativas.map((t, i) => ({ t, i })).filter(({ t, i }) => t.lista === "b" && hoje.saida[i] === "ok" && nova.saida[i] !== "ok")
+  const listaB = tentativas.map((t, i) => ({ t, i })).filter(({ t, i }) => t.lista === "b" && !t.recusaAprovada && hoje.saida[i] === "ok" && nova.saida[i] !== "ok")
     .map(({ t, i }) => `${desc(t)} | nova: ${nova.saida[i]}`);
+  const aprovadas = tentativas.map((t, i) => ({ t, i })).filter(({ t, i }) => t.recusaAprovada && hoje.saida[i] === "ok" && nova.saida[i] !== "ok")
+    .map(({ t }) => `${desc(t)} | ${t.recusaAprovada}`);
   const ganhaGravar = tentativas.map((t, i) => ({ t, i })).filter(({ t, i }) => t.lista === "b" && hoje.saida[i] !== "ok" && nova.saida[i] === "ok")
     .map(({ t }) => desc(t));
   const erros = tentativas.map((t, i) => ({ t, i })).filter(({ i }) => String(hoje.saida[i]).startsWith("erro") || String(nova.saida[i]).startsWith("erro"))
@@ -227,6 +268,7 @@ test("ensaio geral da efetivação", { timeout: 15 * 60 * 1000 }, async () => {
     `nova ${nova.saida.filter((s) => s === "ok").length} gravações e ${[...nova.leituras.values()].filter(Boolean).length} leituras.`, "",
     ...bloco("(a) Cards que a regra nova recusa na edição", listaA),
     ...bloco("(b) Gravações da main que passam hoje e a regra nova recusa", listaB),
+    ...bloco("Recusas novas já aprovadas pelo Marcos (não bloqueiam)", aprovadas),
     ...bloco("(c) Cards com responsável e sem e-mail do responsável", listaC),
     ...bloco("(d) Pessoas que perdem ou ganham acesso", listaD),
     ...bloco("Erros que não são de permissão (conferir)", erros),

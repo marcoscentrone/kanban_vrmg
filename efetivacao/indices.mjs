@@ -8,3 +8,14 @@ export function indicesProntos(resposta) {
   });
   return { prontos: lista.length - faltam.length, total: lista.length, faltam };
 }
+
+// Indices de campo (fieldOverrides, ex.: collection group de atividades.situacao).
+// resposta = GET .../collectionGroups/-/fields?filter=indexConfig.usesAncestorConfig:false
+export function camposProntos(resposta) {
+  const todos = (resposta?.fields || []).flatMap((f) => {
+    const [cg, campo] = f.name.split("/collectionGroups/")[1].split("/fields/");
+    return (f.indexConfig?.indexes || []).map((i) => ({ nome: `${cg}.${campo} (${i.queryScope})`, state: i.state }));
+  });
+  const faltam = todos.filter((i) => i.state !== "READY").map((i) => `${i.nome} — ${i.state}`);
+  return { prontos: todos.length - faltam.length, total: todos.length, faltam };
+}

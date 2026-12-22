@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 export const PROJETO = "kanbanvr";
 const RAIZ_DOCS = `projects/${PROJETO}/databases/(default)/documents`;
@@ -58,6 +59,14 @@ export function camposParaRest(dados) {
 export function docDoRest(doc) {
   const i = doc.name.indexOf("/documents/");
   return { caminho: doc.name.slice(i + "/documents/".length), dados: camposDoRest(doc.fields) };
+}
+
+// true quando o arquivo (import.meta.url) e o script rodado direto (process.argv[1]).
+// Compara caminhos resolvidos; no Windows sem diferenca de maiusculas (G: e g:).
+export function ehPrincipal(metaUrl, argv1) {
+  if (!argv1) return false;
+  const a = path.resolve(fileURLToPath(metaUrl)), b = path.resolve(argv1);
+  return process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b;
 }
 
 // Renova e le o token do Firebase CLI (o mesmo de ambiente-teste/publicar.mjs).

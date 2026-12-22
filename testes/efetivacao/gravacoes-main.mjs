@@ -136,3 +136,64 @@ export function gravacoesDePedido({ novo, pendente, departamento, fv }) {
       departamentoSolicitado: departamento, solicitadoEm: fv.serverTimestamp(), atualizadoEm: fv.serverTimestamp() }) },
   ];
 }
+
+// main:js/kanban.js (escuta do quadro) + main:js/subtarefas.js lerSubtarefas: o card como a
+// tela da main o le. E esse objeto que ela regrava ao mover, finalizar, avancar etapa...
+export function cardComoAMainLe(d) {
+  const subs = (Array.isArray(d.subtarefas) ? d.subtarefas : [])
+    .filter((s) => s && typeof s.nome === "string")
+    .map((s, i) => ({
+      id: typeof s.id === "string" && s.id ? s.id : `s${i + 1}`,
+      nome: s.nome.trim(),
+      estado: ESTADOS.includes(s.estado) ? s.estado : "pendente",
+      comentario: typeof s.comentario === "string" ? s.comentario.slice(0, 100) : "",
+    }))
+    .filter((s) => s.nome)
+    .slice(0, 10);
+  return {
+    titulo: d.titulo || "", descricao: d.descricao || "", coluna: d.coluna || "",
+    departamento: d.departamento || "", responsavel: d.responsavel || "",
+    responsavelEmail: (d.responsavelEmail || "").toLowerCase(),
+    prioridade: PRIORIDADES.includes(d.prioridade) ? d.prioridade : "media",
+    inicioPrevisto: typeof d.inicioPrevisto === "string" ? d.inicioPrevisto : "",
+    fimPrevisto: typeof d.fimPrevisto === "string" ? d.fimPrevisto : "",
+    finalizadoEm: d.finalizadoEm || null, criadoPor: (d.criadoPor || "").toLowerCase(),
+    subtarefas: subs, criadoEm: d.criadoEm || null, atualizadoEm: d.atualizadoEm || null,
+  };
+}
+
+// main:js/admin.js: cadastrar acesso novo (setDoc merge num e-mail sem cadastro = create),
+// remover acesso (deleteDoc) e criar departamento (addDoc).
+export function gravacoesDeCadastro({ novoAcesso, membro, departamento, fv }) {
+  return [
+    { nome: `cadastrar acesso novo em ${departamento}`, fazer: (db) => db.doc(`kanban_acessos/${novoAcesso}`).set({
+      email: novoAcesso, departamentos: [departamento], admin: false, supervisor: false, atualizadoEm: fv.serverTimestamp(),
+      departamentoSolicitado: fv.delete(), solicitadoEm: fv.delete(), criadoEm: fv.serverTimestamp() }, { merge: true }) },
+    { nome: `remover acesso de ${departamento}`, fazer: (db) => db.doc(`kanban_acessos/${membro}`).delete() },
+    { nome: `criar departamento (${departamento})`, fazer: (db) => db.collection("kanban_departamentos").add({
+      nome: `ENSAIO_${departamento}`, criadoEm: fv.serverTimestamp(), atualizadoEm: fv.serverTimestamp() }) },
+  ];
+}
+
+// main:js/admin.js renomearDepartamento e excluirDepartamento: lotes que mexem no
+// departamento, em TODAS as tarefas dele e nos acessos que o tem.
+export function gravacoesDoDepartamento({ departamentoId, nome, cardIds, vinculos, fv }) {
+  const novo = `${nome}X`;
+  return [
+    { nome: `renomear departamento ${nome} (lote com ${cardIds.length} tarefa(s) e ${vinculos.length} acesso(s))`, fazer: async (db) => {
+      const b = db.batch();
+      b.update(db.doc(`kanban_departamentos/${departamentoId}`), { nome: novo, atualizadoEm: fv.serverTimestamp() });
+      for (const id of cardIds) b.update(db.doc(`kanban_cards/${id}`), { departamento: novo });
+      for (const a of vinculos) b.update(db.doc(`kanban_acessos/${a.email}`), {
+        departamentos: a.departamentos.map((n) => (n === nome ? novo : n)), atualizadoEm: fv.serverTimestamp() });
+      await b.commit();
+    } },
+    { nome: `excluir departamento ${nome} (lote com ${vinculos.length} acesso(s))`, fazer: async (db) => {
+      const b = db.batch();
+      b.delete(db.doc(`kanban_departamentos/${departamentoId}`));
+      for (const a of vinculos) b.update(db.doc(`kanban_acessos/${a.email}`), {
+        departamentos: a.departamentos.filter((n) => n !== nome), atualizadoEm: fv.serverTimestamp() });
+      await b.commit();
+    } },
+  ];
+}

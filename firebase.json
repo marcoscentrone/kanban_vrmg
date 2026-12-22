@@ -32,6 +32,7 @@
         "package-lock.json",
         "testes/**",
         "docs/**",
+        "efetivacao/**",
         "**/*-debug.log",
         "ambiente-teste/**",
         "regras/**",
