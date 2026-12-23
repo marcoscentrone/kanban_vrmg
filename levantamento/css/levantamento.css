@@ -160,3 +160,4 @@
 .lev-cad-sub.lev-arrastando{opacity:.4;}
 .lev-cad-sub.lev-alvo-antes{box-shadow:0 -2px 0 var(--vr-orange);}
 .lev-cad-sub.lev-alvo-depois{box-shadow:0 2px 0 var(--vr-orange);}
+.lev-cad-itens td.lev-cad-atu{font-size:8px; color:#000; font-weight:500;}
