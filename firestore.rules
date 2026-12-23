@@ -979,11 +979,18 @@ service cloud.firestore {
           && (!('atualizadoEm' in d) || d.atualizadoEm is timestamp);
       }
 
+      // possui pode ficar vazio (linha trazida do sistema, ainda nao respondida).
+      function possuiOk(d) {
+        return !('possui' in d) || d.possui in [1, 2, 3];
+      }
+
       function itemValido(d) {
-        return d.keys().hasAll(['projetoId', 'possui'])
-          && d.keys().hasOnly(['projetoId', 'possui', 'migrado', 'validado', 'atualizado', 'observacao'])
+        return d.keys().hasAll(['projetoId'])
+          && d.keys().hasOnly(['projetoId', 'descricao', 'temAtualizado', 'possui', 'migrado', 'validado', 'atualizado', 'observacao'])
           && d.projetoId == projetoId
-          && d.possui in [1, 2, 3]
+          && possuiOk(d)
+          && textoAte(d, 'descricao', 255)
+          && d.get('temAtualizado', true) is bool
           && d.get('migrado', false) is bool
           && d.get('validado', false) is bool
           && d.get('atualizado', false) is bool
@@ -991,11 +998,12 @@ service cloud.firestore {
       }
 
       function subitemValido(d) {
-        return d.keys().hasAll(['projetoId', 'itemId', 'possui'])
-          && d.keys().hasOnly(['projetoId', 'itemId', 'possui', 'migrado', 'validado', 'observacao'])
+        return d.keys().hasAll(['projetoId', 'itemId'])
+          && d.keys().hasOnly(['projetoId', 'itemId', 'descricao', 'possui', 'migrado', 'validado', 'observacao'])
           && d.projetoId == projetoId
           && d.itemId is string && d.itemId.size() >= 1 && d.itemId.size() <= 100
-          && d.possui in [1, 2, 3]
+          && possuiOk(d)
+          && textoAte(d, 'descricao', 255)
           && d.get('migrado', false) is bool
           && d.get('validado', false) is bool
           && textoAte(d, 'observacao', 5000);
@@ -1095,32 +1103,58 @@ service cloud.firestore {
       }
     }
 
+    // O sistema 'padrao' (aprovado em 23/12/2026) e todo o cadastro de itens:
+    // ninguem exclui, o nome e sempre "Padrão" e ele nao tem marcas.
+    // Criar e editar sistemas e o cadastro de itens: quem e da MIGRACAO (aprovado
+    // em 23/12/2026). Excluir sistema, item ou subitem do cadastro: so a supervisao.
     match /levantamento/dados/sistemas/{sistemaId} {
       allow read: if entraNoLevantamento(meuAcessoLev());
-      allow delete: if veTodosProjetos(meuAcessoLev());
-      allow create, update: if veTodosProjetos(meuAcessoLev())
-        && request.resource.data.keys().hasOnly(['nome'])
-        && textoObrigatorio(request.resource.data, 'nome', 60);
+      allow delete: if sistemaId != 'padrao' && veTodosProjetos(meuAcessoLev());
+      allow create, update: if entraNoLevantamento(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['nome', 'padrao'])
+        && textoObrigatorio(request.resource.data, 'nome', 60)
+        && request.resource.data.get('padrao', false) is bool
+        && (sistemaId != 'padrao'
+          || (veTodosProjetos(meuAcessoLev())
+            && request.resource.data.nome == 'Padrão' && request.resource.data.get('padrao', false) == true));
 
+      // Lista de marcar: o documento existir = item marcado; desmarcar apaga.
       // id = id do item do catalogo.
       match /padraoItens/{itemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
-        allow delete: if veTodosProjetos(meuAcessoLev());
-        allow create, update: if veTodosProjetos(meuAcessoLev())
-          && request.resource.data.keys().hasOnly(['possui', 'observacao'])
-          && request.resource.data.get('possui', 0) in [1, 2, 3]
-          && textoAte(request.resource.data, 'observacao', 5000);
+        allow delete: if entraNoLevantamento(meuAcessoLev()); // desmarcar e editar
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().size() == 0;
       }
 
       // id = id do subitem do catalogo.
       match /padraoSubitens/{subitemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
-        allow delete: if veTodosProjetos(meuAcessoLev());
-        allow create, update: if veTodosProjetos(meuAcessoLev())
-          && request.resource.data.keys().hasOnly(['itemId', 'possui', 'observacao'])
+        allow delete: if entraNoLevantamento(meuAcessoLev()); // desmarcar e editar
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['itemId'])
+          && textoObrigatorio(request.resource.data, 'itemId', 100);
+      }
+
+      // Observacao do item/subitem neste sistema (aprovado em 23/12/2026): so
+      // existe com texto. Quem e da MIGRACAO e admin; no Padrao, ninguem.
+      match /obsItens/{itemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev());
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['observacao'])
+          && textoObrigatorio(request.resource.data, 'observacao', 5000)
+          && request.resource.data.observacao.trim().size() > 0;
+      }
+
+      match /obsSubitens/{subitemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev());
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['itemId', 'observacao'])
           && textoObrigatorio(request.resource.data, 'itemId', 100)
-          && request.resource.data.get('possui', 0) in [1, 2, 3]
-          && textoAte(request.resource.data, 'observacao', 5000);
+          && textoObrigatorio(request.resource.data, 'observacao', 5000)
+          && request.resource.data.observacao.trim().size() > 0;
       }
     }
 
@@ -1129,7 +1163,7 @@ service cloud.firestore {
     // grava a supervisao da MIGRACAO e o admin, junto com o item salvo.
     match /levantamento/dados/catalogoPronto/{docId} {
       allow read: if entraNoLevantamento(meuAcessoLev());
-      allow create, update: if docId == 'atual' && veTodosProjetos(meuAcessoLev())
+      allow create, update: if docId == 'atual' && entraNoLevantamento(meuAcessoLev())
         && request.resource.data.keys().hasOnly(['itens', 'atualizadoEm'])
         && request.resource.data.get('itens', null) is list
         && request.resource.data.itens.size() <= 2000
@@ -1140,20 +1174,23 @@ service cloud.firestore {
     match /levantamento/dados/catalogoItens/{itemId} {
       allow read: if entraNoLevantamento(meuAcessoLev());
       allow delete: if veTodosProjetos(meuAcessoLev());
-      allow create, update: if veTodosProjetos(meuAcessoLev())
-        && request.resource.data.keys().hasOnly(['descricao', 'tipoItem', 'observacao', 'temAtualizado'])
+      allow create, update: if entraNoLevantamento(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['descricao', 'tipoItem', 'observacao', 'temAtualizado', 'ordem'])
         && textoObrigatorio(request.resource.data, 'descricao', 255)
         && request.resource.data.get('tipoItem', 0) in [1, 2]
+        && request.resource.data.get('ordem', 0) is int
         && request.resource.data.get('temAtualizado', true) is bool
         && textoAte(request.resource.data, 'observacao', 5000);
 
+      // "perguntar" fica aceito so pelos documentos antigos; a tela nao grava mais.
       match /catalogoSubitens/{subitemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
         allow delete: if veTodosProjetos(meuAcessoLev());
-        allow create, update: if veTodosProjetos(meuAcessoLev())
-          && request.resource.data.keys().hasOnly(['descricao', 'perguntar'])
+        allow create, update: if entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['descricao', 'perguntar', 'ordem'])
           && textoObrigatorio(request.resource.data, 'descricao', 255)
-          && request.resource.data.get('perguntar', false) is bool;
+          && request.resource.data.get('perguntar', false) is bool
+          && request.resource.data.get('ordem', 0) is int;
       }
     }
 
@@ -2285,30 +2322,58 @@ service cloud.firestore {
       }
     }
 
+    // O sistema 'padrao' (aprovado em 23/12/2026) e todo o cadastro de itens:
+    // ninguem exclui, o nome e sempre "Padrão" e ele nao tem marcas.
+    // Criar e editar sistemas e o cadastro de itens: quem e da MIGRACAO (aprovado
+    // em 23/12/2026). Excluir sistema, item ou subitem do cadastro: so a supervisao.
     match /teste_levantamento/dados/teste_sistemas/{sistemaId} {
       allow read: if entraNoLevantamento(meuAcessoLev());
-      allow delete: if veTodosProjetos(meuAcessoLev());
-      allow create, update: if veTodosProjetos(meuAcessoLev())
+      allow delete: if sistemaId != 'padrao' && veTodosProjetos(meuAcessoLev());
+      allow create, update: if entraNoLevantamento(meuAcessoLev())
         && request.resource.data.keys().hasOnly(['nome', 'padrao'])
         && textoObrigatorio(request.resource.data, 'nome', 60)
-        && request.resource.data.get('padrao', false) is bool;
+        && request.resource.data.get('padrao', false) is bool
+        && (sistemaId != 'padrao'
+          || (veTodosProjetos(meuAcessoLev())
+            && request.resource.data.nome == 'Padrão' && request.resource.data.get('padrao', false) == true));
 
       // Lista de marcar: o documento existir = item marcado; desmarcar apaga.
       // id = id do item do catalogo.
       match /teste_padraoItens/{itemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
-        allow delete: if veTodosProjetos(meuAcessoLev());
-        allow create, update: if veTodosProjetos(meuAcessoLev())
+        allow delete: if entraNoLevantamento(meuAcessoLev()); // desmarcar e editar
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
           && request.resource.data.keys().size() == 0;
       }
 
       // id = id do subitem do catalogo.
       match /teste_padraoSubitens/{subitemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
-        allow delete: if veTodosProjetos(meuAcessoLev());
-        allow create, update: if veTodosProjetos(meuAcessoLev())
+        allow delete: if entraNoLevantamento(meuAcessoLev()); // desmarcar e editar
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
           && request.resource.data.keys().hasOnly(['itemId'])
           && textoObrigatorio(request.resource.data, 'itemId', 100);
+      }
+
+      // Observacao do item/subitem neste sistema (aprovado em 23/12/2026): so
+      // existe com texto. Quem e da MIGRACAO e admin; no Padrao, ninguem.
+      match /teste_obsItens/{itemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev());
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['observacao'])
+          && textoObrigatorio(request.resource.data, 'observacao', 5000)
+          && request.resource.data.observacao.trim().size() > 0;
+      }
+
+      match /teste_obsSubitens/{subitemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev());
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['itemId', 'observacao'])
+          && textoObrigatorio(request.resource.data, 'itemId', 100)
+          && textoObrigatorio(request.resource.data, 'observacao', 5000)
+          && request.resource.data.observacao.trim().size() > 0;
       }
     }
 
@@ -2317,7 +2382,7 @@ service cloud.firestore {
     // grava a supervisao da MIGRACAO e o admin, junto com o item salvo.
     match /teste_levantamento/dados/teste_catalogoPronto/{docId} {
       allow read: if entraNoLevantamento(meuAcessoLev());
-      allow create, update: if docId == 'atual' && veTodosProjetos(meuAcessoLev())
+      allow create, update: if docId == 'atual' && entraNoLevantamento(meuAcessoLev())
         && request.resource.data.keys().hasOnly(['itens', 'atualizadoEm'])
         && request.resource.data.get('itens', null) is list
         && request.resource.data.itens.size() <= 2000
@@ -2328,10 +2393,11 @@ service cloud.firestore {
     match /teste_levantamento/dados/teste_catalogoItens/{itemId} {
       allow read: if entraNoLevantamento(meuAcessoLev());
       allow delete: if veTodosProjetos(meuAcessoLev());
-      allow create, update: if veTodosProjetos(meuAcessoLev())
-        && request.resource.data.keys().hasOnly(['descricao', 'tipoItem', 'observacao', 'temAtualizado'])
+      allow create, update: if entraNoLevantamento(meuAcessoLev())
+        && request.resource.data.keys().hasOnly(['descricao', 'tipoItem', 'observacao', 'temAtualizado', 'ordem'])
         && textoObrigatorio(request.resource.data, 'descricao', 255)
         && request.resource.data.get('tipoItem', 0) in [1, 2]
+        && request.resource.data.get('ordem', 0) is int
         && request.resource.data.get('temAtualizado', true) is bool
         && textoAte(request.resource.data, 'observacao', 5000);
 
@@ -2339,10 +2405,11 @@ service cloud.firestore {
       match /teste_catalogoSubitens/{subitemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
         allow delete: if veTodosProjetos(meuAcessoLev());
-        allow create, update: if veTodosProjetos(meuAcessoLev())
-          && request.resource.data.keys().hasOnly(['descricao', 'perguntar'])
+        allow create, update: if entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['descricao', 'perguntar', 'ordem'])
           && textoObrigatorio(request.resource.data, 'descricao', 255)
-          && request.resource.data.get('perguntar', false) is bool;
+          && request.resource.data.get('perguntar', false) is bool
+          && request.resource.data.get('ordem', 0) is int;
       }
     }
 
