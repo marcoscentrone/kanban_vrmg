@@ -37,16 +37,16 @@ export function gerarDados() {
   const R = "levantamento/dados";
   for (let i = 0; i < VOLUME.catalogoItens; i++) {
     db[`${R}/catalogoItens/i${i}`] = { descricao: `ITEM ${String(i).padStart(2, "0")}`, tipoItem: 1, temAtualizado: true, observacao: "" };
-    if (i < VOLUME.catalogoSubitens) db[`${R}/catalogoItens/i${i}/catalogoSubitens/s${i}`] = { descricao: `SUB ${i}`, perguntar: false };
+    if (i < VOLUME.catalogoSubitens) db[`${R}/catalogoItens/i${i}/catalogoSubitens/s${i}`] = { descricao: `SUB ${i}` };
   }
   db[`${R}/catalogoPronto/atual`] = { atualizadoEm: dia(0), itens: Array.from({ length: VOLUME.catalogoItens }, (_, i) => ({
     id: `i${i}`, descricao: `ITEM ${String(i).padStart(2, "0")}`, tipoItem: 1, temAtualizado: true, observacao: "",
-    subitens: i < VOLUME.catalogoSubitens ? [{ id: `s${i}`, descricao: `SUB ${i}`, perguntar: false }] : []
+    subitens: i < VOLUME.catalogoSubitens ? [{ id: `s${i}`, descricao: `SUB ${i}` }] : []
   })) };
   for (let s = 0; s < VOLUME.sistemas; s++) {
-    db[`${R}/sistemas/sis${s}`] = { nome: `SISTEMA ${s}` };
-    for (let i = 0; i < VOLUME.catalogoItens; i++) db[`${R}/sistemas/sis${s}/padraoItens/i${i}`] = { possui: 1, observacao: "" };
-    for (let i = 0; i < VOLUME.catalogoSubitens; i++) db[`${R}/sistemas/sis${s}/padraoSubitens/s${i}`] = { itemId: `i${i}`, possui: 1, observacao: "" };
+    db[`${R}/sistemas/sis${s}`] = { nome: `SISTEMA ${s}`, padrao: s === 0 };
+    for (let i = 0; i < VOLUME.catalogoItens; i++) db[`${R}/sistemas/sis${s}/padraoItens/i${i}`] = {};
+    for (let i = 0; i < VOLUME.catalogoSubitens; i++) db[`${R}/sistemas/sis${s}/padraoSubitens/s${i}`] = { itemId: `i${i}` };
   }
   const total = VOLUME.projetosAbertos + VOLUME.projetosEncerrados;
   for (let i = 0; i < total; i++) {
@@ -62,8 +62,8 @@ export function gerarDados() {
     if (situacao === 2) db[`cards_finalizados/${kid}`] = card(i, { departamento: "MIGRACAO", responsavelEmail: dono, levantamentoId: id });
     if (situacao === 3) db[`cards_cancelados/${kid}`] = card(i, { departamento: "MIGRACAO", responsavelEmail: dono, levantamentoId: id });
     if (situacao) {
-      for (let j = 0; j < VOLUME.catalogoItens; j++) db[`${PROJ}/${id}/itens/i${j}`] = { projetoId: id, possui: 1, migrado: false, validado: false, atualizado: false };
-      for (let j = 0; j < VOLUME.catalogoSubitens; j++) db[`${PROJ}/${id}/subitens/s${j}`] = { projetoId: id, itemId: `i${j}`, possui: 1, migrado: false, validado: false };
+      for (let j = 0; j < VOLUME.catalogoItens; j++) db[`${PROJ}/${id}/itens/i${j}`] = { projetoId: id, descricao: `ITEM ${String(j).padStart(2, "0")}`, temAtualizado: true, possui: 1, migrado: false, validado: false, atualizado: false };
+      for (let j = 0; j < VOLUME.catalogoSubitens; j++) db[`${PROJ}/${id}/subitens/s${j}`] = { projetoId: id, itemId: `i${j}`, descricao: `SUB ${j}`, possui: 1, migrado: false, validado: false };
     }
     db[`${R}/resumosCnpj/${id}`] = { cnpj: db[`${PROJ}/${id}`].cnpj, razaoSocial: `CLIENTE ${i}`, responsavelNome: dono ? pessoas[i % 2] : "", situacao };
   }

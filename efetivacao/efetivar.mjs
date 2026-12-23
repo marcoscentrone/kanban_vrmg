@@ -3,9 +3,10 @@
 //   1. copia de seguranca nova (so le)
 //   2. publica as regras novas            (firebase deploy --only firestore:rules)
 //   3. publica os indices e espera prontos (firebase deploy --only firestore:indexes, sem --force: nao apaga indice)
-//   4. copia os cadastros do Levantamento (copiar-cadastros-levantamento.mjs --gravar)
+//   4. converte o padrao dos sistemas para a lista de marcar (converter-sistemas.mjs --gravar)
 //   5. avisa: merge na main e publicar o site (docs/efetivacao.md)
-// Rodar no branch levantamento: node efetivacao/efetivar.mjs   (Ctrl+C para a qualquer momento)
+// Rodar no branch do pedido (itens-por-sistema): node efetivacao/efetivar.mjs   (Ctrl+C para a qualquer momento)
+// (A copia dos cadastros do teste, copiar-cadastros-levantamento.mjs, foi da efetivacao de 22/12/2026.)
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline/promises";
@@ -25,7 +26,8 @@ let pastaCopia = "";
 
 function comoVoltar() {
   console.error("\nComo voltar:");
-  console.error("  . Nenhum dado foi apagado; só regras, índices e cadastros novos podem ter entrado.");
+  console.error("  . Só regras, índices e o padrão dos sistemas (convertido) podem ter mudado.");
+  if (pastaCopia) console.error(`  . O padrão dos sistemas de antes está em ${path.join(pastaCopia, "producao.json")}.`);
   if (pastaCopia) {
     console.error(`  . Regras: copie ${path.join(pastaCopia, "regras-no-ar.rules")} por cima de firestore.rules e rode`);
     console.error(`      firebase deploy --project ${PROJETO} --only firestore:rules`);
@@ -71,7 +73,7 @@ async function todasAsPaginas(url, chave) {
 
 // 0. Conferencias antes de tudo (so leem arquivos do repositorio).
 if (normal(ler("regras/producao.rules")) !== normal(ler("regras/desenvolvimento.rules"))) {
-  parar("regras/producao.rules ainda não é igual a regras/desenvolvimento.rules (Task 4 não aplicada neste branch).");
+  parar("regras/producao.rules ainda não é igual a regras/desenvolvimento.rules (copie as regras de desenvolvimento, com o OK do Marcos).");
 }
 if (normal(separarProducao(ler("firestore.rules")).producao) !== normal(ler("regras/producao.rules"))) {
   parar("firestore.rules está desatualizado. Rode: node ambiente-teste/gerar.mjs");
@@ -106,18 +108,18 @@ for (;;) {
   await new Promise((ok) => setTimeout(ok, ESPERA_MS));
 }
 
-// 4. Cadastros do Levantamento. Confere na saida que o script rodou de verdade.
-console.log("\n4/5 Conferindo os cadastros do Levantamento (só lê)...");
-const conf = await rodarLendo("node efetivacao/copiar-cadastros-levantamento.mjs");
-if (!conf.ok || !/Produção vazia nesses destinos/.test(conf.saida)) parar("a conferência dos cadastros falhou (a produção já tem dados?).");
-await confirmar("4/5 Gravar na produção os cadastros do Levantamento listados acima.");
-const gravou = await rodarLendo("node efetivacao/copiar-cadastros-levantamento.mjs --gravar");
-if (!gravou.ok || !/Copiados \d+ documentos/.test(gravou.saida)) parar("a cópia dos cadastros falhou.");
+// 4. Padrao dos sistemas. Confere na saida que o script rodou de verdade.
+console.log("\n4/5 Conferindo a conversão do padrão dos sistemas (só lê)...");
+const conf = await rodarLendo("node efetivacao/converter-sistemas.mjs");
+if (!conf.ok || !/Conversão conferida/.test(conf.saida)) parar("a conferência da conversão dos sistemas falhou.");
+await confirmar("4/5 Converter na produção o padrão dos sistemas como listado acima.");
+const gravou = await rodarLendo("node efetivacao/converter-sistemas.mjs --gravar");
+if (!gravou.ok || !/Convertidos \d+ documentos/.test(gravou.saida)) parar("a conversão dos sistemas falhou.");
 
 // 5. Site.
 console.log(`
-5/5 Regras, índices e cadastros estão na produção. Falta o site (docs/efetivacao.md):
-   . faça o merge do pedido levantamento -> main no GitHub;
+5/5 Regras, índices e o padrão dos sistemas estão na produção. Falta o site (docs/efetivacao.md):
+   . faça o merge do pedido itens-por-sistema -> main no GitHub;
    . na main atualizada: firebase deploy --project ${PROJETO} --only hosting:producao
    . conferir com uma pessoa da MIGRACAO e avisar todos para dar F5.
 Cópia de segurança desta efetivação: ${pastaCopia}

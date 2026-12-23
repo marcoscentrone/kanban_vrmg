@@ -10,7 +10,16 @@ import { fileURLToPath } from "node:url";
 import { gerarDados, VOLUME } from "./dados.mjs";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const EDGE = ["C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find(fs.existsSync);
+// Chrome se houver, senao Edge.
+const NAVEGADOR = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+  "C:/Program Files/Microsoft/Edge/Application/msedge.exe"].find(fs.existsSync);
+// Perfis FIXOS, um por janela do lote (nunca um perfil novo por janela): com perfil
+// novo o navegador testa se a senha do Windows esta em branco (uma tentativa de
+// logon com senha vazia), e varias seguidas BLOQUEIAM a conta local do Windows
+// (10 erros em 10 minutos). No perfil ja usado ele nao testa de novo.
+const POR_LOTE = 6;
+const PERFIS = path.join(process.env.LOCALAPPDATA || os.tmpdir(), "kanban-testes",
+  NAVEGADOR && NAVEGADOR.includes("chrome") ? "perfis" : "perfis-edge");
 const PORTA = 8124;
 
 // [nome, pagina, usuario, cliques depois de abrir (seletores, separados por |),
@@ -28,9 +37,9 @@ const TELAS = [
   ["Configurações › Projetos (supervisor, 1ª vez no dia)", "levantamento/gestao.html", "sup"],
   ["Configurações › Projetos (supervisor, outras vezes)", "levantamento/gestao.html?ls=" + encodeURIComponent('{"lev-resumos-conferidos":"hoje"}'), "sup"],
   ["Projeto, aberto (supervisor)", "levantamento/projeto.html?id=pr6", "sup"],
-  ["Projeto, aba Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "[data-aba=itens]"],
+  ["Projeto, aba Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "[data-aba=itens]", "Virar sistema novo"],
   // Finalizar sem abrir a aba Itens: as pendencias dos itens tem de aparecer.
-  ["Projeto, Finalizar sem abrir Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "#finalizarBtn", "ITEM 00 › SUB 0: falta migrar"],
+  ["Projeto, Finalizar sem abrir Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "#finalizarBtn", "ITEM 00: falta migrar, validar, atualizar"],
   ["Sistemas (supervisor)", "levantamento/sistemas.html", "sup"],
   ["Itens e Subitens (supervisor)", "levantamento/itens.html", "sup"]
 ];
@@ -46,6 +55,7 @@ addEventListener("error", (e) => (window.__erros = [...(window.__erros || []), S
 addEventListener("unhandledrejection", (e) => (window.__erros = [...(window.__erros || []), String(e.reason && e.reason.message || e.reason)]));
 window.confirm = () => true; window.alert = () => {};
 const P = new URLSearchParams(location.search);
+localStorage.clear(); sessionStorage.clear(); // o perfil e fixo: cada tela comeca sem o que a anterior guardou
 for (const [k, v] of Object.entries(JSON.parse(P.get("ls") || "{}"))) localStorage.setItem(k, v === "hoje" ? new Date().toLocaleDateString("sv") : v);
 // Clica em cada seletor assim que ele aparece na tela; envia o resultado 2 s depois.
 const fila = (P.get("c") || "").split("|").filter(Boolean);
@@ -83,9 +93,11 @@ const servidor = http.createServer((req, res) => {
 function abrir(i, [, pagina, u, cliques]) {
   const sep = pagina.includes("?") ? "&" : "?";
   const url = `http://127.0.0.1:${PORTA}/${pagina}${sep}u=${u}&n=${i}${cliques ? "&c=" + encodeURIComponent(cliques) : ""}`;
-  const perfil = fs.mkdtempSync(path.join(os.tmpdir(), "leituras-"));
-  const p = spawn(EDGE, ["--headless", "--disable-gpu", "--no-first-run", `--user-data-dir=${perfil}`, "--virtual-time-budget=8000", "--dump-dom", url], { stdio: "ignore" });
-  return { p, perfil };
+  const perfil = path.join(PERFIS, String(i % POR_LOTE));
+  fs.mkdirSync(perfil, { recursive: true });
+  const p = spawn(NAVEGADOR, ["--headless", "--disable-gpu", "--no-first-run", `--user-data-dir=${perfil}`, "--virtual-time-budget=8000", "--dump-dom", url], { stdio: "ignore" });
+  const saiu = new Promise((r) => { p.once("exit", r); p.once("error", r); });
+  return { p, saiu };
 }
 
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -95,16 +107,16 @@ const SO = arg("--so");
 if (SO) TELAS.splice(0, TELAS.length, ...TELAS.filter((t) => t[0].includes(SO)));
 
 async function medir() {
-  if (!EDGE) throw new Error("Microsoft Edge nao encontrado.");
+  if (!NAVEGADOR) throw new Error("Chrome ou Edge nao encontrado.");
   await new Promise((r) => servidor.listen(PORTA, "127.0.0.1", r));
-  const abertos = [];
-  for (let i = 0; i < TELAS.length; i += 6) {
-    const lote = TELAS.slice(i, i + 6).map((t, j) => abrir(i + j, t));
-    abertos.push(...lote);
-    for (let s = 0; s < 60 && TELAS.slice(i, i + 6).some((_, j) => !resultados[i + j]); s++) await esperar(500);
+  for (let i = 0; i < TELAS.length; i += POR_LOTE) {
+    const lote = TELAS.slice(i, i + POR_LOTE).map((t, j) => abrir(i + j, t));
+    for (let s = 0; s < 60 && TELAS.slice(i, i + POR_LOTE).some((_, j) => !resultados[i + j]); s++) await esperar(500);
+    // O proximo lote usa os mesmos perfis: so depois de estas janelas fecharem.
+    for (const { p } of lote) { try { p.kill(); } catch {} }
+    await Promise.all(lote.map((x) => Promise.race([x.saiu, esperar(5000)])));
   }
   servidor.close();
-  for (const { p, perfil } of abertos) { try { p.kill(); } catch {} try { fs.rmSync(perfil, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch {} }
   return TELAS.map((t, i) => ({ tela: t[0], esperado: t[4], ...(resultados[i] || { leituras: {}, erros: ["sem resposta"] }) }));
 }
 

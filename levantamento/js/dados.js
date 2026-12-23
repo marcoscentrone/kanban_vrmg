@@ -3,8 +3,8 @@
 import {
   doc, getDoc, getDocs, getDocsFromServer, collection, onSnapshot, query, where, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, DEPARTAMENTO } from "./modelo.js";
-import { nomeDoEmail, ondeProcurarCard, juntarItens } from "./negocio.js";
+import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, caminhoObsItem, DEPARTAMENTO } from "./modelo.js";
+import { nomeDoEmail, ondeProcurarCard, juntarItens, padraoDosDocs, ordenarSistemas, obsDosDocs, OBS_VAZIA, ehSistemaPadrao } from "./negocio.js";
 import { CAMINHO_CATALOGO_PRONTO, ordenarCatalogo, catalogoComoMapa, lerComReserva } from "./catalogo.js";
 
 // Projeto pelo id, ou null se nao existir. Sem permissao, o erro sobe.
@@ -143,25 +143,46 @@ export async function lerSenha(db, id) {
   return snap.exists() ? (snap.data().valor || "") : "";
 }
 
-// Sistemas cadastrados: [{ id, nome }].
+// Sistemas cadastrados: [{ id, nome }], o Padrao primeiro.
 export async function lerSistemas(db) {
   const snap = await getDocs(collection(db, `${RAIZ}/${colecao("sistemas")}`));
-  return snap.docs.map((d) => ({ id: d.id, nome: d.data().nome || "" }))
-    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return ordenarSistemas(snap.docs.map((d) => ({ id: d.id, nome: d.data().nome || "" })));
 }
 
 // Padrao de um sistema: { itens: {[itemId]: {possui, observacao}}, subitens: {[subId]: {itemId, possui, observacao}} }.
 export async function lerPadraoDoSistema(db, sistemaId) {
-  if (!sistemaId) return { itens: {}, subitens: {} };
+  if (!sistemaId) return padraoDosDocs([], []);
   const [it, sub] = await Promise.all([
     getDocs(collection(db, `${caminhoSistema(sistemaId)}/${colecao("padraoItens")}`)),
     getDocs(collection(db, `${caminhoSistema(sistemaId)}/${colecao("padraoSubitens")}`))
   ]);
-  const itens = {};
-  const subitens = {};
-  it.forEach((d) => { itens[d.id] = d.data(); });
-  sub.forEach((d) => { subitens[d.id] = d.data(); });
-  return { itens, subitens };
+  return padraoDosDocs(it.docs.map((d) => ({ id: d.id })), sub.docs.map((d) => ({ id: d.id, itemId: d.data().itemId })));
+}
+
+// Observacao por sistema (Obs). Sistema vazio ou Padrao: sem leitura.
+export async function lerObsDoSistema(db, sistemaId) {
+  if (!sistemaId || ehSistemaPadrao(sistemaId)) return OBS_VAZIA();
+  const [it, sub] = await Promise.all([
+    getDocs(collection(db, `${caminhoSistema(sistemaId)}/${colecao("obsItens")}`)),
+    getDocs(collection(db, `${caminhoSistema(sistemaId)}/${colecao("obsSubitens")}`))
+  ]);
+  return obsDosDocs(it.docs.map((d) => ({ id: d.id, ...d.data() })), sub.docs.map((d) => ({ id: d.id, ...d.data() })));
+}
+
+// So a observacao de um item e dos subitens dele ("Incluir item").
+export async function lerObsDoItem(db, sistemaId, itemId) {
+  if (!sistemaId || ehSistemaPadrao(sistemaId)) return OBS_VAZIA();
+  const [it, sub] = await Promise.all([
+    getDoc(doc(db, caminhoObsItem(sistemaId, itemId))),
+    getDocs(query(collection(db, `${caminhoSistema(sistemaId)}/${colecao("obsSubitens")}`), where("itemId", "==", itemId)))
+  ]);
+  return obsDosDocs(it.exists() ? [{ id: it.id, ...it.data() }] : [], sub.docs.map((d) => ({ id: d.id, ...d.data() })));
+}
+
+// Subitens de um item marcados no padrao de um sistema (so os desse item).
+export async function lerPadraoSubitensDoItem(db, sistemaId, itemId) {
+  const snap = await getDocs(query(collection(db, `${caminhoSistema(sistemaId)}/${colecao("padraoSubitens")}`), where("itemId", "==", itemId)));
+  return new Set(snap.docs.map((d) => d.id));
 }
 
 // Quantos itens tem o padrao de um sistema (1 leitura, sem trazer os itens).
@@ -170,8 +191,8 @@ export async function contarPadraoDoSistema(db, sistemaId) {
   return snap.data().count;
 }
 
-// Catalogo com todos os campos, por descricao:
-//   [{ id, descricao, tipoItem, temAtualizado, observacao, subitens: [{ id, descricao, perguntar }] }]
+// Catalogo com todos os campos, na ordem do cadastro (Padrao, Personalizada; posicao):
+//   [{ id, descricao, tipoItem, temAtualizado, observacao, ordem?, subitens: [{ id, descricao }] }]
 // Vem do documento pronto (1 leitura); sem ele, item por item.
 export async function lerCatalogoCompleto(db) {
   return lerComReserva(() => lerCatalogoPronto(db), () => lerCatalogoItemPorItem(db));
@@ -181,7 +202,7 @@ export async function lerCatalogoCompleto(db) {
 export async function lerCatalogoPronto(db) {
   const snap = await getDoc(doc(db, CAMINHO_CATALOGO_PRONTO));
   const itens = snap.exists() ? snap.data().itens : null;
-  return Array.isArray(itens) ? itens : null;
+  return Array.isArray(itens) ? ordenarCatalogo(itens) : null; // documento gravado antes da ordem tambem sai certo
 }
 
 // Leitura antiga: um documento por item e uma consulta de subitens por item.
@@ -197,7 +218,9 @@ export async function lerCatalogoItemPorItem(db) {
       tipoItem: x.tipoItem || 1,
       temAtualizado: x.temAtualizado !== false,
       observacao: x.observacao || "",
-      subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "", perguntar: !!s.data().perguntar }))
+      ...(Number.isInteger(x.ordem) ? { ordem: x.ordem } : {}),
+      subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "",
+        ...(Number.isInteger(s.data().ordem) ? { ordem: s.data().ordem } : {}) }))
     };
   }));
   return ordenarCatalogo(lista);

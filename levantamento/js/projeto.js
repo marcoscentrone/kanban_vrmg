@@ -18,16 +18,18 @@ import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.
 import { linkDoQuadro } from "../../js/filtros-url.js";
 import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
 import {
-  escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema,
+  escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema, lerPadraoSubitensDoItem, lerObsDoSistema, lerObsDoItem,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
 import {
-  AGORA, opsEditarProjeto, opsFinalizar, opsCancelar, opsItensDoPadrao, opsMarcarItem
+  AGORA, opsEditarProjeto, opsFinalizar, opsCancelar, opsMarcarItem, opsListaDoProjeto, opsTirarDoProjeto, opsTirarSubitemDoProjeto, opsSalvarSistema
 } from "./operacoes.js";
 import { executarOps } from "./executar.js";
 import { confirmarCnpj } from "./resumo-dados.js";
 import {
-  pendenciasFinalizacao, aplicarPadraoSistema, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista
+  pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
+  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, temAndamento, subTemAndamento, oferecerTrazer,
+  ehSistemaPadrao, padraoDoCatalogo, comoTrazer, quandoTrazer, marcadosAoIncluir, OBS_VAZIA
 } from "./negocio.js";
 import {
   RAIZ, colecao, caminhoSenha, DEPARTAMENTO, normalizarCnpj, validarCnpj,
@@ -55,7 +57,11 @@ const est = {
   pessoas: [],
   abertos: new Set(),      // itens com os subitens a mostra
   marcarPend: false,       // depois de tentar finalizar, destaca as linhas pendentes
-  itensAdiados: false
+  itensAdiados: false,
+  incluir: null,           // "Incluir item" em andamento: { itemId, subs: Set }
+  padraoDoItem: {},        // "Incluir item": subitens do padrao do sistema, por sistema|item (ja lidos)
+  obsDoItem: {},           // "Incluir item": observacao do sistema, por sistema|item (ja lidas)
+  trazerPendente: null     // sistema cujos itens nao vieram todos (salvar de novo completa)
 };
 
 let pararCard = null;
@@ -163,31 +169,109 @@ function renderAtividades() {
 }
 
 /* ---------------- Aba Itens ---------------- */
+// O projeto tem a propria lista (est.itens/est.subitens), trazida do sistema
+// ou incluida do catalogo. Linha que saiu do catalogo fica inativa.
+
+const SEM_ITENS = "Escolha o sistema do cliente para trazer os itens";
 
 function classePossui(v) {
   return v === RESP_SIM ? "sim" : v === RESP_NAO ? "nao" : v === RESP_VERIFICAR ? "ver" : "";
 }
 
 function pendente(r, cobraAtualizado) {
-  if (!r) return false;
-  if (r.possui === RESP_VERIFICAR) return true;
+  if (!r || r.possui === RESP_NAO) return false;
+  if (r.possui === RESP_VERIFICAR || r.possui == null) return true;
   return r.possui === RESP_SIM && (!r.migrado || !r.validado || (cobraAtualizado && !r.atualizado));
 }
 
-function celulas(r, { id, sub, itemId, temAtualizado }) {
-  const pode = editavel();
+// Ordem do catalogo; o que saiu do catalogo vai para o fim, pelo nome.
+function emOrdem(ids, ordemCatalogo, nomeDe) {
+  const pos = (id) => { const i = ordemCatalogo.indexOf(id); return i < 0 ? Infinity : i; };
+  return [...ids].sort((a, b) => (pos(a) - pos(b)) || nomeDe(a).localeCompare(nomeDe(b), "pt-BR"));
+}
+const nomeItem = (itemId) => (est.catalogo[itemId] || {}).descricao ?? (est.itens[itemId] || {}).descricao ?? itemId;
+const nomeSub = (itemId, subId) =>
+  ((est.catalogo[itemId] || {}).subitens || {})[subId]?.descricao ?? (est.subitens[subId] || {}).descricao ?? subId;
+const subsNaLista = (itemId) => Object.keys(est.subitens).filter((s) => est.subitens[s].itemId === itemId);
+const EXCLUIDO = ` <small class="lev-excluido">excluído do cadastro</small>`;
+
+function celulas(r, { id, sub, itemId, temAtualizado, ativo }) {
+  const pode = editavel() && ativo;
   const attrs = `data-id="${escapeHtml(id)}"${sub ? ` data-sub="1" data-item="${escapeHtml(itemId)}"` : ""}`;
-  const travado = !pode || !r ? " disabled" : "";
+  const travado = pode ? "" : " disabled";
   const caixa = (campo) =>
-    `<td><input type="checkbox" data-campo="${campo}" ${attrs}${r && r[campo] ? " checked" : ""}${travado}></td>`;
-  const possui = r ? r.possui : null;
-  const sel = `<select data-campo="possui" ${attrs} class="${classePossui(possui)}"${pode ? "" : " disabled"}>` +
-    (r ? "" : `<option value="">—</option>`) +
+    `<td><input type="checkbox" data-campo="${campo}" ${attrs}${r[campo] ? " checked" : ""}${travado}></td>`;
+  const possui = r.possui ?? null;
+  const sel = `<select data-campo="possui" ${attrs} class="${classePossui(possui)}"${travado}>` +
+    (possui == null ? `<option value="">—</option>` : "") +
     RESPOSTAS.map((o) => `<option value="${o.id}"${o.id === possui ? " selected" : ""}>${o.descricao === "NAO" ? "NÃO" : o.descricao}</option>`).join("") +
     `</select>`;
   return `<td>${sel}</td>${caixa("migrado")}${caixa("validado")}` +
     (sub ? `<td></td>` : temAtualizado ? caixa("atualizado") : `<td class="na">não se aplica</td>`) +
-    `<td><input class="obs" data-campo="observacao" ${attrs} maxlength="5000" value="${escapeHtml(r ? r.observacao || "" : "")}"${travado}></td>`;
+    `<td><input class="obs" data-campo="observacao" ${attrs} maxlength="5000" value="${escapeHtml(r.observacao || "")}"${travado}></td>`;
+}
+
+function linhaDoItem(itemId) {
+  const r = est.itens[itemId];
+  const cat = est.catalogo[itemId];
+  const ativo = linhaAtiva(itemId, null, est.catalogo);
+  const temAtualizado = cat ? cat.temAtualizado !== false : r.temAtualizado !== false;
+  const subs = emOrdem(subsNaLista(itemId), Object.keys((cat || {}).subitens || {}), (s) => nomeSub(itemId, s));
+  const faltam = ativo && editavel() ? Object.keys(cat.subitens || {}).filter((s) => !est.subitens[s]) : [];
+  const aberto = est.abertos.has(itemId);
+  const seta = subs.length || faltam.length
+    ? `<button type="button" class="lev-seta" data-abrir="${escapeHtml(itemId)}" title="Subitens">${aberto ? "▾" : "▸"}</button>` : "";
+  const pend = est.marcarPend && ativo && pendente(r, temAtualizado);
+  const tirar = editavel()
+    ? `<button type="button" class="sub-remover" data-tirar="${escapeHtml(itemId)}" title="Excluir do projeto">&times;</button>` : "";
+  const classes = [pend ? "pend" : "", ativo ? "" : "lev-inativo"].filter(Boolean).join(" ");
+  let html = `<tr class="${classes}"><td>${seta}${escapeHtml(nomeItem(itemId))}${ativo ? "" : EXCLUIDO}</td>` +
+    celulas(r, { id: itemId, temAtualizado, ativo }) + `<td class="acoes">${tirar}</td></tr>`;
+  if (!aberto || r.possui === RESP_NAO) return html;
+  if (subs.length) {
+    html += `<tr class="lev-subcab"><th>Subitem</th><th>Possui</th><th>Migrado</th><th>Validado</th><th></th><th>Observação</th><th></th></tr>`;
+    html += subs.map((subId) => {
+      const subAtivo = linhaAtiva(itemId, subId, est.catalogo);
+      return `<tr class="lev-subitem${subAtivo ? "" : " lev-inativo"}"><td>${escapeHtml(nomeSub(itemId, subId))}${subAtivo ? "" : EXCLUIDO}</td>` +
+        celulas(est.subitens[subId], { id: subId, sub: true, itemId, ativo: subAtivo }) +
+        `<td class="acoes">${editavel()
+          ? `<button type="button" class="sub-remover" data-tirar-sub="${escapeHtml(subId)}" title="Excluir do projeto">&times;</button>` : ""}</td></tr>`;
+    }).join("");
+  }
+  if (faltam.length) {
+    html += `<tr class="lev-subitem"><td colspan="7"><select data-incluir-sub="${escapeHtml(itemId)}">
+      <option value="">+ subitem</option>${faltam.map((s) =>
+        `<option value="${escapeHtml(s)}">${escapeHtml(cat.subitens[s].descricao)}</option>`).join("")}
+    </select></td></tr>`;
+  }
+  return html;
+}
+
+// Barra da aba: incluir item do catalogo e virar sistema novo.
+function barraDeItens() {
+  const fora = editavel() ? Object.keys(est.catalogo).filter((id) => !est.itens[id]) : [];
+  const temLista = Object.keys(est.itens).length > 0;
+  const incluir = fora.length ? `<select id="incluirSel"><option value="">Incluir item…</option>${fora.map((id) =>
+    `<option value="${escapeHtml(id)}"${est.incluir && est.incluir.itemId === id ? " selected" : ""}>${escapeHtml(est.catalogo[id].descricao)}</option>`).join("")}</select>` : "";
+  const trazer = editavel() && oferecerTrazer({ sistemaId: est.projeto.sistemaId, itens: est.itens, catalogo: est.catalogo })
+    ? `<button class="btn-primary btn-sm" type="button" id="trazerBtn">Trazer os itens do sistema</button>` : "";
+  const virar = temLista // quem e da MIGRACAO (regra de 23/12/2026)
+    ? `<button class="btn-ghost btn-sm" type="button" id="virarSistemaBtn">Virar sistema novo</button>` : "";
+  let caixa = "";
+  if (est.incluir && est.catalogo[est.incluir.itemId] && !est.itens[est.incluir.itemId]) {
+    const cat = est.catalogo[est.incluir.itemId];
+    const temSubs = Object.keys(cat.subitens || {}).length > 0;
+    caixa = `<div class="lev-incluir"><div class="lev-incluir-marcas"><b>${escapeHtml(cat.descricao)}</b>${Object.entries(cat.subitens || {}).map(([s, x]) =>
+      `<label class="lev-check"><input type="checkbox" data-incluir-marca="${escapeHtml(s)}"${est.incluir.subs.has(s) ? " checked" : ""}> ${escapeHtml(x.descricao)}</label>`).join("")}
+      ${temSubs ? `<button class="btn-ghost btn-sm" type="button" id="incluirMarcarTudo">Marcar tudo</button>
+      <button class="btn-ghost btn-sm" type="button" id="incluirDesmarcarTudo">Desmarcar tudo</button>` : ""}</div>
+      <div class="lev-incluir-botoes"><button class="btn-primary btn-sm" type="button" id="incluirBtn">Incluir item</button>
+      <button class="btn-ghost btn-sm" type="button" id="incluirCancelar">Cancelar</button></div></div>`;
+  } else {
+    est.incluir = null;
+  }
+  const texto = temLista ? "Marque o que o cliente possui e o andamento de cada item." : SEM_ITENS;
+  return `<div class="lev-resumo"><span>${texto}</span>${trazer}${incluir}${virar}</div>${caixa}`;
 }
 
 function renderItens() {
@@ -197,39 +281,11 @@ function renderItens() {
     return;
   }
   est.itensAdiados = false;
-  const entradas = Object.entries(est.catalogo);
-  if (!entradas.length) {
-    alvo.innerHTML = `<p class="lev-vazio">Nenhum item cadastrado em "Itens e Subitens".</p>`;
-    return;
-  }
-  const subsPorItem = {};
-  const botaoPadrao = editavel() && est.projeto.sistemaId
-    ? `<button class="btn-ghost btn-sm" type="button" id="aplicarPadraoBtn">Aplicar padrão do sistema</button>` : "";
-  const linhas = entradas.map(([itemId, cat]) => {
-    const r = est.itens[itemId];
-    const subs = Object.entries(cat.subitens || {});
-    subsPorItem[itemId] = subs;
-    const aberto = est.abertos.has(itemId);
-    const seta = subs.length
-      ? `<button type="button" class="lev-seta" data-abrir="${escapeHtml(itemId)}" title="Subitens">${aberto ? "▾" : "▸"}</button>` : "";
-    const pend = est.marcarPend && pendente(r, cat.temAtualizado !== false);
-    let html = `<tr class="${pend ? "pend" : ""}"><td>${seta}${escapeHtml(cat.descricao)}</td>` +
-      celulas(r, { id: itemId, temAtualizado: cat.temAtualizado !== false }) + `</tr>`;
-    if (aberto && (!r || r.possui !== RESP_NAO) && subs.length) {
-      html += `<tr class="lev-subcab"><th>Subitem</th><th>Possui</th><th>Migrado</th><th>Validado</th><th></th><th>Observação</th></tr>`;
-      html += subs.map(([subId, s]) => {
-        const rs = est.subitens[subId];
-        const pendSub = est.marcarPend && r && r.possui === RESP_SIM && pendente(rs, false);
-        return `<tr class="lev-subitem${pendSub ? " pend" : ""}"><td>${escapeHtml(s.descricao)}</td>` +
-          celulas(rs, { id: subId, sub: true, itemId }) + `</tr>`;
-      }).join("");
-    }
-    return html;
-  }).join("");
-  alvo.innerHTML = `<div class="lev-resumo"><span>Marque o que o cliente possui e o andamento de cada item.</span>${botaoPadrao}</div>
-    <table class="lev-tabela"><thead><tr>
-      <th>Item</th><th>Possui</th><th>Migrado</th><th>Validado</th><th>Atualizado</th><th>Observação</th>
-    </tr></thead><tbody>${linhas}</tbody></table>`;
+  const ids = emOrdem(Object.keys(est.itens), Object.keys(est.catalogo), nomeItem);
+  const tabela = ids.length ? `<table class="lev-tabela"><thead><tr>
+      <th>Item</th><th>Possui</th><th>Migrado</th><th>Validado</th><th>Atualizado</th><th>Observação</th><th></th>
+    </tr></thead><tbody>${ids.map(linhaDoItem).join("")}</tbody></table>` : "";
+  alvo.innerHTML = barraDeItens() + tabela;
 }
 
 async function marcar(el) {
@@ -255,8 +311,185 @@ async function marcar(el) {
   }
 }
 
+// Grava linhas novas da lista em lotes de 6 (limite de acessos por lote nas regras).
+// Ids do catalogo: se parar no meio, repetir completa sem duplicar.
+async function gravarLista(lista) {
+  for (const lote of emLotes(opsListaDoProjeto({ projetoId, ...lista }), 6)) await executarOps(db, lote);
+}
+
+function erroDaLista(e, acao) {
+  console.error(`[levantamento] falha ao ${acao}:`, e);
+  alert(e.code === "permission-denied" ? "Você não tem permissão para editar este projeto." : `Erro ao ${acao}. Tente novamente.`);
+}
+
+// Sistema escolhido (ou trocado): traz o que ainda nao esta na lista.
+// modo "padrao": os marcados no sistema, com SIM; "tudo": o cadastro todo, com SIM.
+// O sistema Padrao: o cadastro todo, com VERIFICAR. A linha nova leva a observacao do sistema.
+async function trazerDoSistema(sistemaId, modo = "padrao") {
+  await itensParaDecidir();
+  const { todoCadastro, possui } = comoTrazer(sistemaId, modo);
+  const [padrao, obs] = await Promise.all([
+    todoCadastro ? padraoDoCatalogo(est.catalogo) : lerPadraoDoSistema(db, sistemaId),
+    lerObsDoSistema(db, sistemaId)
+  ]);
+  await gravarLista(listaDoSistema({
+    catalogo: est.catalogo, padrao, possui, obs, itensAtuais: est.itens, subitensAtuais: est.subitens
+  }));
+}
+
+async function trazerManual(botao) {
+  botao.disabled = true;
+  try {
+    await trazerDoSistema(est.projeto.sistemaId);
+  } catch (e) {
+    erroDaLista(e, "trazer os itens do sistema");
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+// "Incluir item" e "+ subitem": entram com o possui vazio.
+// Observacao do sistema do projeto para um item e os subitens dele (guardada).
+async function obsDoItem(itemId) {
+  const sistemaId = est.projeto.sistemaId || "";
+  const chave = sistemaId + "|" + itemId;
+  if (!est.obsDoItem[chave]) {
+    try {
+      est.obsDoItem[chave] = await lerObsDoItem(db, sistemaId, itemId);
+    } catch (e) {
+      console.error("[levantamento] observacao do sistema:", e); // segue sem observacao
+      return OBS_VAZIA();
+    }
+  }
+  return est.obsDoItem[chave];
+}
+
+async function incluirDoCatalogo(padrao, botao, acao, itemId) {
+  if (botao) botao.disabled = true;
+  try {
+    const obs = await obsDoItem(itemId);
+    await gravarLista(listaDoSistema({
+      catalogo: est.catalogo, padrao, obs, itensAtuais: est.itens, subitensAtuais: est.subitens
+    }));
+    return true;
+  } catch (e) {
+    erroDaLista(e, acao);
+    return false;
+  } finally {
+    if (botao) botao.disabled = false;
+  }
+}
+
+async function incluirItem(botao) {
+  const { itemId, subs } = est.incluir;
+  const ok = await incluirDoCatalogo({ itens: new Set([itemId]), subitens: new Map([...subs].map((s) => [s, itemId])) }, botao, "incluir o item", itemId);
+  if (!ok) return;
+  est.incluir = null;
+  est.abertos.add(itemId);
+  renderItens();
+}
+
+// "Incluir item": abre a caixa com os subitens marcados conforme o padrao do sistema.
+async function abrirIncluir(itemId) {
+  const cat = est.catalogo[itemId];
+  if (!cat) { est.incluir = null; renderItens(); return; }
+  const todos = Object.keys(cat.subitens || {});
+  const sistemaId = est.projeto.sistemaId || "";
+  let doPadrao = new Set();
+  if (todos.length && sistemaId && !ehSistemaPadrao(sistemaId)) {
+    const chave = sistemaId + "|" + itemId;
+    try {
+      if (!est.padraoDoItem[chave]) est.padraoDoItem[chave] = await lerPadraoSubitensDoItem(db, sistemaId, itemId);
+      doPadrao = est.padraoDoItem[chave];
+    } catch (e) {
+      console.error(e); // sem o padrao: abre com todos marcados
+      doPadrao = new Set(todos);
+    }
+    if (!$("incluirSel") || $("incluirSel").value !== itemId) return; // trocou de item enquanto lia
+  }
+  est.incluir = { itemId, subs: marcadosAoIncluir(sistemaId, todos, doPadrao) };
+  renderItens();
+}
+
+async function tirarDoProjeto(itemId, botao) {
+  botao.disabled = true;
+  try {
+    await itensParaDecidir(); // le de novo: pega os subitens e marcacoes de agora
+    if (!est.itens[itemId]) { renderItens(); return; }
+    const nSubs = subsNaLista(itemId).length;
+    const msg = `Excluir "${nomeItem(itemId)}" do projeto${nSubs ? ` junto com ${nSubs === 1 ? "o subitem" : `os ${nSubs} subitens`}` : ""}?` +
+      (temAndamento(itemId, est.itens, est.subitens) ? "\n\nAtenção: já tem marcação ou observação, que será perdida." : "");
+    if (!confirm(msg)) return;
+    const ops = opsTirarDoProjeto({ projetoId, itemId, subitemIds: subsNaLista(itemId) });
+    for (const lote of emLotes(ops, 6)) await executarOps(db, lote);
+  } catch (e) {
+    erroDaLista(e, "excluir o item do projeto");
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+async function tirarSubitem(subId, botao) {
+  const sub = est.subitens[subId];
+  if (!sub) return;
+  botao.disabled = true;
+  try {
+    await itensParaDecidir(); // le de novo: pega as marcacoes de agora
+    const agora = est.subitens[subId];
+    if (!agora) { renderItens(); return; }
+    const msg = `Excluir o subitem "${nomeSub(agora.itemId, subId)}" do projeto?` +
+      (subTemAndamento(agora) ? "\n\nAtenção: já tem marcação ou observação, que será perdida." : "");
+    if (!confirm(msg)) return;
+    await executarOps(db, opsTirarSubitemDoProjeto({ projetoId, subitemId: subId }));
+  } catch (e) {
+    erroDaLista(e, "excluir o subitem do projeto");
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+// "Virar sistema novo": cria um sistema com o que esta migrado na lista.
+async function virarSistemaNovo(botao) {
+  const digitado = prompt("Nome do sistema novo:");
+  if (digitado == null) return;
+  const nome = digitado.trim();
+  botao.disabled = true;
+  try {
+    est.sistemas = await lerSistemas(db);
+    const msg = nomeDeSistemaValido(nome, est.sistemas);
+    if (msg) { alert(msg); return; }
+    await itensParaDecidir();
+    const r = sistemaDoProjeto({ itens: est.itens, subitens: est.subitens, catalogo: est.catalogo });
+    if (!r.itens.length) { alert("Nenhum item migrado na lista do projeto."); return; }
+    const sistemaId = novoId(`${RAIZ}/${colecao("sistemas")}`);
+    const ops = opsSalvarSistema({
+      sistemaId, nome, padrao: false, antes: {}, depois: { itens: new Set(r.itens), subitens: new Map(r.subitens) }
+    });
+    for (const lote of emLotes(ops, 6)) await executarOps(db, lote); // o primeiro leva o nome
+    est.sistemas = await lerSistemas(db);
+    alert(`Sistema "${nome}" criado com ${r.itens.length} itens.`);
+  } catch (e) {
+    console.error("[levantamento] falha ao criar o sistema:", e);
+    alert(e.code === "permission-denied"
+      ? "Você não tem permissão para criar sistemas."
+      : "Erro ao criar o sistema (parte dos itens pode não ter sido gravada). Abra o sistema em Sistemas e confira.");
+  } finally {
+    botao.disabled = false;
+  }
+}
+
 $("abaItens").addEventListener("change", (ev) => {
-  if (ev.target.dataset && ev.target.dataset.campo) marcar(ev.target);
+  const t = ev.target;
+  if (t.id === "incluirSel") {
+    abrirIncluir(t.value);
+  } else if (t.dataset.incluirMarca) {
+    if (t.checked) est.incluir.subs.add(t.dataset.incluirMarca); else est.incluir.subs.delete(t.dataset.incluirMarca);
+  } else if (t.dataset.incluirSub) {
+    const itemId = t.dataset.incluirSub;
+    if (t.value) incluirDoCatalogo({ itens: new Set(), subitens: new Map([[t.value, itemId]]) }, t, "incluir o subitem", itemId);
+  } else if (t.dataset && t.dataset.campo) {
+    marcar(t);
+  }
 });
 $("abaItens").addEventListener("click", (ev) => {
   const seta = ev.target.closest("[data-abrir]");
@@ -266,47 +499,23 @@ $("abaItens").addEventListener("click", (ev) => {
     renderItens();
     return;
   }
-  if (ev.target.id === "aplicarPadraoBtn") aplicarPadraoManual(ev.target);
+  const tirarSub = ev.target.closest("[data-tirar-sub]");
+  if (tirarSub) { tirarSubitem(tirarSub.dataset.tirarSub, tirarSub); return; }
+  const tirar = ev.target.closest("[data-tirar]");
+  if (tirar) { tirarDoProjeto(tirar.dataset.tirar, tirar); return; }
+  if (ev.target.id === "incluirBtn") incluirItem(ev.target);
+  else if (ev.target.id === "incluirCancelar") { est.incluir = null; renderItens(); }
+  else if (ev.target.id === "incluirMarcarTudo" || ev.target.id === "incluirDesmarcarTudo") {
+    const cat = est.incluir && est.catalogo[est.incluir.itemId];
+    if (cat) est.incluir.subs = new Set(ev.target.id === "incluirMarcarTudo" ? Object.keys(cat.subitens || {}) : []);
+    renderItens();
+  }
+  else if (ev.target.id === "virarSistemaBtn") virarSistemaNovo(ev.target);
+  else if (ev.target.id === "trazerBtn") trazerManual(ev.target);
 });
 $("abaItens").addEventListener("focusout", () => {
   setTimeout(() => { if (est.itensAdiados) renderItens(); }, 0);
 });
-
-/* ---------------- Padrao do sistema ---------------- */
-
-// Grava os itens/subitens do padrao novo que ainda nao foram preenchidos.
-// Lotes de 6 (limite de acessos por lote nas regras).
-async function aplicarPadrao(sistemaAnterior, sistemaNovo) {
-  await itensParaDecidir(); // nao sobrescreve o que ja foi preenchido
-  const vazio = { itens: {}, subitens: {} };
-  const [anterior, novo] = await Promise.all([
-    sistemaAnterior ? lerPadraoDoSistema(db, sistemaAnterior) : vazio,
-    lerPadraoDoSistema(db, sistemaNovo)
-  ]);
-  const itens = aplicarPadraoSistema({ itensAtuais: est.itens, padraoAnterior: anterior.itens, padraoNovo: novo.itens });
-  const subsBrutos = aplicarPadraoSistema({ itensAtuais: est.subitens, padraoAnterior: anterior.subitens, padraoNovo: novo.subitens });
-  const subitens = {};
-  for (const [id, r] of Object.entries(subsBrutos)) {
-    const itemId = novo.subitens[id] && novo.subitens[id].itemId;
-    if (itemId) subitens[id] = { ...r, itemId };
-  }
-  for (const lote of emLotes(opsItensDoPadrao({ projetoId, itens, subitens }), 6)) {
-    await executarOps(db, lote);
-  }
-}
-
-async function aplicarPadraoManual(botao) {
-  if (!confirm("Aplicar o padrão do sistema aos itens ainda não preenchidos?")) return;
-  botao.disabled = true;
-  try {
-    await aplicarPadrao(est.projeto.sistemaId, est.projeto.sistemaId);
-  } catch (e) {
-    console.error("[levantamento] falha ao aplicar o padrão:", e);
-    alert("Erro ao aplicar o padrão do sistema. Tente novamente.");
-  } finally {
-    botao.disabled = false;
-  }
-}
 
 /* ---------------- Editar ---------------- */
 
@@ -326,6 +535,14 @@ function podeTrocarResponsavel() {
   return est.supervisor && est.projeto.situacao === SIT_LIBERADO;
 }
 
+// "Padrão do sistema" / "Tudo": so com um sistema escolhido que nao seja o Padrao.
+function mostrarModo() {
+  const id = $("eSistema").value;
+  $("eModo").style.display = id && !ehSistemaPadrao(id) ? "" : "none";
+}
+$("eSistema").addEventListener("change", mostrarModo);
+const modoEscolhido = () => (document.querySelector('input[name="eModo"]:checked') || {}).value || "padrao";
+
 function abrirEditar() {
   const p = est.projeto;
   $("erroEditar").textContent = "";
@@ -335,6 +552,8 @@ function abrirEditar() {
   $("ePrevista").value = p.dataPrevista || "";
   $("eSistema").innerHTML = `<option value="">—</option>` + est.sistemas.map((s) =>
     `<option value="${escapeHtml(s.id)}"${s.id === p.sistemaId ? " selected" : ""}>${escapeHtml(s.nome)}</option>`).join("");
+  document.querySelector('input[name="eModo"][value="padrao"]').checked = true;
+  mostrarModo();
   $("eLojas").value = p.quantidadeLoja == null ? "" : p.quantidadeLoja;
   for (const [id, campo, lista] of CODIGO_CAMPOS) $(id).innerHTML = opcoes(lista, p[campo]);
   for (const [id, campo] of RESPOSTA_CAMPOS) $(id).innerHTML = opcoes(RESPOSTAS, p[campo]);
@@ -435,11 +654,12 @@ async function salvarEditar() {
   const antes = est.projeto;
   const sistemaAnterior = antes.sistemaId || "";
   const sistemaNovo = "sistemaId" in depois ? depois.sistemaId : sistemaAnterior;
-  const trocouSistema = !!sistemaNovo && sistemaNovo !== sistemaAnterior;
-  if (trocouSistema && sistemaAnterior
-      && !confirm("Trocar o sistema aplica o padrão do novo sistema aos itens ainda não preenchidos.\n\nContinuar?")) {
-    return;
-  }
+  // Trazer os itens do sistema: ao escolher; ao trocar, se ele confirmar; com o
+  // mesmo sistema, so com "Tudo"; e de novo quando da ultima vez parte nao veio.
+  const modo = est.trazerPendente === sistemaNovo ? est.modoPendente || modoEscolhido() : modoEscolhido();
+  const quando = quandoTrazer({ anterior: sistemaAnterior, novo: sistemaNovo, modo, pendente: est.trazerPendente });
+  const trazer = quando === "sim"
+    || (quando === "perguntar" && confirm("Trazer para o projeto os itens do sistema que ainda não estão na lista?"));
 
   const pedidoJunto = comPedidoNaEdicao(opsEditarProjeto({ projetoId, antes, depois, col }), depois);
   if (pedidoJunto.erro) { erroEl.textContent = pedidoJunto.erro; return; }
@@ -462,12 +682,15 @@ async function salvarEditar() {
     return;
   }
   try {
-    if (trocouSistema) await aplicarPadrao(sistemaAnterior, sistemaNovo);
+    if (trazer) await trazerDoSistema(sistemaNovo, modo);
+    est.trazerPendente = null;
+    est.modoPendente = null;
     fecharEditar();
   } catch (e) {
-    console.error("[levantamento] falha ao aplicar o padrão:", e);
-    erroEl.textContent = "Projeto salvo, mas o padrão do sistema não foi aplicado a todos os itens. "
-      + "Use \"Aplicar padrão do sistema\" na aba Itens.";
+    console.error("[levantamento] falha ao trazer os itens do sistema:", e);
+    est.trazerPendente = sistemaNovo;
+    est.modoPendente = modo;
+    erroEl.textContent = "Projeto salvo, mas parte dos itens do sistema não veio. Clique em Salvar de novo para completar.";
   } finally {
     btn.disabled = false;
     renderDados();
@@ -490,7 +713,7 @@ async function cardAtual() {
 }
 
 // Itens e subitens do projeto: so passam a ser escutados quando a aba Itens
-// abre. Finalizar e aplicar o padrao leem do servidor (itensParaDecidir).
+// abre. Finalizar e gravar a lista leem do servidor (itensParaDecidir).
 let itensProntos = null;
 function garantirItens() {
   if (!itensProntos) {
@@ -506,7 +729,7 @@ function garantirItens() {
   return itensProntos;
 }
 
-// Para decidir (finalizar, aplicar o padrao): itens e subitens lidos agora do
+// Para decidir (finalizar, gravar a lista): itens e subitens lidos agora do
 // servidor, nunca de uma escuta pela metade ou do cache. Sem conexao, falha.
 async function itensParaDecidir() {
   const { itens, subitens } = await lerItensDoProjeto(db, projetoId, { doServidor: true });
