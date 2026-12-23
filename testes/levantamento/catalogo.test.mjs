@@ -1,7 +1,8 @@
 // Catalogo de itens num documento so (levantamento/js/catalogo.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { catalogoComoMapa, ordenarCatalogo, opsCatalogoPronto, comItem, semItem, CAMINHO_CATALOGO_PRONTO } from "../../levantamento/js/catalogo.js";
+import { catalogoComoMapa, ordenarCatalogo, opsCatalogoPronto, comItem, semItem, CAMINHO_CATALOGO_PRONTO,
+  moverItem, opsOrdemCatalogo, ordemDoItem } from "../../levantamento/js/catalogo.js";
 import { AGORA } from "../../levantamento/js/operacoes.js";
 
 const lista = [
@@ -10,16 +11,16 @@ const lista = [
   { id: "a", descricao: "Clientes", tipoItem: 2, temAtualizado: false, observacao: "x", subitens: [] }
 ];
 
-test("ordena itens e subitens pela descricao, sem mudar a lista recebida", () => {
+test("ordena Padrao antes de Personalizada e subitens pela descricao, sem mudar a lista recebida", () => {
   const ord = ordenarCatalogo(lista);
-  assert.deepEqual(ord.map((i) => i.id), ["a", "b"]);
-  assert.deepEqual(ord[1].subitens.map((s) => s.id), ["s1", "s2"]);
+  assert.deepEqual(ord.map((i) => i.id), ["b", "a"]);
+  assert.deepEqual(ord[0].subitens.map((s) => s.id), ["s1", "s2"]);
   assert.equal(lista[0].id, "b");
 });
 
 test("mapa da tela do projeto: mesmo formato e ordem da leitura antiga", () => {
   const mapa = catalogoComoMapa(ordenarCatalogo(lista));
-  assert.deepEqual(Object.keys(mapa), ["a", "b"]);
+  assert.deepEqual(Object.keys(mapa), ["b", "a"]);
   assert.deepEqual(mapa.b, { descricao: "Produtos", temAtualizado: true, subitens: { s1: { descricao: "Codigo" }, s2: { descricao: "Peso" } } });
   assert.deepEqual(mapa.a, { descricao: "Clientes", temAtualizado: false, subitens: {} });
 });
@@ -31,8 +32,8 @@ test("documento pronto: lista ordenada e data do servidor", () => {
   assert.equal(op.caminho, "levantamento/dados/catalogoPronto/atual");
   assert.deepEqual(Object.keys(op.dados).sort(), ["atualizadoEm", "itens"]);
   assert.equal(op.dados.atualizadoEm, AGORA);
-  assert.deepEqual(op.dados.itens.map((i) => i.id), ["a", "b"]);
-  assert.deepEqual(op.dados.itens[1].subitens[0], { id: "s1", descricao: "Codigo" });
+  assert.deepEqual(op.dados.itens.map((i) => i.id), ["b", "a"]);
+  assert.deepEqual(op.dados.itens[0].subitens[0], { id: "s1", descricao: "Codigo" });
 });
 
 test("item salvo entra no catalogo: substitui pelo id ou acrescenta", () => {
@@ -63,4 +64,49 @@ test("lerComReserva le item por item sem o pronto ou sem permissao", async () =>
 test("lerComReserva repassa outros erros", async () => {
   const caiu = async () => { throw Object.assign(new Error("x"), { code: "unavailable" }); };
   await assert.rejects(lerComReserva(caiu, async () => ["b"]), /x/);
+});
+
+// ---- Ordem por arrastar (23/12/2026) ----
+const it = (id, tipoItem, ordem, descricao = id) => ({ id, descricao, tipoItem, temAtualizado: true, observacao: "", subitens: [], ...(ordem == null ? {} : { ordem }) });
+
+test("dentro do tipo, a posicao manda; sem posicao vai para o fim, por nome", () => {
+  const ord = ordenarCatalogo([it("Z", 2, null), it("Produtos", 1, 2), it("Familia", 1, 1), it("Receita", 2, 0),
+    it("Avulso", 1, null), it("Mercadologico", 1, 0)]);
+  assert.deepEqual(ord.map((i) => i.id), ["Mercadologico", "Familia", "Produtos", "Avulso", "Receita", "Z"]);
+});
+
+test("a posicao vai junto para o documento pronto", () => {
+  const [op] = opsCatalogoPronto([it("a", 1, 3)]);
+  assert.equal(op.dados.itens[0].ordem, 3);
+});
+
+test("arrastar: o item vai para antes ou depois do outro", () => {
+  assert.deepEqual(moverItem(["a", "b", "c", "d"], "d", "b", false), ["a", "d", "b", "c"]);
+  assert.deepEqual(moverItem(["a", "b", "c", "d"], "a", "c", true), ["b", "c", "a", "d"]);
+  assert.deepEqual(moverItem(["a", "b", "c"], "b", "b", true), ["a", "b", "c"]);
+});
+
+test("gravar a ordem: so a posicao de cada item do grupo, e o pronto por ultimo", () => {
+  const atual = [it("x", 1, 0), it("y", 1, 1), it("z", 1, 2), it("p", 2, 0)];
+  const ops = opsOrdemCatalogo(atual, ["z", "x", "y"]);
+  const itens = ops.slice(0, -1);
+  assert.deepEqual(itens.map((o) => [o.tipo, o.caminho.split("/").pop(), o.dados]),
+    [["update", "z", { ordem: 0 }], ["update", "x", { ordem: 1 }], ["update", "y", { ordem: 2 }]]);
+  const pronto = ops[ops.length - 1];
+  assert.equal(pronto.caminho, CAMINHO_CATALOGO_PRONTO);
+  assert.deepEqual(pronto.dados.itens.map((i) => i.id), ["z", "x", "y", "p"]);
+});
+
+test("gravar a ordem: item que saiu do catalogo enquanto a tela estava aberta fica de fora", () => {
+  const ops = opsOrdemCatalogo([it("x", 1, 0)], ["y", "x"]);
+  assert.deepEqual(ops.slice(0, -1).map((o) => [o.caminho.split("/").pop(), o.dados.ordem]), [["x", 0]]);
+});
+
+test("posicao ao salvar: item novo vai para o fim do grupo; editar mantem; trocar de tipo vai para o fim do outro", () => {
+  const lista = [it("x", 1, 0), it("y", 1, 4), it("p", 2, 0)];
+  assert.equal(ordemDoItem(lista, null, 1), 5);
+  assert.equal(ordemDoItem(lista, lista[0], 1), 0);
+  assert.equal(ordemDoItem(lista, lista[0], 2), 1);
+  assert.equal(ordemDoItem([it("q", 2, null)], null, 2), undefined); // grupo ainda sem posicoes
+  assert.equal(ordemDoItem([], null, 1), undefined);
 });

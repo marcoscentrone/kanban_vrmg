@@ -12,31 +12,108 @@ import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
 import { montarTopo } from "../../js/topo.js";
 import { lerCatalogoPronto, lerCatalogoItemPorItem, veTodosProjetos, entraNoLevantamento } from "./dados.js";
 import { opsSalvarItemCatalogo, opsExcluirItemCatalogo } from "./operacoes.js";
-import { opsCatalogoPronto, comItem, semItem } from "./catalogo.js";
+import { opsCatalogoPronto, comItem, semItem, moverItem, opsOrdemCatalogo, ordemDoItem } from "./catalogo.js";
 import { executarOps } from "./executar.js";
 import { RAIZ, colecao, caminhoCatalogoItem, TIPOS_ITEM } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const est = { podeGravar: false, itens: [], editando: null, subs: [], excluidos: [] };
+const est = { podeGravar: false, itens: [], editando: null, subs: [], excluidos: [], arrastando: null, gravandoOrdem: false };
 const AVISO_INATIVO = "Nos projetos que já usam, ele fica inativo.";
 
 const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 
 const novoId = (caminho) => doc(collection(db, caminho)).id;
-const tipoTexto = (id) => (TIPOS_ITEM.find((t) => t.id === id) || TIPOS_ITEM[0]).descricao;
+const GRUPOS = [{ tipo: 1, titulo: "Migração padrão" }, { tipo: 2, titulo: "Personalizada" }];
+const doTipo = (tipo) => est.itens.filter((i) => (i.tipoItem || 1) === tipo);
 
 /* ---------------- Lista ---------------- */
 
+// Um bloco por tipo, Padrao em cima. Na ordem da lista: e a que os projetos seguem.
 function render() {
+  const arrasta = est.podeGravar;
   $("nItens").textContent = est.itens.length;
-  $("dica").textContent = est.podeGravar ? "" : "Só a supervisão de MIGRACAO e o admin alteram este cadastro.";
-  $("corpo").innerHTML = est.itens.length ? est.itens.map((it) => `<tr>
-      <td>${escapeHtml(it.descricao)}</td>
-      <td>${escapeHtml(tipoTexto(it.tipoItem))}</td>
-      <td>${it.temAtualizado ? "Sim" : "Não se aplica"}</td>
-      <td>${it.subitens.length ? escapeHtml(it.subitens.map((s) => s.descricao).join(", ")) : "—"}</td>
-      <td class="acoes">${est.podeGravar ? `<button class="btn-ghost btn-sm" type="button" data-editar="${escapeHtml(it.id)}">Editar</button>` : ""}</td>
-    </tr>`).join("") : `<tr><td colspan="5" class="lev-vazio">Nenhum item cadastrado.</td></tr>`;
+  $("dica").textContent = arrasta
+    ? "Arraste as linhas para mudar a ordem. Os projetos seguem esta ordem."
+    : "Só a supervisão de MIGRACAO e o admin alteram este cadastro.";
+  $("grupos").innerHTML = GRUPOS.map((g) => {
+    const itens = doTipo(g.tipo);
+    return `<h4 class="lev-sec">${g.titulo} <span class="lev-conta">${itens.length}</span></h4>
+    <table class="lev-tabela lev-cad-itens">
+      <thead><tr>${arrasta ? "<th></th>" : ""}<th>Item</th><th>Atualizado</th><th>Subitens</th><th></th></tr></thead>
+      <tbody>${itens.length ? itens.map((it) => `<tr data-id="${escapeHtml(it.id)}" data-tipo="${g.tipo}"${arrasta ? ' draggable="true"' : ""}>
+        ${arrasta ? '<td class="lev-pegador" title="Arraste para mudar a ordem">⋮⋮</td>' : ""}
+        <td>${escapeHtml(it.descricao)}</td>
+        <td>${it.temAtualizado ? "Sim" : "Não se aplica"}</td>
+        <td>${it.subitens.length ? escapeHtml(it.subitens.map((s) => s.descricao).join(", ")) : "—"}</td>
+        <td class="acoes">${arrasta ? `<button class="btn-ghost btn-sm" type="button" data-editar="${escapeHtml(it.id)}">Editar</button>` : ""}</td>
+      </tr>`).join("") : `<tr><td colspan="${arrasta ? 5 : 4}" class="lev-vazio">Nenhum item.</td></tr>`}</tbody>
+    </table>`;
+  }).join("");
+}
+
+/* ---------------- Ordem (arrastar) ---------------- */
+
+const linhaDe = (ev) => ev.target.closest && ev.target.closest("tr[data-id]");
+const limparMarcas = () => document.querySelectorAll(".lev-alvo-antes, .lev-alvo-depois, .lev-arrastando")
+  .forEach((tr) => tr.classList.remove("lev-alvo-antes", "lev-alvo-depois", "lev-arrastando"));
+const depoisDe = (ev, tr) => { const r = tr.getBoundingClientRect(); return ev.clientY > r.top + r.height / 2; };
+
+$("grupos").addEventListener("dragstart", (ev) => {
+  const tr = linhaDe(ev);
+  if (!tr || !est.podeGravar || est.gravandoOrdem) { ev.preventDefault(); return; }
+  est.arrastando = { id: tr.dataset.id, tipo: Number(tr.dataset.tipo) };
+  ev.dataTransfer.effectAllowed = "move";
+  ev.dataTransfer.setData("text/plain", tr.dataset.id);
+  tr.classList.add("lev-arrastando");
+});
+
+// So solta dentro do mesmo bloco: trocar de tipo e no Editar.
+$("grupos").addEventListener("dragover", (ev) => {
+  const tr = linhaDe(ev);
+  if (!tr || !est.arrastando || Number(tr.dataset.tipo) !== est.arrastando.tipo) return;
+  ev.preventDefault();
+  const depois = depoisDe(ev, tr);
+  document.querySelectorAll(".lev-alvo-antes, .lev-alvo-depois").forEach((x) => x.classList.remove("lev-alvo-antes", "lev-alvo-depois"));
+  if (tr.dataset.id !== est.arrastando.id) tr.classList.add(depois ? "lev-alvo-depois" : "lev-alvo-antes");
+});
+
+$("grupos").addEventListener("drop", (ev) => {
+  const tr = linhaDe(ev);
+  const de = est.arrastando;
+  if (!tr || !de || Number(tr.dataset.tipo) !== de.tipo) return;
+  ev.preventDefault();
+  const ids = doTipo(de.tipo).map((i) => i.id);
+  const novo = moverItem(ids, de.id, tr.dataset.id, depoisDe(ev, tr));
+  limparMarcas();
+  est.arrastando = null;
+  if (novo.join() !== ids.join()) gravarOrdem(de.tipo, novo);
+});
+
+$("grupos").addEventListener("dragend", () => { limparMarcas(); est.arrastando = null; });
+
+// A tela ja mostra a nova ordem; grava sobre o catalogo como esta no servidor.
+async function gravarOrdem(tipo, ids) {
+  const pos = new Map(ids.map((id, n) => [id, n]));
+  est.itens = [...est.itens.filter((i) => (i.tipoItem || 1) < tipo),
+    ...doTipo(tipo).sort((a, b) => pos.get(a.id) - pos.get(b.id)),
+    ...est.itens.filter((i) => (i.tipoItem || 1) > tipo)];
+  render();
+  est.gravandoOrdem = true;
+  setStatus("Gravando a ordem…");
+  try {
+    const atual = await lerCatalogoItemPorItem(db);
+    await executarOps(db, opsOrdemCatalogo(atual, ids)); // um lote: posicoes e o documento pronto
+    await carregar();
+  } catch (e) {
+    console.error("[levantamento] falha ao gravar a ordem:", e);
+    const msg = e.code === "permission-denied"
+      ? "Você não tem permissão para alterar o cadastro."
+      : "Não foi possível gravar a ordem. Verifique a conexão e tente novamente.";
+    await carregar().catch(() => {}); // volta a ordem que esta gravada
+    setStatus(msg, true);
+  } finally {
+    est.gravandoOrdem = false;
+  }
 }
 
 // Sem o documento pronto, quem pode gravar ja o monta (as outras telas passam
@@ -131,10 +208,8 @@ async function salvar() {
   const subitens = subs.map((s) => ({
     ...s, id: s.id || novoId(`${caminhoCatalogoItem(itemId)}/${colecao("catalogoSubitens")}`)
   }));
-  const dados = {
-    descricao, tipoItem: Number($("iTipo").value), temAtualizado: $("iAtualizado").checked,
-    observacao: $("iObs").value.trim()
-  };
+  const tipoItem = Number($("iTipo").value);
+  const dados = { descricao, tipoItem, temAtualizado: $("iAtualizado").checked, observacao: $("iObs").value.trim() };
 
   const btn = $("salvarItem");
   btn.disabled = true;
@@ -142,6 +217,9 @@ async function salvar() {
     // O documento pronto sai do catalogo como esta agora no servidor (outra
     // pessoa pode ter salvo um item depois que esta tela abriu).
     const atual = await lerCatalogoItemPorItem(db);
+    // Item novo, ou que trocou de tipo, vai para o fim do bloco.
+    const ordem = ordemDoItem(atual, atual.find((x) => x.id === itemId) || null, tipoItem);
+    if (ordem !== undefined) dados.ordem = ordem;
     const item = { id: itemId, ...dados, subitens: subitens.map((s) => ({ id: s.id, descricao: s.descricao })) };
     await executarOps(db, [ // um lote: item, subitens e o documento pronto juntos
       ...opsSalvarItemCatalogo({ itemId, dados, subitens, excluidos: est.excluidos }),
@@ -186,7 +264,7 @@ async function excluirItem() {
   }
 }
 
-$("corpo").addEventListener("click", (ev) => {
+$("grupos").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-editar]");
   if (b) abrir(est.itens.find((x) => x.id === b.dataset.editar));
 });

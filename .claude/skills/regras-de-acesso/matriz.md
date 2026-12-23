@@ -4,7 +4,7 @@ Resumo de `regras/desenvolvimento.rules`. Mudou a regra, confira a tabela e atua
 
 Desde a efetivação de 22/12/2026, `regras/producao.rules` é igual a `desenvolvimento.rules`: esta tabela vale também para a produção (kanbanvr.web.app), depois de publicada.
 
-Assinatura das regras: `0882957291cc`
+Assinatura das regras: `6bb2cc0ceb1b`
 
 ## Papéis
 
@@ -43,7 +43,7 @@ Travas que valem para todos, menos o dono do sistema:
 | **Itens, subitens, atividades e senha do banco** (dentro do projeto; a lista de itens é do projeto, trazida do sistema, e o "possui" pode ficar vazio) | Quem vê o projeto. | Quem edita o projeto. | Quem edita o projeto. | Quem edita o projeto. |
 | **Resumo por CNPJ** `resumosCnpj` | Quem entra. | Quem entra, sempre igual ao projeto. | Quem entra, sempre igual ao projeto. | Quem entra, se o projeto não existe mais. |
 | **Sistemas e padrões** `sistemas` (o padrão é uma lista de marcar; um sistema pode ser o "padrão para sistema novo") | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
-| **Itens e subitens do catálogo** `catalogoItens` | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
+| **Itens e subitens do catálogo** `catalogoItens` | Quem entra. | Supervisão. | Supervisão, inclusive a posição do item na lista. | Supervisão. |
 | **Catálogo pronto** `catalogoPronto` (o catálogo inteiro num documento, regravado ao salvar um item) | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
 | **Tipos de projeto** `tiposProjeto` | Quem entra. | Supervisão. | Supervisão. | Supervisão. |
 | **Auditoria** `auditoria` | Supervisão e o responsável do projeto. | Quem entra, com o próprio e-mail. | Ninguém. | Ninguém. |

@@ -1147,9 +1147,10 @@ service cloud.firestore {
       allow read: if entraNoLevantamento(meuAcessoLev());
       allow delete: if veTodosProjetos(meuAcessoLev());
       allow create, update: if veTodosProjetos(meuAcessoLev())
-        && request.resource.data.keys().hasOnly(['descricao', 'tipoItem', 'observacao', 'temAtualizado'])
+        && request.resource.data.keys().hasOnly(['descricao', 'tipoItem', 'observacao', 'temAtualizado', 'ordem'])
         && textoObrigatorio(request.resource.data, 'descricao', 255)
         && request.resource.data.get('tipoItem', 0) in [1, 2]
+        && request.resource.data.get('ordem', 0) is int
         && request.resource.data.get('temAtualizado', true) is bool
         && textoAte(request.resource.data, 'observacao', 5000);
 

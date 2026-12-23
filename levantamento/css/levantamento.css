@@ -140,3 +140,10 @@
 .lev-historico summary{cursor:pointer; font-weight:600; color:var(--vr-gray-dark);}
 .lev-historico .linha{padding:6px 0; border-bottom:1px solid var(--vr-gray-light);}
 .lev-historico .linha small{color:var(--vr-text);}
+
+/* Itens e Subitens: ordem por arrastar */
+.lev-cad-itens .lev-pegador{width:18px; color:var(--vr-gray-dark); cursor:grab; user-select:none; letter-spacing:-2px;}
+.lev-cad-itens tr[draggable="true"]{cursor:grab;}
+.lev-cad-itens tr.lev-arrastando td{opacity:.4;}
+.lev-cad-itens tr.lev-alvo-antes td{box-shadow:inset 0 2px 0 var(--vr-orange);}
+.lev-cad-itens tr.lev-alvo-depois td{box-shadow:inset 0 -2px 0 var(--vr-orange);}

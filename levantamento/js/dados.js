@@ -166,8 +166,8 @@ export async function contarPadraoDoSistema(db, sistemaId) {
   return snap.data().count;
 }
 
-// Catalogo com todos os campos, por descricao:
-//   [{ id, descricao, tipoItem, temAtualizado, observacao, subitens: [{ id, descricao }] }]
+// Catalogo com todos os campos, na ordem do cadastro (Padrao, Personalizada; posicao):
+//   [{ id, descricao, tipoItem, temAtualizado, observacao, ordem?, subitens: [{ id, descricao }] }]
 // Vem do documento pronto (1 leitura); sem ele, item por item.
 export async function lerCatalogoCompleto(db) {
   return lerComReserva(() => lerCatalogoPronto(db), () => lerCatalogoItemPorItem(db));
@@ -177,7 +177,7 @@ export async function lerCatalogoCompleto(db) {
 export async function lerCatalogoPronto(db) {
   const snap = await getDoc(doc(db, CAMINHO_CATALOGO_PRONTO));
   const itens = snap.exists() ? snap.data().itens : null;
-  return Array.isArray(itens) ? itens : null;
+  return Array.isArray(itens) ? ordenarCatalogo(itens) : null; // documento gravado antes da ordem tambem sai certo
 }
 
 // Leitura antiga: um documento por item e uma consulta de subitens por item.
@@ -193,6 +193,7 @@ export async function lerCatalogoItemPorItem(db) {
       tipoItem: x.tipoItem || 1,
       temAtualizado: x.temAtualizado !== false,
       observacao: x.observacao || "",
+      ...(Number.isInteger(x.ordem) ? { ordem: x.ordem } : {}),
       subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "" }))
     };
   }));

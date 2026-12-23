@@ -4,7 +4,8 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
 import { negouPeloLimite } from "./veredito.mjs";
-import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_LEV, projetoBase } from "./ambiente.mjs";
+import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_LEV, projetoBase, aplicarOps } from "./ambiente.mjs";
+import { opsOrdemCatalogo } from "../../levantamento/js/catalogo.js";
 
 const R = "levantamento/dados";
 const PROJ = `${R}/projetos`;
@@ -90,4 +91,26 @@ caso("ana tira subitem do projeto dela", true, async () => {
 caso("beto tira subitem do projeto da ana", false, async () => {
   await semearDocs(env, { [`${PROJ}/p1/subitens/s1`]: subitem("s1") });
   return como("beto").doc(`${PROJ}/p1/subitens/s1`).delete();
+});
+
+// ---- Ordem dos itens do catalogo (aprovado em 23/12/2026) ----
+const itemCat = (extra) => ({ descricao: "PRODUTO", tipoItem: 1, temAtualizado: true, observacao: "", ...extra });
+caso("sup grava item do catalogo com a posicao", true, () =>
+  como("sup").doc(`${R}/catalogoItens/c1`).set(itemCat({ ordem: 2 })));
+caso("sup muda so a posicao do item", true, async () => {
+  await semearDocs(env, { [`${R}/catalogoItens/c1`]: itemCat() });
+  return como("sup").doc(`${R}/catalogoItens/c1`).update({ ordem: 5 });
+});
+caso("sup grava posicao que nao e numero inteiro", false, () =>
+  como("sup").doc(`${R}/catalogoItens/c1`).set(itemCat({ ordem: "1" })));
+caso("ana muda a posicao do item", false, async () => {
+  await semearDocs(env, { [`${R}/catalogoItens/c1`]: itemCat() });
+  return como("ana").doc(`${R}/catalogoItens/c1`).update({ ordem: 5 });
+});
+caso("sup reordena 40 itens e o documento pronto num lote so", true, async () => {
+  const docs = {};
+  for (let i = 0; i < 40; i++) docs[`${R}/catalogoItens/c${i}`] = itemCat({ ordem: i });
+  await semearDocs(env, docs);
+  const atual = Object.keys(docs).map((c, i) => ({ id: c.split("/").pop(), ...itemCat({ ordem: i }), subitens: [] }));
+  return aplicarOps(como("sup"), opsOrdemCatalogo(atual, atual.map((i) => i.id).reverse()));
 });
