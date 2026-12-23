@@ -110,3 +110,11 @@ test("posicao ao salvar: item novo vai para o fim do grupo; editar mantem; troca
   assert.equal(ordemDoItem([it("q", 2, null)], null, 2), undefined); // grupo ainda sem posicoes
   assert.equal(ordemDoItem([], null, 1), undefined);
 });
+
+// ---- Ordem dos subitens (23/12/2026) ----
+test("subitens: a posicao manda; sem posicao vai para o fim, por nome", () => {
+  const [i] = ordenarCatalogo([{ ...it("a", 1, 0), subitens: [
+    { id: "z", descricao: "ZETA" }, { id: "c", descricao: "CODIGO", ordem: 0 }, { id: "e", descricao: "EAN", ordem: 2 },
+    { id: "d", descricao: "DESCRICAO", ordem: 1 }, { id: "b", descricao: "BETA" }] }]);
+  assert.deepEqual(i.subitens.map((s) => s.id), ["c", "d", "e", "b", "z"]);
+});

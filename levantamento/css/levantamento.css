@@ -155,3 +155,8 @@
 .lev-cad-itens .lev-cad-atu{width:90px;}
 .lev-cad-itens th:last-child{width:70px;}
 .lev-cad-itens td.lev-cad-subs{font-size:8px; color:#000; font-weight:500;}
+/* Editar item: subitens por arrastar */
+.lev-cad-sub .lev-pegador{color:var(--vr-gray-dark); cursor:grab; user-select:none; letter-spacing:-2px; padding:0 2px;}
+.lev-cad-sub.lev-arrastando{opacity:.4;}
+.lev-cad-sub.lev-alvo-antes{box-shadow:0 -2px 0 var(--vr-orange);}
+.lev-cad-sub.lev-alvo-depois{box-shadow:0 2px 0 var(--vr-orange);}

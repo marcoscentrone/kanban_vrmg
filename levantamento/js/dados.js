@@ -194,7 +194,8 @@ export async function lerCatalogoItemPorItem(db) {
       temAtualizado: x.temAtualizado !== false,
       observacao: x.observacao || "",
       ...(Number.isInteger(x.ordem) ? { ordem: x.ordem } : {}),
-      subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "" }))
+      subitens: subs.docs.map((s) => ({ id: s.id, descricao: s.data().descricao || "",
+        ...(Number.isInteger(s.data().ordem) ? { ordem: s.data().ordem } : {}) }))
     };
   }));
   return ordenarCatalogo(lista);

@@ -219,6 +219,13 @@ test("item do catalogo: grava a posicao quando ha uma", () => {
   assert.equal("ordem" in sem.dados, false);
 });
 
+test("subitem do catalogo: grava a posicao quando ha uma", () => {
+  const [, a, b] = opsSalvarItemCatalogo({ itemId: "i1", dados: { descricao: "Produtos", tipoItem: 1 },
+    subitens: [{ id: "s1", descricao: "EAN", ordem: 0 }, { id: "s2", descricao: "PESO" }] });
+  assert.deepEqual(a.dados, { descricao: "EAN", ordem: 0 });
+  assert.deepEqual(b.dados, { descricao: "PESO" });
+});
+
 test("excluir item do catalogo: apaga os subitens e o item", () => {
   assert.deepEqual(opsExcluirItemCatalogo({ itemId: "i1", subitemIds: ["s1", "s2"] }), [
     { tipo: "delete", caminho: `${D}/catalogoItens/i1/catalogoSubitens/s1` },

@@ -131,7 +131,8 @@ async function carregar() {
 /* ---------------- Modal ---------------- */
 
 function renderSubs() {
-  $("iSubitens").innerHTML = est.subs.length ? est.subs.map((s, i) => `<div class="lev-cad-sub">
+  $("iSubitens").innerHTML = est.subs.length ? est.subs.map((s, i) => `<div class="lev-cad-sub" data-pos="${i}">
+      <span class="lev-pegador" draggable="true" title="Arraste para mudar a ordem">⋮⋮</span>
       <input type="text" data-i="${i}" data-campo="descricao" maxlength="255" value="${escapeHtml(s.descricao)}" placeholder="Descrição do subitem">
       <button type="button" class="sub-remover" data-excluir-sub="${i}" title="Excluir subitem">&times;</button>
     </div>`).join("") : `<p class="lev-vazio">Nenhum subitem.</p>`;
@@ -177,6 +178,39 @@ $("iSubitens").addEventListener("click", (ev) => {
   renderSubs();
 });
 
+// Arrastar subitem pelo pegador: a ordem da lista e a que fica gravada ao salvar.
+let subArrastado = null;
+const linhaSub = (ev) => ev.target.closest && ev.target.closest(".lev-cad-sub[data-pos]");
+const limparSub = () => $("iSubitens").querySelectorAll(".lev-alvo-antes, .lev-alvo-depois, .lev-arrastando")
+  .forEach((x) => x.classList.remove("lev-alvo-antes", "lev-alvo-depois", "lev-arrastando"));
+$("iSubitens").addEventListener("dragstart", (ev) => {
+  const linha = linhaSub(ev);
+  if (!linha || !ev.target.classList.contains("lev-pegador")) return;
+  subArrastado = Number(linha.dataset.pos);
+  ev.dataTransfer.effectAllowed = "move";
+  ev.dataTransfer.setData("text/plain", String(subArrastado));
+  ev.dataTransfer.setDragImage(linha, 10, 10);
+  linha.classList.add("lev-arrastando");
+});
+$("iSubitens").addEventListener("dragover", (ev) => {
+  const linha = linhaSub(ev);
+  if (!linha || subArrastado == null) return;
+  ev.preventDefault();
+  limparSub();
+  if (Number(linha.dataset.pos) !== subArrastado) linha.classList.add(depoisDe(ev, linha) ? "lev-alvo-depois" : "lev-alvo-antes");
+});
+$("iSubitens").addEventListener("drop", (ev) => {
+  const linha = linhaSub(ev);
+  if (!linha || subArrastado == null) return;
+  ev.preventDefault();
+  const pos = est.subs.map((_, i) => i);
+  const nova = moverItem(pos, subArrastado, Number(linha.dataset.pos), depoisDe(ev, linha));
+  est.subs = nova.map((i) => est.subs[i]);
+  subArrastado = null;
+  renderSubs();
+});
+$("iSubitens").addEventListener("dragend", () => { subArrastado = null; limparSub(); });
+
 $("addSub").addEventListener("click", () => {
   est.subs.push({ id: null, descricao: "" });
   renderSubs();
@@ -205,8 +239,8 @@ async function salvar() {
   }
 
   const itemId = est.editando ? est.editando.id : novoId(`${RAIZ}/${colecao("catalogoItens")}`);
-  const subitens = subs.map((s) => ({
-    ...s, id: s.id || novoId(`${caminhoCatalogoItem(itemId)}/${colecao("catalogoSubitens")}`)
+  const subitens = subs.map((s, ordem) => ({
+    ...s, ordem, id: s.id || novoId(`${caminhoCatalogoItem(itemId)}/${colecao("catalogoSubitens")}`)
   }));
   const tipoItem = Number($("iTipo").value);
   const dados = { descricao, tipoItem, temAtualizado: $("iAtualizado").checked, observacao: $("iObs").value.trim() };
@@ -220,7 +254,7 @@ async function salvar() {
     // Item novo, ou que trocou de tipo, vai para o fim do bloco.
     const ordem = ordemDoItem(atual, atual.find((x) => x.id === itemId) || null, tipoItem);
     if (ordem !== undefined) dados.ordem = ordem;
-    const item = { id: itemId, ...dados, subitens: subitens.map((s) => ({ id: s.id, descricao: s.descricao })) };
+    const item = { id: itemId, ...dados, subitens: subitens.map((s) => ({ id: s.id, descricao: s.descricao, ordem: s.ordem })) };
     await executarOps(db, [ // um lote: item, subitens e o documento pronto juntos
       ...opsSalvarItemCatalogo({ itemId, dados, subitens, excluidos: est.excluidos }),
       ...opsCatalogoPronto(comItem(atual, item))

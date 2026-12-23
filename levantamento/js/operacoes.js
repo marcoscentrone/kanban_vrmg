@@ -207,7 +207,8 @@ export function opsSalvarItemCatalogo({ itemId, dados, subitens = [], excluidos 
       temAtualizado: dados.temAtualizado !== false, observacao: dados.observacao || "",
       ...(Number.isInteger(dados.ordem) ? { ordem: dados.ordem } : {})
     }),
-    ...subitens.map((s) => set(caminhoCatalogoSubitem(itemId, s.id), { descricao: s.descricao })),
+    ...subitens.map((s) => set(caminhoCatalogoSubitem(itemId, s.id),
+      { descricao: s.descricao, ...(Number.isInteger(s.ordem) ? { ordem: s.ordem } : {}) })),
     ...excluidos.map((id) => del(caminhoCatalogoSubitem(itemId, id)))
   ];
 }

@@ -10,12 +10,13 @@ const porNome = (a, b) => a.descricao.localeCompare(b.descricao, "pt-BR");
 const posicao = (i) => (Number.isInteger(i.ordem) ? i.ordem : Infinity);
 // Padrao (1) antes de Personalizada (2); dentro do tipo, a posicao escolhida
 // arrastando; quem ainda nao tem posicao vai para o fim, por nome.
-const porTipoEPosicao = (a, b) => ((a.tipoItem || 1) - (b.tipoItem || 1))
-  || (posicao(a) === posicao(b) ? 0 : posicao(a) < posicao(b) ? -1 : 1) || porNome(a, b);
+const porPosicao = (a, b) => (posicao(a) === posicao(b) ? 0 : posicao(a) < posicao(b) ? -1 : 1) || porNome(a, b);
+const porTipoEPosicao = (a, b) => ((a.tipoItem || 1) - (b.tipoItem || 1)) || porPosicao(a, b);
 
-// [{ id, descricao, tipoItem, temAtualizado, observacao, ordem?, subitens: [{ id, descricao }] }]
+// [{ id, descricao, tipoItem, temAtualizado, observacao, ordem?, subitens: [{ id, descricao, ordem? }] }]
+// Subitens: a posicao escolhida arrastando; sem posicao, no fim por nome.
 export function ordenarCatalogo(lista) {
-  return lista.map((i) => ({ ...i, subitens: [...i.subitens].sort(porNome) })).sort(porTipoEPosicao);
+  return lista.map((i) => ({ ...i, subitens: [...i.subitens].sort(porPosicao) })).sort(porTipoEPosicao);
 }
 
 // Arrastar: a lista de ids com "de" posto antes (ou depois) de "para".

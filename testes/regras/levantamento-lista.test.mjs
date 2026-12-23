@@ -114,3 +114,9 @@ caso("sup reordena 40 itens e o documento pronto num lote so", true, async () =>
   const atual = Object.keys(docs).map((c, i) => ({ id: c.split("/").pop(), ...itemCat({ ordem: i }), subitens: [] }));
   return aplicarOps(como("sup"), opsOrdemCatalogo(atual, atual.map((i) => i.id).reverse()));
 });
+
+// ---- Ordem dos subitens do catalogo ----
+const SUBCAT = `${R}/catalogoItens/c1/catalogoSubitens/x1`;
+caso("sup grava subitem do catalogo com a posicao", true, () => como("sup").doc(SUBCAT).set({ descricao: "EAN", ordem: 3 }));
+caso("sup grava posicao de subitem que nao e numero inteiro", false, () => como("sup").doc(SUBCAT).set({ descricao: "EAN", ordem: "3" }));
+caso("ana grava a posicao do subitem", false, () => como("ana").doc(SUBCAT).set({ descricao: "EAN", ordem: 3 }));
