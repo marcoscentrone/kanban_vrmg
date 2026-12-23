@@ -5,7 +5,8 @@
 import {
   SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO,
   caminhoProjeto, caminhoAuditoria, caminhoItemProjeto, caminhoSubitemProjeto, caminhoSenha, tituloCard,
-  caminhoSistema, caminhoPadraoItem, caminhoPadraoSubitem, caminhoCatalogoItem, caminhoCatalogoSubitem
+  caminhoSistema, caminhoPadraoItem, caminhoPadraoSubitem, caminhoCatalogoItem, caminhoCatalogoSubitem,
+  SISTEMA_PADRAO, NOME_SISTEMA_PADRAO
 } from "./modelo.js";
 import { montarCard } from "./negocio.js";
 import { dadosParaArquivo } from "../../js/arquivo.js";
@@ -213,10 +214,9 @@ export function opsSalvarItemCatalogo({ itemId, dados, subitens = [], excluidos 
   ];
 }
 
-// So um sistema e o "padrao para sistema novo": os outros perdem a marca.
-export function opsTirarMarcaDePadrao(sistemas, exceto) {
-  return (sistemas || []).filter((s) => s.padrao && s.id !== exceto)
-    .map((s) => set(caminhoSistema(s.id), { nome: s.nome, padrao: false }));
+// O sistema Padrao (todo o cadastro). A tela Sistemas cria quando ainda nao existe.
+export function opsCriarSistemaPadrao() {
+  return [set(caminhoSistema(SISTEMA_PADRAO), { nome: NOME_SISTEMA_PADRAO, padrao: true })];
 }
 
 // Excluir item do catalogo: os subitens e o item. Nos projetos as linhas ficam inativas.

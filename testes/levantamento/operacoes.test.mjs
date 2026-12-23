@@ -278,12 +278,11 @@ test("sistema novo sem marca de padrao grava padrao false", () => {
   ]);
 });
 
-import { opsTirarMarcaDePadrao } from "../../levantamento/js/operacoes.js";
+import { opsCriarSistemaPadrao } from "../../levantamento/js/operacoes.js";
 
-test("so um sistema e o padrao: os outros perdem a marca", () => {
-  const sistemas = [{ id: "a", nome: "A", padrao: true }, { id: "b", nome: "B", padrao: false }, { id: "c", nome: "C", padrao: true }];
-  assert.deepEqual(opsTirarMarcaDePadrao(sistemas, "c"), [
-    { tipo: "set", caminho: `${D}/sistemas/a`, dados: { nome: "A", padrao: false } }
+test("sistema Padrao: id fixo, nome Padrão e a marca", () => {
+  assert.deepEqual(opsCriarSistemaPadrao(), [
+    { tipo: "set", caminho: `${D}/sistemas/padrao`, dados: { nome: "Padrão", padrao: true } }
   ]);
 });
 

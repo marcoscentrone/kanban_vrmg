@@ -1,6 +1,6 @@
 // Levantamento: regras de negocio puras (sem Firebase), usadas pelas telas, pelo
 // Kanban (card ligado) e pelos testes.
-import { DEPARTAMENTO, RESP_SIM, RESP_NAO, RESP_VERIFICAR, tituloCard } from "./modelo.js";
+import { DEPARTAMENTO, RESP_SIM, RESP_NAO, RESP_VERIFICAR, tituloCard, SISTEMA_PADRAO } from "./modelo.js";
 import { colunasDe } from "../../js/colunas.js";
 import { lerPadroes, subtarefasIniciais } from "../../js/subtarefas.js";
 
@@ -87,6 +87,21 @@ export function sistemaDoProjeto({ itens, subitens, catalogo }) {
 
 // Padrao do sistema a partir dos documentos lidos (existir = marcado).
 //   itens: [{ id }], subitens: [{ id, itemId }] -> { itens: Set, subitens: Map<subId, itemId> }
+// Sistema Padrao: nao guarda marcas; e todo o cadastro (formato de catalogoComoMapa),
+// entao item ou subitem novo ja entra sozinho. Traz com o possui vazio.
+export const ehSistemaPadrao = (sistemaId) => sistemaId === SISTEMA_PADRAO;
+export function padraoDoCatalogo(catalogo) {
+  const itens = new Set(), subitens = new Map();
+  for (const [itemId, it] of Object.entries(catalogo || {})) {
+    itens.add(itemId);
+    for (const subId of Object.keys(it.subitens || {})) subitens.set(subId, itemId);
+  }
+  return { itens, subitens };
+}
+export const ordenarSistemas = (lista) => [...lista].sort((a, b) =>
+  (ehSistemaPadrao(b.id) - ehSistemaPadrao(a.id)) || a.nome.localeCompare(b.nome, "pt-BR"));
+export const faltaSistemaPadrao = (sistemas) => !sistemas.some((s) => ehSistemaPadrao(s.id));
+
 export function padraoDosDocs(itens, subitens) {
   return { itens: new Set((itens || []).map((d) => d.id)), subitens: new Map((subitens || []).map((d) => [d.id, d.itemId])) };
 }

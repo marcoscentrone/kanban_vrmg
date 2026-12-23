@@ -339,3 +339,31 @@ test("podeTirarSubitem: so sem nenhuma marcacao", () => {
   assert.equal(podeTirarSubitem({ itemId: "i1", observacao: " ok " }), false);
   assert.equal(podeTirarSubitem(undefined), false);
 });
+
+// ---- Sistema Padrao: todo o cadastro (23/12/2026) ----
+import { padraoDoCatalogo, ehSistemaPadrao, ordenarSistemas, faltaSistemaPadrao } from "../../levantamento/js/negocio.js";
+import { SISTEMA_PADRAO } from "../../levantamento/js/modelo.js";
+
+test("Padrao: todos os itens e subitens do cadastro, na ordem do cadastro", () => {
+  const p = padraoDoCatalogo(CAT);
+  assert.deepEqual([...p.itens], ["i1", "i2"]);
+  assert.deepEqual([...p.subitens], [["s1", "i1"], ["s2", "i1"]]);
+  assert.deepEqual(padraoDoCatalogo(null), { itens: new Set(), subitens: new Map() });
+});
+
+test("Padrao: o sistema de id padrao traz tudo com possui vazio", () => {
+  assert.equal(SISTEMA_PADRAO, "padrao");
+  assert.equal(ehSistemaPadrao("padrao"), true);
+  assert.equal(ehSistemaPadrao("s1"), false);
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDoCatalogo(CAT), ehPadrao: ehSistemaPadrao("padrao"), itensAtuais: {}, subitensAtuais: {} });
+  assert.deepEqual(Object.keys(r.itens), ["i1", "i2"]);
+  assert.deepEqual(Object.keys(r.subitens), ["s1", "s2"]);
+  assert.equal("possui" in r.itens.i1, false);
+});
+
+test("sistemas: Padrao primeiro, depois por nome; avisa quando o Padrao falta", () => {
+  const l = [{ id: "b", nome: "SIAD" }, { id: "padrao", nome: "Padrão" }, { id: "a", nome: "ARIUS" }];
+  assert.deepEqual(ordenarSistemas(l).map((s) => s.id), ["padrao", "a", "b"]);
+  assert.equal(faltaSistemaPadrao(l), false);
+  assert.equal(faltaSistemaPadrao([{ id: "a", nome: "Padrão" }]), true);
+});

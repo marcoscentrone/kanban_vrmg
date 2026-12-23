@@ -1103,20 +1103,24 @@ service cloud.firestore {
       }
     }
 
+    // O sistema 'padrao' (aprovado em 23/12/2026) e todo o cadastro de itens:
+    // ninguem exclui, o nome e sempre "Padrão" e ele nao tem marcas.
     match /levantamento/dados/sistemas/{sistemaId} {
       allow read: if entraNoLevantamento(meuAcessoLev());
-      allow delete: if veTodosProjetos(meuAcessoLev());
+      allow delete: if sistemaId != 'padrao' && veTodosProjetos(meuAcessoLev());
       allow create, update: if veTodosProjetos(meuAcessoLev())
         && request.resource.data.keys().hasOnly(['nome', 'padrao'])
         && textoObrigatorio(request.resource.data, 'nome', 60)
-        && request.resource.data.get('padrao', false) is bool;
+        && request.resource.data.get('padrao', false) is bool
+        && (sistemaId != 'padrao'
+          || (request.resource.data.nome == 'Padrão' && request.resource.data.get('padrao', false) == true));
 
       // Lista de marcar: o documento existir = item marcado; desmarcar apaga.
       // id = id do item do catalogo.
       match /padraoItens/{itemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
         allow delete: if veTodosProjetos(meuAcessoLev());
-        allow create, update: if veTodosProjetos(meuAcessoLev())
+        allow create, update: if sistemaId != 'padrao' && veTodosProjetos(meuAcessoLev())
           && request.resource.data.keys().size() == 0;
       }
 
@@ -1124,7 +1128,7 @@ service cloud.firestore {
       match /padraoSubitens/{subitemId} {
         allow read: if entraNoLevantamento(meuAcessoLev());
         allow delete: if veTodosProjetos(meuAcessoLev());
-        allow create, update: if veTodosProjetos(meuAcessoLev())
+        allow create, update: if sistemaId != 'padrao' && veTodosProjetos(meuAcessoLev())
           && request.resource.data.keys().hasOnly(['itemId'])
           && textoObrigatorio(request.resource.data, 'itemId', 100);
       }

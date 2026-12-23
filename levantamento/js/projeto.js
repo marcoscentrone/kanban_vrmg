@@ -28,7 +28,8 @@ import { executarOps } from "./executar.js";
 import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
-  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar, podeTirarSubitem, oferecerTrazer
+  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar, podeTirarSubitem, oferecerTrazer,
+  ehSistemaPadrao, padraoDoCatalogo
 } from "./negocio.js";
 import {
   RAIZ, colecao, caminhoSenha, DEPARTAMENTO, normalizarCnpj, validarCnpj,
@@ -319,10 +320,11 @@ function erroDaLista(e, acao) {
 // Sistema escolhido (ou trocado): traz o que ainda nao esta na lista.
 async function trazerDoSistema(sistemaId) {
   await itensParaDecidir();
-  const sistema = est.sistemas.find((s) => s.id === sistemaId) || {};
-  const padrao = await lerPadraoDoSistema(db, sistemaId);
+  // Padrao: todo o cadastro, com o possui vazio para responder; os outros, o que esta marcado.
+  const ehPadrao = ehSistemaPadrao(sistemaId);
+  const padrao = ehPadrao ? padraoDoCatalogo(est.catalogo) : await lerPadraoDoSistema(db, sistemaId);
   await gravarLista(listaDoSistema({
-    catalogo: est.catalogo, padrao, ehPadrao: !!sistema.padrao, itensAtuais: est.itens, subitensAtuais: est.subitens
+    catalogo: est.catalogo, padrao, ehPadrao, itensAtuais: est.itens, subitensAtuais: est.subitens
   }));
 }
 

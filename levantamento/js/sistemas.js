@@ -3,7 +3,8 @@
    --------------------------------------------------------------------------
    Sistema de origem do cliente e o padrao dele: uma lista de marcar com os
    itens/subitens do catalogo que ele tem. O projeto traz esta lista ao
-   escolher o sistema. Um sistema e o "padrao para sistema novo".
+   escolher o sistema. O sistema "Padrão" e todo o cadastro de Itens e
+   Subitens (sem marcas, nao se exclui) e traz tudo com o possui vazio.
    Quem entra no Levantamento ve; supervisor de MIGRACAO e admin gravam.
    ========================================================================== */
 
@@ -14,9 +15,10 @@ import { montarTopo } from "../../js/topo.js";
 import {
   lerSistemas, lerPadraoDoSistema, contarPadraoDoSistema, lerCatalogoCompleto, veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
-import { opsSalvarSistema, opsTirarMarcaDePadrao } from "./operacoes.js";
+import { opsSalvarSistema, opsCriarSistemaPadrao } from "./operacoes.js";
 import { executarOps } from "./executar.js";
-import { emLotes, marcarNoPadrao, nomeDeSistemaValido } from "./negocio.js";
+import { emLotes, marcarNoPadrao, nomeDeSistemaValido, ehSistemaPadrao, padraoDoCatalogo, faltaSistemaPadrao } from "./negocio.js";
+import { catalogoComoMapa } from "./catalogo.js";
 import { RAIZ, colecao } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
@@ -35,20 +37,31 @@ function render() {
   $("corpo").innerHTML = est.sistemas.length ? est.sistemas.map((s) => {
     const n = est.contagens[s.id] ?? "…";
     return `<tr>
-      <td>${escapeHtml(s.nome)}${s.padrao ? " <small>(padrão)</small>" : ""}</td>
+      <td>${escapeHtml(s.nome)}${ehSistemaPadrao(s.id) ? " <small>(todo o cadastro)</small>" : ""}</td>
       <td>${n}</td>
-      <td class="acoes"><button class="btn-ghost btn-sm" type="button" data-abrir="${escapeHtml(s.id)}">${est.podeGravar ? "Editar" : "Ver padrão"}</button></td>
+      <td class="acoes"><button class="btn-ghost btn-sm" type="button" data-abrir="${escapeHtml(s.id)}">${est.podeGravar && !ehSistemaPadrao(s.id) ? "Editar" : "Ver itens"}</button></td>
     </tr>`;
   }).join("") : `<tr><td colspan="3" class="lev-vazio">Nenhum sistema cadastrado.</td></tr>`;
 }
 
 async function carregar() {
   est.sistemas = await lerSistemas(db);
+  // O Padrao sempre existe: quem pode gravar o cria na primeira vez.
+  if (est.podeGravar && faltaSistemaPadrao(est.sistemas)) {
+    try {
+      await executarOps(db, opsCriarSistemaPadrao());
+      est.sistemas = await lerSistemas(db);
+    } catch (e) {
+      console.error("[levantamento] sistema Padrao:", e);
+    }
+  }
   setStatus("");
   render();
   // Na lista basta a contagem; o padrao completo so e lido ao abrir o sistema.
+  // O Padrao e todo o cadastro: conta os itens do catalogo, sem leitura.
   await Promise.all(est.sistemas.map(async (s) => {
-    est.contagens[s.id] = await contarPadraoDoSistema(db, s.id).catch(() => "—");
+    est.contagens[s.id] = ehSistemaPadrao(s.id) ? est.catalogo.length
+      : await contarPadraoDoSistema(db, s.id).catch(() => "—");
   }));
   render();
 }
@@ -58,7 +71,7 @@ async function carregar() {
 // Uma caixa por item e por subitem (subitem recuado). Existir no padrao = marcado.
 // seta: "" no subitem; no item, o botao de abrir os subitens (ou um espaco do mesmo tamanho).
 function linha(attrs, rotulo, marcado, sub, seta = "", extra = "") {
-  const travado = est.podeGravar ? "" : " disabled";
+  const travado = est.podeGravar && !est.soVer ? "" : " disabled";
   return `<tr${sub ? ` class="sub"` : ""}><td><div class="lev-marcar-linha">${seta}<label class="lev-check"><input type="checkbox" ${attrs}${marcado ? " checked" : ""}${travado}> ${escapeHtml(rotulo)}</label>${extra}</div></td></tr>`;
 }
 
@@ -79,15 +92,19 @@ function renderPadrao() {
 
 async function abrir(sistema) {
   est.editando = sistema || null;
+  const ehPadrao = !!sistema && ehSistemaPadrao(sistema.id);
+  est.soVer = !est.podeGravar || ehPadrao; // o Padrao nao se edita: e o cadastro
   $("erroSistema").textContent = "";
-  $("tituloSistema").textContent = sistema ? (est.podeGravar ? "Editar sistema" : sistema.nome) : "Novo sistema";
+  $("tituloSistema").textContent = sistema ? (est.soVer ? sistema.nome : "Editar sistema") : "Novo sistema";
   $("sNome").value = sistema ? sistema.nome : "";
-  $("sNome").disabled = !est.podeGravar;
-  $("sEhPadrao").checked = !!(sistema && sistema.padrao);
-  $("sEhPadrao").disabled = !est.podeGravar;
-  $("salvarSistema").style.display = est.podeGravar ? "" : "none";
+  $("sNome").disabled = est.soVer;
+  $("sAviso").textContent = ehPadrao
+    ? "O Padrão tem tudo o que está em Itens e Subitens; o que for cadastrado lá entra nele sozinho. Num projeto, os itens entram com o \"Possui\" em branco, para responder."
+    : "Ao escolher o sistema num projeto, os itens marcados que ainda não estão na lista do projeto entram nela.";
+  $("salvarSistema").style.display = est.soVer ? "none" : "";
   try {
-    est.antes = await lerPadraoDoSistema(db, sistema ? sistema.id : null);
+    est.antes = ehPadrao ? padraoDoCatalogo(catalogoComoMapa(est.catalogo))
+      : await lerPadraoDoSistema(db, sistema ? sistema.id : null);
   } catch (e) {
     console.error("[levantamento] padrao:", e);
     alert("Não foi possível ler o padrão deste sistema.");
@@ -97,7 +114,7 @@ async function abrir(sistema) {
   est.abertos = new Set();
   renderPadrao();
   $("overlaySistema").classList.add("show");
-  if (est.podeGravar) $("sNome").focus();
+  if (!est.soVer) $("sNome").focus();
 }
 
 function fechar() {
@@ -128,11 +145,8 @@ async function salvar() {
   if (msg) { erro.textContent = msg; $("sNome").focus(); return; }
 
   const sistemaId = est.editando ? est.editando.id : novoId(`${RAIZ}/${colecao("sistemas")}`);
-  const padrao = $("sEhPadrao").checked;
-  const ops = [
-    ...opsSalvarSistema({ sistemaId, nome, padrao, antes: est.antes, depois: est.depois }),
-    ...(padrao ? opsTirarMarcaDePadrao(est.sistemas, sistemaId) : [])
-  ];
+  const padrao = false; // so o sistema Padrao leva a marca (regra)
+  const ops = opsSalvarSistema({ sistemaId, nome, padrao, antes: est.antes, depois: est.depois });
 
   const btn = $("salvarSistema");
   btn.disabled = true;

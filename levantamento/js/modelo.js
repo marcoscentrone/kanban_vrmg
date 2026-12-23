@@ -68,6 +68,9 @@ export const caminhoSenha = (pid) => `${caminhoProjeto(pid)}/${c("privado")}/sen
 export const caminhoTipo = (id) => `${RAIZ}/${c("tiposProjeto")}/${id}`;
 export const caminhoModelo = (tipoId, mid) => `${caminhoTipo(tipoId)}/${c("atividadesModelo")}/${mid}`;
 export const caminhoSistema = (id) => `${RAIZ}/${c("sistemas")}/${id}`;
+// Sistema "Padrão": todo o cadastro de Itens e Subitens; ninguem exclui (regra).
+export const SISTEMA_PADRAO = "padrao";
+export const NOME_SISTEMA_PADRAO = "Padrão";
 export const caminhoPadraoItem = (sid, itemId) => `${caminhoSistema(sid)}/${c("padraoItens")}/${itemId}`;
 export const caminhoPadraoSubitem = (sid, subId) => `${caminhoSistema(sid)}/${c("padraoSubitens")}/${subId}`;
 export const caminhoCatalogoItem = (id) => `${RAIZ}/${c("catalogoItens")}/${id}`;

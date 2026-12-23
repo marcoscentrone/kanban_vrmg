@@ -57,8 +57,11 @@ Horário: de pouco uso, combinado com o Marcos.
 4. Na `main` atualizada: `firebase deploy --project kanbanvr --only hosting:producao`.
 5. Conferência com o Marcos e mais uma pessoa da MIGRACAO: Quadro com as mesmas
    tarefas de antes; editar e mover um card; Itens e Subitens (excluir só num item de
-   teste); Sistemas (as caixas marcadas são os SIM de antes; marcar o "Padrão para
-   sistema novo"); num projeto, escolher o sistema e ver os itens chegarem.
+   teste; arrastar para mudar a ordem dos itens e dos subitens); Sistemas (abrir como
+   supervisor cria o sistema "Padrão", que é todo o cadastro; as caixas marcadas nos
+   outros são os SIM de antes; antes do dia, conferir que nenhum sistema de produção já
+   se chama "Padrão"); num projeto, escolher o sistema e ver os itens chegarem (no
+   Padrão, com o "Possui" em branco).
 6. Aviso para todos: "Atualizamos o Kanban. Dê F5 (ou feche e abra a aba)."
 
 ## Se algo der errado

@@ -4,7 +4,7 @@ import {
   doc, getDoc, getDocs, getDocsFromServer, collection, onSnapshot, query, where, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, DEPARTAMENTO } from "./modelo.js";
-import { nomeDoEmail, ondeProcurarCard, juntarItens, padraoDosDocs } from "./negocio.js";
+import { nomeDoEmail, ondeProcurarCard, juntarItens, padraoDosDocs, ordenarSistemas } from "./negocio.js";
 import { CAMINHO_CATALOGO_PRONTO, ordenarCatalogo, catalogoComoMapa, lerComReserva } from "./catalogo.js";
 
 // Projeto pelo id, ou null se nao existir. Sem permissao, o erro sobe.
@@ -143,11 +143,10 @@ export async function lerSenha(db, id) {
   return snap.exists() ? (snap.data().valor || "") : "";
 }
 
-// Sistemas cadastrados: [{ id, nome }].
+// Sistemas cadastrados: [{ id, nome }], o Padrao primeiro.
 export async function lerSistemas(db) {
   const snap = await getDocs(collection(db, `${RAIZ}/${colecao("sistemas")}`));
-  return snap.docs.map((d) => ({ id: d.id, nome: d.data().nome || "", padrao: d.data().padrao === true }))
-    .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return ordenarSistemas(snap.docs.map((d) => ({ id: d.id, nome: d.data().nome || "" })));
 }
 
 // Padrao de um sistema: { itens: {[itemId]: {possui, observacao}}, subitens: {[subId]: {itemId, possui, observacao}} }.
