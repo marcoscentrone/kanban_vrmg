@@ -254,7 +254,7 @@ function barraDeItens() {
     `<option value="${escapeHtml(id)}"${est.incluir && est.incluir.itemId === id ? " selected" : ""}>${escapeHtml(est.catalogo[id].descricao)}</option>`).join("")}</select>` : "";
   const trazer = editavel() && oferecerTrazer({ sistemaId: est.projeto.sistemaId, itens: est.itens, catalogo: est.catalogo })
     ? `<button class="btn-primary btn-sm" type="button" id="trazerBtn">Trazer os itens do sistema</button>` : "";
-  const virar = est.supervisor && temLista
+  const virar = temLista // quem e da MIGRACAO (regra de 23/12/2026)
     ? `<button class="btn-ghost btn-sm" type="button" id="virarSistemaBtn">Virar sistema novo</button>` : "";
   let caixa = "";
   if (est.incluir && est.catalogo[est.incluir.itemId] && !est.itens[est.incluir.itemId]) {

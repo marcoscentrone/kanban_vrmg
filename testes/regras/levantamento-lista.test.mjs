@@ -66,8 +66,11 @@ caso("sup grava sistema com a marca de padrao", true, () =>
   como("sup").doc(`${R}/sistemas/x`).set({ nome: "PADRÃO (sistema novo)", padrao: true }));
 caso("sup grava sistema com padrao que nao e sim/nao", false, () =>
   como("sup").doc(`${R}/sistemas/x`).set({ nome: "X", padrao: "sim" }));
-caso("ana grava sistema", false, () =>
-  como("ana").doc(`${R}/sistemas/x`).set({ nome: "PADRÃO (sistema novo)", padrao: true }));
+caso("ana (comum da MIGRACAO) grava sistema", true, () =>
+  como("ana").doc(`${R}/sistemas/x`).set({ nome: "Sistema X", padrao: false }));
+caso("carla (COMERCIAL) grava sistema", false, () =>
+  como("carla").doc(`${R}/sistemas/x`).set({ nome: "Sistema X", padrao: false }));
+caso("ana (comum da MIGRACAO) exclui sistema", false, () => como("ana").doc(`${R}/sistemas/s1`).delete());
 caso("sup marca item no sistema", true, () =>
   como("sup").doc(`${R}/sistemas/s1/padraoItens/i1`).set({}));
 caso("sup marca item no sistema no formato antigo (possui e observacao)", false, () =>
@@ -78,8 +81,13 @@ caso("sup marca subitem no sistema no formato antigo", false, () =>
   como("sup").doc(`${R}/sistemas/s1/padraoSubitens/s1`).set({ itemId: "i1", possui: 2, observacao: "" }));
 caso("sup marca subitem sem itemId", false, () =>
   como("sup").doc(`${R}/sistemas/s1/padraoSubitens/s1`).set({}));
-caso("ana marca item no sistema", false, () =>
+caso("ana (comum da MIGRACAO) marca item no sistema", true, () =>
   como("ana").doc(`${R}/sistemas/s1/padraoItens/i1`).set({}));
+caso("ana (comum da MIGRACAO) desmarca subitem do sistema", true, () =>
+  como("ana").doc(`${R}/sistemas/s1/padraoSubitens/s1`).delete());
+caso("carla (COMERCIAL) marca item no sistema", false, () =>
+  como("carla").doc(`${R}/sistemas/s1/padraoItens/i1`).set({}));
+caso("ana marca item no sistema Padrao", false, () => como("ana").doc(`${R}/sistemas/padrao/padraoItens/i1`).set({}));
 caso("sup desmarca item do sistema", true, () =>
   como("sup").doc(`${R}/sistemas/s1/padraoItens/i1`).delete());
 
@@ -103,9 +111,24 @@ caso("sup muda so a posicao do item", true, async () => {
 });
 caso("sup grava posicao que nao e numero inteiro", false, () =>
   como("sup").doc(`${R}/catalogoItens/c1`).set(itemCat({ ordem: "1" })));
-caso("ana muda a posicao do item", false, async () => {
+caso("ana (comum da MIGRACAO) muda a posicao do item", true, async () => {
   await semearDocs(env, { [`${R}/catalogoItens/c1`]: itemCat() });
   return como("ana").doc(`${R}/catalogoItens/c1`).update({ ordem: 5 });
+});
+caso("carla (COMERCIAL) muda a posicao do item", false, async () => {
+  await semearDocs(env, { [`${R}/catalogoItens/c1`]: itemCat() });
+  return como("carla").doc(`${R}/catalogoItens/c1`).update({ ordem: 5 });
+});
+caso("ana (comum da MIGRACAO) exclui subitem do catalogo", false, async () => {
+  await semearDocs(env, { [`${R}/catalogoItens/c1/catalogoSubitens/x1`]: { descricao: "EAN" } });
+  return como("ana").doc(`${R}/catalogoItens/c1/catalogoSubitens/x1`).delete();
+});
+caso("ana (comum da MIGRACAO) reordena 3 itens e o documento pronto", true, async () => {
+  const docs = {};
+  for (let i = 0; i < 3; i++) docs[`${R}/catalogoItens/c${i}`] = itemCat({ ordem: i });
+  await semearDocs(env, docs);
+  const atual = Object.keys(docs).map((c, i) => ({ id: c.split("/").pop(), ...itemCat({ ordem: i }), subitens: [] }));
+  return aplicarOps(como("ana"), opsOrdemCatalogo(atual, atual.map((i) => i.id).reverse()));
 });
 caso("sup reordena 40 itens e o documento pronto num lote so", true, async () => {
   const docs = {};
@@ -119,7 +142,8 @@ caso("sup reordena 40 itens e o documento pronto num lote so", true, async () =>
 const SUBCAT = `${R}/catalogoItens/c1/catalogoSubitens/x1`;
 caso("sup grava subitem do catalogo com a posicao", true, () => como("sup").doc(SUBCAT).set({ descricao: "EAN", ordem: 3 }));
 caso("sup grava posicao de subitem que nao e numero inteiro", false, () => como("sup").doc(SUBCAT).set({ descricao: "EAN", ordem: "3" }));
-caso("ana grava a posicao do subitem", false, () => como("ana").doc(SUBCAT).set({ descricao: "EAN", ordem: 3 }));
+caso("ana (comum da MIGRACAO) grava a posicao do subitem", true, () => como("ana").doc(SUBCAT).set({ descricao: "EAN", ordem: 3 }));
+caso("carla (COMERCIAL) grava subitem do catalogo", false, () => como("carla").doc(SUBCAT).set({ descricao: "EAN", ordem: 3 }));
 
 // ---- Sistema Padrao: todo o cadastro, nunca excluido (aprovado em 23/12/2026) ----
 const SP = `${R}/sistemas/padrao`;
@@ -127,6 +151,10 @@ caso("sup cria o sistema Padrao", true, () => como("sup").doc(SP).set({ nome: "P
 caso("sup cria o sistema Padrao com outro nome", false, () => como("sup").doc(SP).set({ nome: "Geral", padrao: true }));
 caso("sup cria o sistema Padrao sem a marca", false, () => como("sup").doc(SP).set({ nome: "Padrão", padrao: false }));
 caso("ana cria o sistema Padrao", false, () => como("ana").doc(SP).set({ nome: "Padrão", padrao: true }));
+caso("ana renomeia o sistema Padrao", false, async () => {
+  await semearDocs(env, { [SP]: { nome: "Padrão", padrao: true } });
+  return como("ana").doc(SP).update({ nome: "Outro" });
+});
 caso("sup renomeia o sistema Padrao", false, async () => {
   await semearDocs(env, { [SP]: { nome: "Padrão", padrao: true } });
   return como("sup").doc(SP).update({ nome: "Outro" });

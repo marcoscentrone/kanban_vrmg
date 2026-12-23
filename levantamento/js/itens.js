@@ -2,8 +2,8 @@
    itens.js - Cadastro "Itens e Subitens" do Levantamento
    --------------------------------------------------------------------------
    Catalogo de itens que o cliente pode ter (e os subitens de cada um).
-   Quem entra no Levantamento ve; so supervisor de MIGRACAO e admin gravam.
-   Excluir tira do catalogo; nos projetos que ja usam, a linha fica inativa.
+   Quem e da MIGRACAO ve, cria e edita; excluir item ou subitem ja gravado e so
+   da supervisao de MIGRACAO e do admin. Excluir tira do catalogo; nos projetos que ja usam, a linha fica inativa.
    ========================================================================== */
 
 import { db } from "../../js/firebase-config.js";
@@ -17,7 +17,7 @@ import { executarOps } from "./executar.js";
 import { RAIZ, colecao, caminhoCatalogoItem, TIPOS_ITEM } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const est = { podeGravar: false, itens: [], editando: null, subs: [], excluidos: [], arrastando: null, gravandoOrdem: false };
+const est = { podeGravar: false, podeExcluir: false, itens: [], editando: null, subs: [], excluidos: [], arrastando: null, gravandoOrdem: false };
 const AVISO_INATIVO = "Nos projetos que já usam, ele fica inativo.";
 
 const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
@@ -134,7 +134,7 @@ function renderSubs() {
   $("iSubitens").innerHTML = est.subs.length ? est.subs.map((s, i) => `<div class="lev-cad-sub" data-pos="${i}">
       <span class="lev-pegador" draggable="true" title="Arraste para mudar a ordem">⋮⋮</span>
       <input type="text" data-i="${i}" data-campo="descricao" maxlength="255" value="${escapeHtml(s.descricao)}" placeholder="Descrição do subitem">
-      <button type="button" class="sub-remover" data-excluir-sub="${i}" title="Excluir subitem">&times;</button>
+      ${est.podeExcluir || !s.id ? `<button type="button" class="sub-remover" data-excluir-sub="${i}" title="Excluir subitem">&times;</button>` : ""}
     </div>`).join("") : `<p class="lev-vazio">Nenhum subitem.</p>`;
 }
 
@@ -142,7 +142,7 @@ function abrir(item) {
   est.editando = item || null;
   est.subs = item ? item.subitens.map((s) => ({ id: s.id, descricao: s.descricao })) : [];
   est.excluidos = [];
-  $("excluirItem").style.display = item ? "" : "none";
+  $("excluirItem").style.display = item && est.podeExcluir ? "" : "none";
   $("tituloItem").textContent = item ? "Editar item" : "Novo item";
   $("iDescricao").value = item ? item.descricao : "";
   $("iTipo").innerHTML = TIPOS_ITEM.map((t) =>
@@ -317,7 +317,8 @@ protegerPagina().then(async (logado) => {
     setStatus("Você não tem acesso ao Levantamento. Ele é do departamento MIGRACAO.", true);
     return;
   }
-  est.podeGravar = veTodosProjetos(logado.permissao);
+  est.podeGravar = true; // quem e da MIGRACAO cria e edita (regra de 23/12/2026)
+  est.podeExcluir = veTodosProjetos(logado.permissao);
   if (est.podeGravar) $("novoBtn").style.display = "";
   $("conteudo").style.display = "";
   try {

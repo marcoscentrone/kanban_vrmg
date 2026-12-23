@@ -241,7 +241,8 @@ const itemCat = (nome) => aplicarOps(como(nome), opsSalvarItemCatalogo({
   subitens: [{ id: "c1", descricao: "Limite de credito", perguntar: true }]
 }));
 caso("sup grava item do catalogo com subitem", true, () => itemCat("sup"));
-caso("ana grava item do catalogo", false, () => itemCat("ana"));
+caso("ana (comum da MIGRACAO) grava item do catalogo com subitem", true, () => itemCat("ana"));
+caso("carla (COMERCIAL) grava item do catalogo", false, () => itemCat("carla"));
 
 const sistema = (nome) => aplicarOps(como(nome), opsSalvarSistema({
   sistemaId: "sx", nome: "Sistema X", padrao: false,
@@ -249,7 +250,16 @@ const sistema = (nome) => aplicarOps(como(nome), opsSalvarSistema({
   depois: { itens: new Set(["7"]), subitens: new Map([["c1", "7"]]) }
 }));
 caso("sup grava sistema com o padrao", true, () => sistema("sup"));
-caso("ana grava sistema", false, () => sistema("ana"));
+caso("ana (comum da MIGRACAO) grava sistema com o padrao", true, () => sistema("ana"));
+caso("carla (COMERCIAL) grava sistema", false, () => sistema("carla"));
+caso("ana (comum da MIGRACAO) desmarca item e subitem do sistema", true, async () => {
+  await sistema("ana");
+  return aplicarOps(como("ana"), opsSalvarSistema({
+    sistemaId: "sx", nome: "Sistema X", padrao: false,
+    antes: { itens: new Set(["7"]), subitens: new Map([["c1", "7"]]) },
+    depois: { itens: new Set(), subitens: new Map() }
+  }));
+});
 caso("sup desmarca item e subitem do sistema", true, async () => {
   await sistema("sup");
   return aplicarOps(como("sup"), opsSalvarSistema({
@@ -262,7 +272,10 @@ caso("sup exclui item do catalogo com subitem", true, async () => {
   await itemCat("sup");
   return aplicarOps(como("sup"), opsExcluirItemCatalogo({ itemId: "8", subitemIds: ["c1"] }));
 });
-caso("ana exclui item do catalogo", false, () => aplicarOps(como("ana"), opsExcluirItemCatalogo({ itemId: "8", subitemIds: [] })));
+caso("ana exclui item do catalogo", false, async () => {
+  await itemCat("sup");
+  return aplicarOps(como("ana"), opsExcluirItemCatalogo({ itemId: "8", subitemIds: [] }));
+});
 
 const CAT_LISTA = { 7: { descricao: "PRODUTOS", temAtualizado: true, subitens: { c1: { descricao: "EAN" }, c2: { descricao: "PESO" } } } };
 const lista = (nome, possui) => aplicarOps(como(nome), opsListaDoProjeto({ projetoId: "p1", ...listaDoSistema({

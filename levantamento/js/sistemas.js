@@ -5,7 +5,8 @@
    itens/subitens do catalogo que ele tem. O projeto traz esta lista ao
    escolher o sistema. O sistema "Padrão" e todo o cadastro de Itens e
    Subitens (sem marcas, nao se exclui) e traz tudo com o possui vazio.
-   Quem entra no Levantamento ve; supervisor de MIGRACAO e admin gravam.
+   Quem e da MIGRACAO ve, cria e edita (menos o Padrao); o Padrao so a
+   supervisao de MIGRACAO e o admin criam (na primeira vez).
    ========================================================================== */
 
 import { db } from "../../js/firebase-config.js";
@@ -22,7 +23,7 @@ import { catalogoComoMapa } from "./catalogo.js";
 import { RAIZ, colecao } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const est = { podeGravar: false, sistemas: [], contagens: {}, catalogo: [], editando: null, antes: null, depois: null,
+const est = { podeGravar: false, supervisao: false, sistemas: [], contagens: {}, catalogo: [], editando: null, antes: null, depois: null,
   abertos: new Set() }; // itens com os subitens a mostra no modal
 
 const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
@@ -47,7 +48,7 @@ function render() {
 async function carregar() {
   est.sistemas = await lerSistemas(db);
   // O Padrao sempre existe: quem pode gravar o cria na primeira vez.
-  if (est.podeGravar && faltaSistemaPadrao(est.sistemas)) {
+  if (est.supervisao && faltaSistemaPadrao(est.sistemas)) {
     try {
       await executarOps(db, opsCriarSistemaPadrao());
       est.sistemas = await lerSistemas(db);
@@ -185,7 +186,8 @@ protegerPagina().then(async (logado) => {
     setStatus("Você não tem acesso ao Levantamento. Ele é do departamento MIGRACAO.", true);
     return;
   }
-  est.podeGravar = veTodosProjetos(logado.permissao);
+  est.podeGravar = true; // quem e da MIGRACAO cria e edita (regra de 23/12/2026)
+  est.supervisao = veTodosProjetos(logado.permissao);
   if (est.podeGravar) $("novoBtn").style.display = "";
   $("conteudo").style.display = "";
   try {
