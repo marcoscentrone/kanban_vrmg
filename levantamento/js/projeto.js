@@ -29,7 +29,7 @@ import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
   listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar, podeTirarSubitem, oferecerTrazer,
-  ehSistemaPadrao, padraoDoCatalogo
+  ehSistemaPadrao, padraoDoCatalogo, comoTrazer, quandoTrazer
 } from "./negocio.js";
 import {
   RAIZ, colecao, caminhoSenha, DEPARTAMENTO, normalizarCnpj, validarCnpj,
@@ -318,11 +318,12 @@ function erroDaLista(e, acao) {
 }
 
 // Sistema escolhido (ou trocado): traz o que ainda nao esta na lista.
-async function trazerDoSistema(sistemaId) {
+// modo "padrao": os marcados no sistema, com SIM; "tudo": o cadastro todo, com SIM.
+// O sistema Padrao: o cadastro todo, com o possui vazio para responder.
+async function trazerDoSistema(sistemaId, modo = "padrao") {
   await itensParaDecidir();
-  // Padrao: todo o cadastro, com o possui vazio para responder; os outros, o que esta marcado.
-  const ehPadrao = ehSistemaPadrao(sistemaId);
-  const padrao = ehPadrao ? padraoDoCatalogo(est.catalogo) : await lerPadraoDoSistema(db, sistemaId);
+  const { todoCadastro, ehPadrao } = comoTrazer(sistemaId, modo);
+  const padrao = todoCadastro ? padraoDoCatalogo(est.catalogo) : await lerPadraoDoSistema(db, sistemaId);
   await gravarLista(listaDoSistema({
     catalogo: est.catalogo, padrao, ehPadrao, itensAtuais: est.itens, subitensAtuais: est.subitens
   }));
@@ -486,6 +487,14 @@ function podeTrocarResponsavel() {
   return est.supervisor && est.projeto.situacao === SIT_LIBERADO;
 }
 
+// "Padrão do sistema" / "Tudo": so com um sistema escolhido que nao seja o Padrao.
+function mostrarModo() {
+  const id = $("eSistema").value;
+  $("eModo").style.display = id && !ehSistemaPadrao(id) ? "" : "none";
+}
+$("eSistema").addEventListener("change", mostrarModo);
+const modoEscolhido = () => (document.querySelector('input[name="eModo"]:checked') || {}).value || "padrao";
+
 function abrirEditar() {
   const p = est.projeto;
   $("erroEditar").textContent = "";
@@ -495,6 +504,8 @@ function abrirEditar() {
   $("ePrevista").value = p.dataPrevista || "";
   $("eSistema").innerHTML = `<option value="">—</option>` + est.sistemas.map((s) =>
     `<option value="${escapeHtml(s.id)}"${s.id === p.sistemaId ? " selected" : ""}>${escapeHtml(s.nome)}</option>`).join("");
+  document.querySelector('input[name="eModo"][value="padrao"]').checked = true;
+  mostrarModo();
   $("eLojas").value = p.quantidadeLoja == null ? "" : p.quantidadeLoja;
   for (const [id, campo, lista] of CODIGO_CAMPOS) $(id).innerHTML = opcoes(lista, p[campo]);
   for (const [id, campo] of RESPOSTA_CAMPOS) $(id).innerHTML = opcoes(RESPOSTAS, p[campo]);
@@ -595,12 +606,12 @@ async function salvarEditar() {
   const antes = est.projeto;
   const sistemaAnterior = antes.sistemaId || "";
   const sistemaNovo = "sistemaId" in depois ? depois.sistemaId : sistemaAnterior;
-  const trocouSistema = !!sistemaNovo && sistemaNovo !== sistemaAnterior;
-  // Trazer os itens do sistema: ao escolher; ao trocar, se ele confirmar; e de
-  // novo quando da ultima vez parte dos itens nao veio.
-  const trazer = (trocouSistema && (!sistemaAnterior
-      || confirm("Trazer para o projeto os itens do sistema que ainda não estão na lista?")))
-    || (!!sistemaNovo && est.trazerPendente === sistemaNovo);
+  // Trazer os itens do sistema: ao escolher; ao trocar, se ele confirmar; com o
+  // mesmo sistema, so com "Tudo"; e de novo quando da ultima vez parte nao veio.
+  const modo = est.trazerPendente === sistemaNovo ? est.modoPendente || modoEscolhido() : modoEscolhido();
+  const quando = quandoTrazer({ anterior: sistemaAnterior, novo: sistemaNovo, modo, pendente: est.trazerPendente });
+  const trazer = quando === "sim"
+    || (quando === "perguntar" && confirm("Trazer para o projeto os itens do sistema que ainda não estão na lista?"));
 
   const pedidoJunto = comPedidoNaEdicao(opsEditarProjeto({ projetoId, antes, depois, col }), depois);
   if (pedidoJunto.erro) { erroEl.textContent = pedidoJunto.erro; return; }
@@ -623,12 +634,14 @@ async function salvarEditar() {
     return;
   }
   try {
-    if (trazer) await trazerDoSistema(sistemaNovo);
+    if (trazer) await trazerDoSistema(sistemaNovo, modo);
     est.trazerPendente = null;
+    est.modoPendente = null;
     fecharEditar();
   } catch (e) {
     console.error("[levantamento] falha ao trazer os itens do sistema:", e);
     est.trazerPendente = sistemaNovo;
+    est.modoPendente = modo;
     erroEl.textContent = "Projeto salvo, mas parte dos itens do sistema não veio. Clique em Salvar de novo para completar.";
   } finally {
     btn.disabled = false;

@@ -367,3 +367,28 @@ test("sistemas: Padrao primeiro, depois por nome; avisa quando o Padrao falta", 
   assert.equal(faltaSistemaPadrao(l), false);
   assert.equal(faltaSistemaPadrao([{ id: "a", nome: "Padrão" }]), true);
 });
+
+// ---- Editar projeto: "Padrão do sistema" ou "Tudo" (23/12/2026) ----
+import { comoTrazer, quandoTrazer } from "../../levantamento/js/negocio.js";
+
+test("como trazer: marcados com SIM; Tudo traz o cadastro todo com SIM; sistema Padrao em branco", () => {
+  assert.deepEqual(comoTrazer("s1", "padrao"), { todoCadastro: false, ehPadrao: false });
+  assert.deepEqual(comoTrazer("s1", "tudo"), { todoCadastro: true, ehPadrao: false });
+  assert.deepEqual(comoTrazer("padrao", "tudo"), { todoCadastro: true, ehPadrao: true });
+  assert.deepEqual(comoTrazer("padrao", "padrao"), { todoCadastro: true, ehPadrao: true });
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDoCatalogo(CAT), ...{ ehPadrao: comoTrazer("s1", "tudo").ehPadrao }, itensAtuais: {}, subitensAtuais: {} });
+  assert.deepEqual(Object.keys(r.itens), ["i1", "i2"]);
+  assert.equal(r.itens.i2.possui, 1); // nao marcado no sistema, mesmo assim SIM
+  assert.equal(r.subitens.s2.possui, 1);
+});
+
+test("quando trazer: escolher sistema traz; trocar pergunta; mesmo sistema so com Tudo; pendente traz", () => {
+  const q = (o) => quandoTrazer({ anterior: "", novo: "", modo: "padrao", pendente: null, ...o });
+  assert.equal(q({ novo: "s1" }), "sim");
+  assert.equal(q({ anterior: "s1", novo: "s2" }), "perguntar");
+  assert.equal(q({ anterior: "s1", novo: "s1" }), "nao");
+  assert.equal(q({ anterior: "s1", novo: "s1", modo: "tudo" }), "sim");
+  assert.equal(q({ anterior: "padrao", novo: "padrao", modo: "tudo" }), "nao"); // o Padrao ja trouxe tudo
+  assert.equal(q({ anterior: "s1", novo: "s1", pendente: "s1" }), "sim");
+  assert.equal(q({ anterior: "s1", novo: "" }), "nao");
+});

@@ -118,7 +118,12 @@
     </div>
     <h4 class="lev-sec">Questionário</h4>
     <div class="field-row">
-      <div class="field"><label for="eSistema">Sistema atual</label><select id="eSistema"></select></div>
+      <div class="field"><label for="eSistema">Sistema atual</label><select id="eSistema"></select>
+        <div class="lev-modo" id="eModo">
+          <label class="lev-check"><input type="radio" name="eModo" value="padrao" checked> Padrão do sistema</label>
+          <label class="lev-check"><input type="radio" name="eModo" value="tudo"> Tudo</label>
+        </div>
+      </div>
       <div class="field"><label for="eLojas">Quantidade de lojas</label><input id="eLojas" type="number" min="0" step="1"></div>
     </div>
     <div class="field-row">

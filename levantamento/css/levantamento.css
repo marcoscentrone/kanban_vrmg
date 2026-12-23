@@ -161,3 +161,6 @@
 .lev-cad-sub.lev-alvo-antes{box-shadow:0 -2px 0 var(--vr-orange);}
 .lev-cad-sub.lev-alvo-depois{box-shadow:0 2px 0 var(--vr-orange);}
 .lev-cad-itens td.lev-cad-atu{font-size:8px; color:#000; font-weight:500;}
+/* Editar projeto: "Padrão do sistema" / "Tudo" */
+.lev-modo{display:flex; gap:14px; margin-top:6px; font-size:12px;}
+.lev-modo .lev-check{font-size:12px;}

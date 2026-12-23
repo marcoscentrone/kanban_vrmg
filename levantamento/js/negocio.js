@@ -102,6 +102,24 @@ export const ordenarSistemas = (lista) => [...lista].sort((a, b) =>
   (ehSistemaPadrao(b.id) - ehSistemaPadrao(a.id)) || a.nome.localeCompare(b.nome, "pt-BR"));
 export const faltaSistemaPadrao = (sistemas) => !sistemas.some((s) => ehSistemaPadrao(s.id));
 
+// Editar projeto: "Padrão do sistema" (modo "padrao") traz os marcados com SIM;
+// "Tudo" (modo "tudo") traz o cadastro todo com SIM. O sistema Padrao sempre traz
+// tudo com o possui em branco.
+export function comoTrazer(sistemaId, modo) {
+  if (ehSistemaPadrao(sistemaId)) return { todoCadastro: true, ehPadrao: true };
+  return { todoCadastro: modo === "tudo", ehPadrao: false };
+}
+
+// Ao salvar o editar: "sim" traz, "perguntar" confirma antes (trocou de sistema),
+// "nao" nao traz. Mesmo sistema so traz com "Tudo" (o que falta do cadastro) ou
+// quando da ultima vez parte dos itens nao veio (pendente).
+export function quandoTrazer({ anterior, novo, modo, pendente }) {
+  if (!novo) return "nao";
+  if (pendente === novo) return "sim";
+  if (novo !== anterior) return anterior ? "perguntar" : "sim";
+  return modo === "tudo" && !ehSistemaPadrao(novo) ? "sim" : "nao";
+}
+
 export function padraoDosDocs(itens, subitens) {
   return { itens: new Set((itens || []).map((d) => d.id)), subitens: new Map((subitens || []).map((d) => [d.id, d.itemId])) };
 }
