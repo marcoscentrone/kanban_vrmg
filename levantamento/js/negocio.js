@@ -47,21 +47,22 @@ export function linhaAtiva(itemId, subId, catalogo) {
 // so o que ainda nao esta na lista; o que ja esta nunca muda.
 //   padrao: { itens: Set<itemId>, subitens: Map<subId, itemId> }
 //   possui: resposta que as linhas novas recebem (sem ela, fica vazio: "Incluir item").
-export function listaDoSistema({ catalogo, padrao, possui, itensAtuais, subitensAtuais }) {
+//   obs: observacao do sistema (Obs); a linha nova leva o texto dela.
+export function listaDoSistema({ catalogo, padrao, possui, obs, itensAtuais, subitensAtuais }) {
   const itens = {}, subitens = {};
   const resp = possui == null ? {} : { possui };
   const linhaItem = (itemId) => {
     if ((itensAtuais || {})[itemId] || itens[itemId] || !linhaAtiva(itemId, null, catalogo)) return;
     const cat = catalogo[itemId];
     itens[itemId] = { descricao: cat.descricao, temAtualizado: cat.temAtualizado !== false, ...resp,
-      migrado: false, validado: false, atualizado: false, observacao: "" };
+      migrado: false, validado: false, atualizado: false, observacao: obs?.itens?.get(itemId) || "" };
   };
   for (const itemId of padrao?.itens || []) linhaItem(itemId);
   for (const [subId, itemId] of padrao?.subitens || []) {
     if ((subitensAtuais || {})[subId] || !linhaAtiva(itemId, subId, catalogo)) continue;
     linhaItem(itemId); // subitem marcado traz o item dele junto
     subitens[subId] = { itemId, descricao: catalogo[itemId].subitens[subId].descricao, ...resp,
-      migrado: false, validado: false, observacao: "" };
+      migrado: false, validado: false, observacao: obs?.subitens?.get(subId)?.texto || "" };
   }
   return { itens, subitens };
 }
@@ -125,6 +126,16 @@ export function quandoTrazer({ anterior, novo, modo, pendente }) {
   if (pendente === novo) return "sim";
   if (novo !== anterior) return anterior ? "perguntar" : "sim";
   return modo === "tudo" && !ehSistemaPadrao(novo) ? "sim" : "nao";
+}
+
+// Observacao por sistema: { itens: Map<itemId, texto>, subitens: Map<subId, { itemId, texto }> }.
+export const OBS_VAZIA = () => ({ itens: new Map(), subitens: new Map() });
+const temTexto = (t) => typeof t === "string" && t.trim() !== "";
+export function obsDosDocs(itens, subitens) {
+  const o = OBS_VAZIA();
+  for (const d of itens || []) if (temTexto(d.observacao)) o.itens.set(d.id, d.observacao);
+  for (const d of subitens || []) if (temTexto(d.observacao)) o.subitens.set(d.id, { itemId: d.itemId, texto: d.observacao });
+  return o;
 }
 
 export function padraoDosDocs(itens, subitens) {

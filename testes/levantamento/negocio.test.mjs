@@ -404,3 +404,30 @@ test("incluir item: marca os subitens do padrao do sistema; sistema Padrao ou se
   assert.deepEqual([...marcadosAoIncluir("padrao", todos, new Set())], todos);
   assert.deepEqual([...marcadosAoIncluir("", todos, new Set())], todos);
 });
+
+// ---- Observacao por sistema (23/12/2026) ----
+import { obsDosDocs, OBS_VAZIA } from "../../levantamento/js/negocio.js";
+
+test("obsDosDocs: ignora texto vazio ou so espacos", () => {
+  const o = obsDosDocs([{ id: "i1", observacao: "ver EAN" }, { id: "i2", observacao: "  " }], [{ id: "s1", itemId: "i1", observacao: "x" }]);
+  assert.deepEqual([...o.itens], [["i1", "ver EAN"]]);
+  assert.deepEqual(o.subitens.get("s1"), { itemId: "i1", texto: "x" });
+  assert.equal(OBS_VAZIA().itens.size, 0);
+});
+
+test("listaDoSistema: linha nova leva a observacao do sistema", () => {
+  const obs = { itens: new Map([["i1", "ver EAN"]]), subitens: new Map([["s1", { itemId: "i1", texto: "x" }]]) };
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i1", "i2"], [["s1", "i1"], ["s2", "i1"]]), possui: SIM, obs, itensAtuais: {}, subitensAtuais: {} });
+  assert.equal(r.itens.i1.observacao, "ver EAN");
+  assert.equal(r.subitens.s1.observacao, "x");
+  assert.equal(r.itens.i2.observacao, "");
+  assert.equal(r.subitens.s2.observacao, "");
+  const sem = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i1"], []), possui: SIM, itensAtuais: {}, subitensAtuais: {} });
+  assert.equal(sem.itens.i1.observacao, "");
+});
+
+test("listaDoSistema: linha ja no projeto nao recebe observacao", () => {
+  const obs = { itens: new Map([["i1", "ver EAN"]]), subitens: new Map() };
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i1"], []), possui: SIM, obs, itensAtuais: { i1: { observacao: "do cliente" } }, subitensAtuais: {} });
+  assert.equal(r.itens.i1, undefined);
+});

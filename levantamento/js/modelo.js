@@ -73,6 +73,9 @@ export const SISTEMA_PADRAO = "padrao";
 export const NOME_SISTEMA_PADRAO = "Padrão";
 export const caminhoPadraoItem = (sid, itemId) => `${caminhoSistema(sid)}/${c("padraoItens")}/${itemId}`;
 export const caminhoPadraoSubitem = (sid, subId) => `${caminhoSistema(sid)}/${c("padraoSubitens")}/${subId}`;
+// Observacao do item/subitem naquele sistema (so existe com texto).
+export const caminhoObsItem = (sid, itemId) => `${caminhoSistema(sid)}/${c("obsItens")}/${itemId}`;
+export const caminhoObsSubitem = (sid, subId) => `${caminhoSistema(sid)}/${c("obsSubitens")}/${subId}`;
 export const caminhoCatalogoItem = (id) => `${RAIZ}/${c("catalogoItens")}/${id}`;
 export const caminhoCatalogoSubitem = (itemId, subId) => `${caminhoCatalogoItem(itemId)}/${c("catalogoSubitens")}/${subId}`;
 export const caminhoAuditoria = (id) => `${RAIZ}/${c("auditoria")}/${id}`;

@@ -3,8 +3,8 @@
 import {
   doc, getDoc, getDocs, getDocsFromServer, collection, onSnapshot, query, where, getCountFromServer
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, DEPARTAMENTO } from "./modelo.js";
-import { nomeDoEmail, ondeProcurarCard, juntarItens, padraoDosDocs, ordenarSistemas } from "./negocio.js";
+import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, caminhoObsItem, DEPARTAMENTO } from "./modelo.js";
+import { nomeDoEmail, ondeProcurarCard, juntarItens, padraoDosDocs, ordenarSistemas, obsDosDocs, OBS_VAZIA, ehSistemaPadrao } from "./negocio.js";
 import { CAMINHO_CATALOGO_PRONTO, ordenarCatalogo, catalogoComoMapa, lerComReserva } from "./catalogo.js";
 
 // Projeto pelo id, ou null se nao existir. Sem permissao, o erro sobe.
@@ -157,6 +157,26 @@ export async function lerPadraoDoSistema(db, sistemaId) {
     getDocs(collection(db, `${caminhoSistema(sistemaId)}/${colecao("padraoSubitens")}`))
   ]);
   return padraoDosDocs(it.docs.map((d) => ({ id: d.id })), sub.docs.map((d) => ({ id: d.id, itemId: d.data().itemId })));
+}
+
+// Observacao por sistema (Obs). Sistema vazio ou Padrao: sem leitura.
+export async function lerObsDoSistema(db, sistemaId) {
+  if (!sistemaId || ehSistemaPadrao(sistemaId)) return OBS_VAZIA();
+  const [it, sub] = await Promise.all([
+    getDocs(collection(db, `${caminhoSistema(sistemaId)}/${colecao("obsItens")}`)),
+    getDocs(collection(db, `${caminhoSistema(sistemaId)}/${colecao("obsSubitens")}`))
+  ]);
+  return obsDosDocs(it.docs.map((d) => ({ id: d.id, ...d.data() })), sub.docs.map((d) => ({ id: d.id, ...d.data() })));
+}
+
+// So a observacao de um item e dos subitens dele ("Incluir item").
+export async function lerObsDoItem(db, sistemaId, itemId) {
+  if (!sistemaId || ehSistemaPadrao(sistemaId)) return OBS_VAZIA();
+  const [it, sub] = await Promise.all([
+    getDoc(doc(db, caminhoObsItem(sistemaId, itemId))),
+    getDocs(query(collection(db, `${caminhoSistema(sistemaId)}/${colecao("obsSubitens")}`), where("itemId", "==", itemId)))
+  ]);
+  return obsDosDocs(it.exists() ? [{ id: it.id, ...it.data() }] : [], sub.docs.map((d) => ({ id: d.id, ...d.data() })));
 }
 
 // Subitens de um item marcados no padrao de um sistema (so os desse item).

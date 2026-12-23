@@ -5,7 +5,7 @@
 import {
   SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO,
   caminhoProjeto, caminhoAuditoria, caminhoItemProjeto, caminhoSubitemProjeto, caminhoSenha, tituloCard,
-  caminhoSistema, caminhoPadraoItem, caminhoPadraoSubitem, caminhoCatalogoItem, caminhoCatalogoSubitem,
+  caminhoSistema, caminhoPadraoItem, caminhoPadraoSubitem, caminhoObsItem, caminhoObsSubitem, caminhoCatalogoItem, caminhoCatalogoSubitem,
   SISTEMA_PADRAO, NOME_SISTEMA_PADRAO
 } from "./modelo.js";
 import { montarCard } from "./negocio.js";
@@ -235,6 +235,24 @@ export function opsListaDoProjeto({ projetoId, itens = {}, subitens = {} }) {
 // Tirar um subitem so do projeto (a tela so oferece se ninguem mexeu nele).
 export function opsTirarSubitemDoProjeto({ projetoId, subitemId }) {
   return [del(caminhoSubitemProjeto(projetoId, subitemId))];
+}
+
+// Observacao por sistema (Obs antes/depois): texto novo ou mudado grava (sem
+// espacos nas pontas); texto que ficou vazio apaga; igual nao mexe.
+export function opsObsSistema({ sistemaId, antes, depois }) {
+  const ops = [];
+  const limpo = (t) => (t || "").trim();
+  for (const [id, t] of depois.itens) {
+    const novo = limpo(t), velho = limpo(antes.itens.get(id));
+    if (novo === velho) continue;
+    ops.push(novo ? set(caminhoObsItem(sistemaId, id), { observacao: novo }) : del(caminhoObsItem(sistemaId, id)));
+  }
+  for (const [id, s] of depois.subitens) {
+    const novo = limpo(s.texto), velho = limpo(antes.subitens.get(id)?.texto);
+    if (novo === velho) continue;
+    ops.push(novo ? set(caminhoObsSubitem(sistemaId, id), { itemId: s.itemId, observacao: novo }) : del(caminhoObsSubitem(sistemaId, id)));
+  }
+  return ops;
 }
 
 // Excluir do projeto (x): o item e os subitens dele.

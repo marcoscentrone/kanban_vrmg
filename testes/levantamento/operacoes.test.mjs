@@ -291,3 +291,25 @@ import { opsTirarSubitemDoProjeto } from "../../levantamento/js/operacoes.js";
 test("tirar subitem do projeto: apaga so o subitem", () => {
   assert.deepEqual(opsTirarSubitemDoProjeto({ projetoId: "p1", subitemId: "s1" }), [{ tipo: "delete", caminho: `${P}/p1/subitens/s1` }]);
 });
+
+// ---- Observacao por sistema (23/12/2026) ----
+import { opsObsSistema } from "../../levantamento/js/operacoes.js";
+
+test("opsObsSistema: grava novo, apaga esvaziado, ignora igual", () => {
+  const antes = { itens: new Map([["i1", "a"], ["i2", "b"]]), subitens: new Map([["s1", { itemId: "i1", texto: "c" }]]) };
+  const depois = { itens: new Map([["i1", "a"], ["i2", "  "], ["i3", " novo "]]), subitens: new Map([["s1", { itemId: "i1", texto: "d" }]]) };
+  const ops = opsObsSistema({ sistemaId: "x", antes, depois });
+  const S = `${D}/sistemas/x`;
+  assert.deepEqual(ops.sort((a, b) => a.caminho.localeCompare(b.caminho)), [
+    { tipo: "delete", caminho: `${S}/obsItens/i2` },
+    { tipo: "set", caminho: `${S}/obsItens/i3`, dados: { observacao: "novo" } },
+    { tipo: "set", caminho: `${S}/obsSubitens/s1`, dados: { itemId: "i1", observacao: "d" } }
+  ]);
+});
+
+test("opsObsSistema: subitem esvaziado apaga; sem mudanca nao gera nada", () => {
+  const antes = { itens: new Map(), subitens: new Map([["s1", { itemId: "i1", texto: "c" }]]) };
+  const depois = { itens: new Map(), subitens: new Map([["s1", { itemId: "i1", texto: "" }]]) };
+  assert.deepEqual(opsObsSistema({ sistemaId: "x", antes, depois }), [{ tipo: "delete", caminho: `${D}/sistemas/x/obsSubitens/s1` }]);
+  assert.deepEqual(opsObsSistema({ sistemaId: "x", antes, depois: antes }), []);
+});
