@@ -39,12 +39,12 @@ function render() {
     const itens = doTipo(g.tipo);
     return `<h4 class="lev-sec">${g.titulo} <span class="lev-conta">${itens.length}</span></h4>
     <table class="lev-tabela lev-cad-itens">
-      <thead><tr>${arrasta ? "<th></th>" : ""}<th>Item</th><th>Atualizado</th><th>Subitens</th><th></th></tr></thead>
+      <thead><tr>${arrasta ? "<th></th>" : ""}<th class="lev-cad-nome">Item</th><th class="lev-cad-atu">Atualiza</th><th>Subitens</th><th></th></tr></thead>
       <tbody>${itens.length ? itens.map((it) => `<tr data-id="${escapeHtml(it.id)}" data-tipo="${g.tipo}"${arrasta ? ' draggable="true"' : ""}>
         ${arrasta ? '<td class="lev-pegador" title="Arraste para mudar a ordem">⋮⋮</td>' : ""}
-        <td>${escapeHtml(it.descricao)}</td>
-        <td>${it.temAtualizado ? "Sim" : "Não se aplica"}</td>
-        <td>${it.subitens.length ? escapeHtml(it.subitens.map((s) => s.descricao).join(", ")) : "—"}</td>
+        <td class="lev-cad-nome">${escapeHtml(it.descricao)}</td>
+        <td class="lev-cad-atu">${it.temAtualizado ? "Sim" : "Não se aplica"}</td>
+        <td class="lev-cad-subs">${it.subitens.length ? escapeHtml(it.subitens.map((s) => s.descricao).join(", ")) : "—"}</td>
         <td class="acoes">${arrasta ? `<button class="btn-ghost btn-sm" type="button" data-editar="${escapeHtml(it.id)}">Editar</button>` : ""}</td>
       </tr>`).join("") : `<tr><td colspan="${arrasta ? 5 : 4}" class="lev-vazio">Nenhum item.</td></tr>`}</tbody>
     </table>`;
