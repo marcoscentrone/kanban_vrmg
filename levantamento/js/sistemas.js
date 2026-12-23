@@ -14,16 +14,18 @@ import { doc, collection } from "https://www.gstatic.com/firebasejs/12.19.0/fire
 import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
 import { montarTopo } from "../../js/topo.js";
 import {
-  lerSistemas, lerPadraoDoSistema, contarPadraoDoSistema, lerCatalogoCompleto, veTodosProjetos, entraNoLevantamento
+  lerSistemas, lerPadraoDoSistema, contarPadraoDoSistema, lerCatalogoCompleto, veTodosProjetos, entraNoLevantamento,
+  lerObsDoSistema
 } from "./dados.js";
-import { opsSalvarSistema, opsCriarSistemaPadrao } from "./operacoes.js";
+import { opsSalvarSistema, opsCriarSistemaPadrao, opsObsSistema } from "./operacoes.js";
 import { executarOps } from "./executar.js";
-import { emLotes, marcarNoPadrao, nomeDeSistemaValido, ehSistemaPadrao, padraoDoCatalogo, faltaSistemaPadrao } from "./negocio.js";
+import { emLotes, marcarNoPadrao, nomeDeSistemaValido, ehSistemaPadrao, padraoDoCatalogo, faltaSistemaPadrao, OBS_VAZIA } from "./negocio.js";
 import { catalogoComoMapa } from "./catalogo.js";
 import { RAIZ, colecao } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
 const est = { podeGravar: false, supervisao: false, sistemas: [], contagens: {}, catalogo: [], editando: null, antes: null, depois: null,
+  obsAntes: null, obsDepois: null, // observacao por item/subitem neste sistema (Obs)
   abertos: new Set() }; // itens com os subitens a mostra no modal
 
 const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
@@ -71,13 +73,20 @@ async function carregar() {
 
 // Uma caixa por item e por subitem (subitem recuado). Existir no padrao = marcado.
 // seta: "" no subitem; no item, o botao de abrir os subitens (ou um espaco do mesmo tamanho).
-function linha(attrs, rotulo, marcado, sub, seta = "", extra = "") {
+// obs: { attrs, texto } do campo de observacao (ausente no sistema Padrao).
+function linha(attrs, rotulo, marcado, sub, seta = "", extra = "", obs = null) {
   const travado = est.podeGravar && !est.soVer ? "" : " disabled";
-  return `<tr${sub ? ` class="sub"` : ""}><td><div class="lev-marcar-linha">${seta}<label class="lev-check"><input type="checkbox" ${attrs}${marcado ? " checked" : ""}${travado}> ${escapeHtml(rotulo)}</label>${extra}</div></td></tr>`;
+  const campoObs = obs ? `<input type="text" class="lev-obs-sis" maxlength="5000" placeholder="Observação deste sistema" ${obs.attrs} value="${escapeHtml(obs.texto || "")}"${travado}>` : "";
+  return `<tr${sub ? ` class="sub"` : ""}><td><div class="lev-marcar-linha">${seta}<label class="lev-check"><input type="checkbox" ${attrs}${marcado ? " checked" : ""}${travado}> ${escapeHtml(rotulo)}</label>${extra}${campoObs}</div></td></tr>`;
 }
 
 function renderPadrao() {
   const p = est.depois;
+  const comObs = !(est.editando && ehSistemaPadrao(est.editando.id));
+  const o = est.obsDepois || OBS_VAZIA();
+  const obsItem = (id) => comObs ? { attrs: `data-obs-item="${escapeHtml(id)}"`, texto: o.itens.get(id) } : null;
+  const obsSub = (itemId, id) => comObs
+    ? { attrs: `data-obs-item="${escapeHtml(itemId)}" data-obs-sub="${escapeHtml(id)}"`, texto: o.subitens.get(id)?.texto } : null;
   $("sPadrao").innerHTML = est.catalogo.length ? est.catalogo.map((it) => {
     const aberto = est.abertos.has(it.id);
     const seta = it.subitens.length
@@ -85,9 +94,9 @@ function renderPadrao() {
       : `<span class="lev-seta-vazia"></span>`;
     const marcados = it.subitens.filter((s) => p.subitens.has(s.id)).length;
     const conta = it.subitens.length ? `<small class="lev-conta">${marcados} de ${it.subitens.length} subitens</small>` : "";
-    return linha(`data-item="${escapeHtml(it.id)}"`, it.descricao, p.itens.has(it.id), false, seta, conta) +
+    return linha(`data-item="${escapeHtml(it.id)}"`, it.descricao, p.itens.has(it.id), false, seta, conta, obsItem(it.id)) +
       (aberto ? it.subitens.map((s) => linha(`data-item="${escapeHtml(it.id)}" data-sub="${escapeHtml(s.id)}"`,
-        s.descricao, p.subitens.has(s.id), true)).join("") : "");
+        s.descricao, p.subitens.has(s.id), true, "", "", obsSub(it.id, s.id))).join("") : "");
   }).join("") : `<tr><td class="lev-vazio">Cadastre os itens em "Itens e Subitens" primeiro.</td></tr>`;
 }
 
@@ -100,18 +109,20 @@ async function abrir(sistema) {
   $("sNome").value = sistema ? sistema.nome : "";
   $("sNome").disabled = est.soVer;
   $("sAviso").textContent = ehPadrao
-    ? "O Padrão tem tudo o que está em Itens e Subitens; o que for cadastrado lá entra nele sozinho. Num projeto, os itens entram com o \"Possui\" em branco, para responder."
+    ? "O Padrão tem tudo o que está em Itens e Subitens; o que for cadastrado lá entra nele sozinho. Num projeto, os itens entram com o \"Possui\" como Verificar."
     : "Ao escolher o sistema num projeto, os itens marcados que ainda não estão na lista do projeto entram nela.";
   $("salvarSistema").style.display = est.soVer ? "none" : "";
   try {
-    est.antes = ehPadrao ? padraoDoCatalogo(catalogoComoMapa(est.catalogo))
-      : await lerPadraoDoSistema(db, sistema ? sistema.id : null);
+    [est.antes, est.obsAntes] = ehPadrao
+      ? [padraoDoCatalogo(catalogoComoMapa(est.catalogo)), OBS_VAZIA()]
+      : await Promise.all([lerPadraoDoSistema(db, sistema ? sistema.id : null), lerObsDoSistema(db, sistema ? sistema.id : null)]);
   } catch (e) {
     console.error("[levantamento] padrao:", e);
     alert("Não foi possível ler o padrão deste sistema.");
     return;
   }
   est.depois = { itens: new Set(est.antes.itens), subitens: new Map(est.antes.subitens) };
+  est.obsDepois = { itens: new Map(est.obsAntes.itens), subitens: new Map(est.obsAntes.subitens) };
   est.abertos = new Set();
   renderPadrao();
   $("overlaySistema").classList.add("show");
@@ -130,9 +141,16 @@ $("sPadrao").addEventListener("click", (ev) => {
   renderPadrao();
 });
 
+$("sPadrao").addEventListener("input", (ev) => {
+  const c = ev.target;
+  if (!c.dataset.obsItem || !est.obsDepois) return;
+  if (c.dataset.obsSub) est.obsDepois.subitens.set(c.dataset.obsSub, { itemId: c.dataset.obsItem, texto: c.value });
+  else est.obsDepois.itens.set(c.dataset.obsItem, c.value);
+});
+
 $("sPadrao").addEventListener("change", (ev) => {
   const c = ev.target;
-  if (!c.dataset.item) return;
+  if (!c.dataset.item || c.type !== "checkbox") return;
   est.depois = marcarNoPadrao(est.depois, { itemId: c.dataset.item, subId: c.dataset.sub, marcado: c.checked });
   renderPadrao();
 });
@@ -147,7 +165,10 @@ async function salvar() {
 
   const sistemaId = est.editando ? est.editando.id : novoId(`${RAIZ}/${colecao("sistemas")}`);
   const padrao = false; // so o sistema Padrao leva a marca (regra)
-  const ops = opsSalvarSistema({ sistemaId, nome, padrao, antes: est.antes, depois: est.depois });
+  const ops = [
+    ...opsSalvarSistema({ sistemaId, nome, padrao, antes: est.antes, depois: est.depois }),
+    ...(ehSistemaPadrao(sistemaId) ? [] : opsObsSistema({ sistemaId, antes: est.obsAntes, depois: est.obsDepois }))
+  ];
 
   const btn = $("salvarSistema");
   btn.disabled = true;
@@ -163,6 +184,7 @@ async function salvar() {
       : "Erro ao salvar (parte do padrão pode não ter sido gravada). Tente salvar de novo.";
     if (!est.editando) est.editando = { id: sistemaId, nome, padrao };
     est.antes = await lerPadraoDoSistema(db, sistemaId).catch(() => est.antes);
+    est.obsAntes = await lerObsDoSistema(db, sistemaId).catch(() => est.obsAntes);
   } finally {
     btn.disabled = false;
   }
