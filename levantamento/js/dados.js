@@ -159,6 +159,12 @@ export async function lerPadraoDoSistema(db, sistemaId) {
   return padraoDosDocs(it.docs.map((d) => ({ id: d.id })), sub.docs.map((d) => ({ id: d.id, itemId: d.data().itemId })));
 }
 
+// Subitens de um item marcados no padrao de um sistema (so os desse item).
+export async function lerPadraoSubitensDoItem(db, sistemaId, itemId) {
+  const snap = await getDocs(query(collection(db, `${caminhoSistema(sistemaId)}/${colecao("padraoSubitens")}`), where("itemId", "==", itemId)));
+  return new Set(snap.docs.map((d) => d.id));
+}
+
 // Quantos itens tem o padrao de um sistema (1 leitura, sem trazer os itens).
 export async function contarPadraoDoSistema(db, sistemaId) {
   const snap = await getCountFromServer(collection(db, `${caminhoSistema(sistemaId)}/${colecao("padraoItens")}`));

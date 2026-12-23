@@ -18,7 +18,7 @@ import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.
 import { linkDoQuadro } from "../../js/filtros-url.js";
 import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
 import {
-  escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema,
+  escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema, lerPadraoSubitensDoItem,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
 import {
@@ -29,7 +29,7 @@ import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
   listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, temAndamento, subTemAndamento, oferecerTrazer,
-  ehSistemaPadrao, padraoDoCatalogo, comoTrazer, quandoTrazer
+  ehSistemaPadrao, padraoDoCatalogo, comoTrazer, quandoTrazer, marcadosAoIncluir
 } from "./negocio.js";
 import {
   RAIZ, colecao, caminhoSenha, DEPARTAMENTO, normalizarCnpj, validarCnpj,
@@ -59,6 +59,7 @@ const est = {
   marcarPend: false,       // depois de tentar finalizar, destaca as linhas pendentes
   itensAdiados: false,
   incluir: null,           // "Incluir item" em andamento: { itemId, subs: Set }
+  padraoDoItem: {},        // "Incluir item": subitens do padrao do sistema, por sistema|item (ja lidos)
   trazerPendente: null     // sistema cujos itens nao vieram todos (salvar de novo completa)
 };
 
@@ -258,10 +259,13 @@ function barraDeItens() {
   let caixa = "";
   if (est.incluir && est.catalogo[est.incluir.itemId] && !est.itens[est.incluir.itemId]) {
     const cat = est.catalogo[est.incluir.itemId];
-    caixa = `<div class="lev-incluir"><b>${escapeHtml(cat.descricao)}</b>${Object.entries(cat.subitens || {}).map(([s, x]) =>
+    const temSubs = Object.keys(cat.subitens || {}).length > 0;
+    caixa = `<div class="lev-incluir"><div class="lev-incluir-marcas"><b>${escapeHtml(cat.descricao)}</b>${Object.entries(cat.subitens || {}).map(([s, x]) =>
       `<label class="lev-check"><input type="checkbox" data-incluir-marca="${escapeHtml(s)}"${est.incluir.subs.has(s) ? " checked" : ""}> ${escapeHtml(x.descricao)}</label>`).join("")}
-      <button class="btn-primary btn-sm" type="button" id="incluirBtn">Incluir item</button>
-      <button class="btn-ghost btn-sm" type="button" id="incluirCancelar">Cancelar</button></div>`;
+      ${temSubs ? `<button class="btn-ghost btn-sm" type="button" id="incluirMarcarTudo">Marcar tudo</button>
+      <button class="btn-ghost btn-sm" type="button" id="incluirDesmarcarTudo">Desmarcar tudo</button>` : ""}</div>
+      <div class="lev-incluir-botoes"><button class="btn-primary btn-sm" type="button" id="incluirBtn">Incluir item</button>
+      <button class="btn-ghost btn-sm" type="button" id="incluirCancelar">Cancelar</button></div></div>`;
   } else {
     est.incluir = null;
   }
@@ -365,6 +369,28 @@ async function incluirItem(botao) {
   renderItens();
 }
 
+// "Incluir item": abre a caixa com os subitens marcados conforme o padrao do sistema.
+async function abrirIncluir(itemId) {
+  const cat = est.catalogo[itemId];
+  if (!cat) { est.incluir = null; renderItens(); return; }
+  const todos = Object.keys(cat.subitens || {});
+  const sistemaId = est.projeto.sistemaId || "";
+  let doPadrao = new Set();
+  if (todos.length && sistemaId && !ehSistemaPadrao(sistemaId)) {
+    const chave = sistemaId + "|" + itemId;
+    try {
+      if (!est.padraoDoItem[chave]) est.padraoDoItem[chave] = await lerPadraoSubitensDoItem(db, sistemaId, itemId);
+      doPadrao = est.padraoDoItem[chave];
+    } catch (e) {
+      console.error(e); // sem o padrao: abre com todos marcados
+      doPadrao = new Set(todos);
+    }
+    if (!$("incluirSel") || $("incluirSel").value !== itemId) return; // trocou de item enquanto lia
+  }
+  est.incluir = { itemId, subs: marcadosAoIncluir(sistemaId, todos, doPadrao) };
+  renderItens();
+}
+
 async function tirarDoProjeto(itemId, botao) {
   botao.disabled = true;
   try {
@@ -435,9 +461,7 @@ async function virarSistemaNovo(botao) {
 $("abaItens").addEventListener("change", (ev) => {
   const t = ev.target;
   if (t.id === "incluirSel") {
-    const cat = est.catalogo[t.value];
-    est.incluir = cat ? { itemId: t.value, subs: new Set(Object.keys(cat.subitens || {})) } : null;
-    renderItens();
+    abrirIncluir(t.value);
   } else if (t.dataset.incluirMarca) {
     if (t.checked) est.incluir.subs.add(t.dataset.incluirMarca); else est.incluir.subs.delete(t.dataset.incluirMarca);
   } else if (t.dataset.incluirSub) {
@@ -461,6 +485,11 @@ $("abaItens").addEventListener("click", (ev) => {
   if (tirar) { tirarDoProjeto(tirar.dataset.tirar, tirar); return; }
   if (ev.target.id === "incluirBtn") incluirItem(ev.target);
   else if (ev.target.id === "incluirCancelar") { est.incluir = null; renderItens(); }
+  else if (ev.target.id === "incluirMarcarTudo" || ev.target.id === "incluirDesmarcarTudo") {
+    const cat = est.incluir && est.catalogo[est.incluir.itemId];
+    if (cat) est.incluir.subs = new Set(ev.target.id === "incluirMarcarTudo" ? Object.keys(cat.subitens || {}) : []);
+    renderItens();
+  }
   else if (ev.target.id === "virarSistemaBtn") virarSistemaNovo(ev.target);
   else if (ev.target.id === "trazerBtn") trazerManual(ev.target);
 });

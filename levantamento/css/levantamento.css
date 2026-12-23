@@ -101,7 +101,9 @@
 .lev-tabela tr.lev-inativo select, .lev-tabela tr.lev-inativo input{opacity:.55;}
 .lev-excluido{color:var(--danger); font-weight:600; font-size:10.5px; margin-left:4px;}
 .lev-resumo select{font-family:'Montserrat',sans-serif; font-size:12px; border:1.5px solid var(--vr-gray); border-radius:6px; padding:4px 6px;}
-.lev-incluir{display:flex; gap:12px; flex-wrap:wrap; align-items:center; background:var(--orange-tint); border-radius:6px; padding:8px 12px; margin:8px 0; font-size:13px;}
+.lev-incluir{background:var(--orange-tint); border-radius:6px; padding:8px 12px; margin:8px 0; font-size:13px;}
+.lev-incluir-marcas{display:flex; gap:12px; flex-wrap:wrap; align-items:center;}
+.lev-incluir-botoes{display:flex; gap:12px; justify-content:center; border-top:1px solid var(--vr-orange); margin-top:10px; padding-top:10px;}
 .lev-seta{color:var(--vr-orange); font-weight:700; margin-right:4px; cursor:pointer; background:none; border:none; font-size:13px;}
 
 .modal.modal-largo{max-width:640px;}

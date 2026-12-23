@@ -393,3 +393,14 @@ test("quando trazer: escolher sistema traz; trocar pergunta; mesmo sistema so co
   assert.equal(q({ anterior: "s1", novo: "s1", pendente: "s1" }), "sim");
   assert.equal(q({ anterior: "s1", novo: "" }), "nao");
 });
+
+// ---- Incluir item: subitens marcados conforme o padrao do sistema (23/12/2026) ----
+import { marcadosAoIncluir } from "../../levantamento/js/negocio.js";
+
+test("incluir item: marca os subitens do padrao do sistema; sistema Padrao ou sem sistema marca todos", () => {
+  const todos = ["s1", "s2", "s3"];
+  assert.deepEqual([...marcadosAoIncluir("sis1", todos, new Set(["s2", "zz"]))], ["s2"]);
+  assert.deepEqual([...marcadosAoIncluir("sis1", todos, new Set())], []);
+  assert.deepEqual([...marcadosAoIncluir("padrao", todos, new Set())], todos);
+  assert.deepEqual([...marcadosAoIncluir("", todos, new Set())], todos);
+});

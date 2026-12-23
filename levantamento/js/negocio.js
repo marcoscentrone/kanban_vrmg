@@ -105,6 +105,13 @@ export const faltaSistemaPadrao = (sistemas) => !sistemas.some((s) => ehSistemaP
 // Editar projeto: "Padrão do sistema" (modo "padrao") traz os marcados com SIM;
 // "Tudo" (modo "tudo") traz o cadastro todo com VERIFICAR. O sistema Padrao sempre
 // traz tudo com VERIFICAR.
+// "Incluir item": quais subitens ja vem marcados. Sistema comum: os do padrao dele;
+// sistema Padrao (todo o cadastro) ou projeto sem sistema: todos.
+export function marcadosAoIncluir(sistemaId, todos, doPadrao) {
+  if (!sistemaId || ehSistemaPadrao(sistemaId)) return new Set(todos);
+  return new Set(todos.filter((s) => doPadrao.has(s)));
+}
+
 export function comoTrazer(sistemaId, modo) {
   if (ehSistemaPadrao(sistemaId) || modo === "tudo") return { todoCadastro: true, possui: RESP_VERIFICAR };
   return { todoCadastro: false, possui: RESP_SIM };
