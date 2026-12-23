@@ -39,6 +39,8 @@ A produção não publica regras, índices e site juntos. A ordem
    As listas **(a)** e **(b)** de `ensaio.txt` têm de estar vazias; se não estiverem,
    **não efetivar**. As "recusas já aprovadas" não bloqueiam.
 4. `node efetivacao/converter-sistemas.mjs` — mostra o que a conversão vai mudar (só lê).
+   `node efetivacao/criar-sistemas.mjs` — mostra os 23 sistemas que vão ser criados (ou
+   aproveitados, como o Linear) e quantas marcas (só lê).
 5. Pull Request do branch → `main` revisado e aprovado (ainda sem merge).
 
 Horário: de pouco uso, combinado com o Marcos.
@@ -53,6 +55,9 @@ Horário: de pouco uso, combinado com o Marcos.
    3. publica os índices **sem apagar nenhum** (sem `--force`) e espera, consultando
       a cada 30 s, até todos ficarem prontos;
    4. converte o padrão dos sistemas (só mexe no que existe; rodar de novo não faz nada).
+   Depois do passo 2, com o OK do Marcos: `node efetivacao/criar-sistemas.mjs --gravar` —
+   cria os 23 sistemas com todo o cadastro marcado (cerca de 3.800 gravações; rodar
+   de novo só completa o que faltar).
 3. Merge do Pull Request no GitHub.
 4. Na `main` atualizada: `firebase deploy --project kanbanvr --only hosting:producao`.
 5. Conferência com o Marcos e mais uma pessoa da MIGRACAO: Quadro com as mesmas
@@ -61,7 +66,7 @@ Horário: de pouco uso, combinado com o Marcos.
    supervisor cria o sistema "Padrão", que é todo o cadastro; as caixas marcadas nos
    outros são os SIM de antes; antes do dia, conferir que nenhum sistema de produção já
    se chama "Padrão"); num projeto, escolher o sistema e ver os itens chegarem (no
-   Padrão, com o "Possui" em branco).
+   Padrão, com o "Possui" como Verificar; a observação do sistema vai para a linha).
 6. Aviso para todos: "Atualizamos o Kanban. Dê F5 (ou feche e abra a aba)."
 
 ## Se algo der errado
