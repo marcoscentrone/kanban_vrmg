@@ -131,22 +131,22 @@ const CAT = {
 const padraoDe = (itens, subs) => ({ itens: new Set(itens), subitens: new Map(subs) });
 
 test("listaDoSistema: sistema migrado traz possui SIM", () => {
-  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i1"], [["s1", "i1"]]), ehPadrao: false, itensAtuais: {}, subitensAtuais: {} });
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i1"], [["s1", "i1"]]), possui: SIM, itensAtuais: {}, subitensAtuais: {} });
   assert.deepEqual(r, {
     itens: { i1: { descricao: "PRODUTOS", temAtualizado: true, possui: SIM, migrado: false, validado: false, atualizado: false, observacao: "" } },
     subitens: { s1: { itemId: "i1", descricao: "EAN", possui: SIM, migrado: false, validado: false, observacao: "" } }
   });
 });
 
-test("listaDoSistema: sistema padrao traz sem possui", () => {
-  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i2"], []), ehPadrao: true, itensAtuais: {}, subitensAtuais: {} });
+test("listaDoSistema: sem possui (Incluir item) traz em branco", () => {
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i2"], []), itensAtuais: {}, subitensAtuais: {} });
   assert.deepEqual(r.itens, { i2: { descricao: "CLIENTES", temAtualizado: false, migrado: false, validado: false, atualizado: false, observacao: "" } });
   assert.ok(!("possui" in r.itens.i2));
 });
 
 test("listaDoSistema: o que ja esta na lista nao volta (trocar de sistema nao muda nada)", () => {
   const r = listaDoSistema({
-    catalogo: CAT, padrao: padraoDe(["i1", "i2"], [["s1", "i1"], ["s2", "i1"]]), ehPadrao: false,
+    catalogo: CAT, padrao: padraoDe(["i1", "i2"], [["s1", "i1"], ["s2", "i1"]]), possui: SIM,
     itensAtuais: { i1: { possui: NAO, observacao: "x" } }, subitensAtuais: { s1: { itemId: "i1", possui: NAO } }
   });
   assert.deepEqual(Object.keys(r.itens), ["i2"]);
@@ -154,12 +154,12 @@ test("listaDoSistema: o que ja esta na lista nao volta (trocar de sistema nao mu
 });
 
 test("listaDoSistema: id fora do catalogo e ignorado", () => {
-  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["zz"], [["s9", "i1"], ["s1", "zz"]]), ehPadrao: false, itensAtuais: {}, subitensAtuais: {} });
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["zz"], [["s9", "i1"], ["s1", "zz"]]), possui: SIM, itensAtuais: {}, subitensAtuais: {} });
   assert.deepEqual(r, { itens: {}, subitens: {} });
 });
 
 test("listaDoSistema: subitem marcado traz o item dele junto", () => {
-  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe([], [["s1", "i1"]]), ehPadrao: false, itensAtuais: {}, subitensAtuais: {} });
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe([], [["s1", "i1"]]), possui: SIM, itensAtuais: {}, subitensAtuais: {} });
   assert.deepEqual(Object.keys(r.itens), ["i1"]);
 });
 
@@ -351,14 +351,15 @@ test("Padrao: todos os itens e subitens do cadastro, na ordem do cadastro", () =
   assert.deepEqual(padraoDoCatalogo(null), { itens: new Set(), subitens: new Map() });
 });
 
-test("Padrao: o sistema de id padrao traz tudo com possui vazio", () => {
+test("Padrao: o sistema de id padrao traz tudo com possui VERIFICAR", () => {
   assert.equal(SISTEMA_PADRAO, "padrao");
   assert.equal(ehSistemaPadrao("padrao"), true);
   assert.equal(ehSistemaPadrao("s1"), false);
-  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDoCatalogo(CAT), ehPadrao: ehSistemaPadrao("padrao"), itensAtuais: {}, subitensAtuais: {} });
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDoCatalogo(CAT), possui: comoTrazer("padrao", "padrao").possui, itensAtuais: {}, subitensAtuais: {} });
   assert.deepEqual(Object.keys(r.itens), ["i1", "i2"]);
   assert.deepEqual(Object.keys(r.subitens), ["s1", "s2"]);
-  assert.equal("possui" in r.itens.i1, false);
+  assert.equal(r.itens.i1.possui, 3);
+  assert.equal(r.subitens.s1.possui, 3);
 });
 
 test("sistemas: Padrao primeiro, depois por nome; avisa quando o Padrao falta", () => {
@@ -371,15 +372,15 @@ test("sistemas: Padrao primeiro, depois por nome; avisa quando o Padrao falta", 
 // ---- Editar projeto: "Padrão do sistema" ou "Tudo" (23/12/2026) ----
 import { comoTrazer, quandoTrazer } from "../../levantamento/js/negocio.js";
 
-test("como trazer: marcados com SIM; Tudo traz o cadastro todo com SIM; sistema Padrao em branco", () => {
-  assert.deepEqual(comoTrazer("s1", "padrao"), { todoCadastro: false, ehPadrao: false });
-  assert.deepEqual(comoTrazer("s1", "tudo"), { todoCadastro: true, ehPadrao: false });
-  assert.deepEqual(comoTrazer("padrao", "tudo"), { todoCadastro: true, ehPadrao: true });
-  assert.deepEqual(comoTrazer("padrao", "padrao"), { todoCadastro: true, ehPadrao: true });
-  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDoCatalogo(CAT), ...{ ehPadrao: comoTrazer("s1", "tudo").ehPadrao }, itensAtuais: {}, subitensAtuais: {} });
+test("como trazer: marcados com SIM; Tudo e sistema Padrao trazem o cadastro todo com VERIFICAR", () => {
+  assert.deepEqual(comoTrazer("s1", "padrao"), { todoCadastro: false, possui: SIM });
+  assert.deepEqual(comoTrazer("s1", "tudo"), { todoCadastro: true, possui: VERIFICAR });
+  assert.deepEqual(comoTrazer("padrao", "tudo"), { todoCadastro: true, possui: VERIFICAR });
+  assert.deepEqual(comoTrazer("padrao", "padrao"), { todoCadastro: true, possui: VERIFICAR });
+  const r = listaDoSistema({ catalogo: CAT, padrao: padraoDoCatalogo(CAT), possui: comoTrazer("s1", "tudo").possui, itensAtuais: {}, subitensAtuais: {} });
   assert.deepEqual(Object.keys(r.itens), ["i1", "i2"]);
-  assert.equal(r.itens.i2.possui, 1); // nao marcado no sistema, mesmo assim SIM
-  assert.equal(r.subitens.s2.possui, 1);
+  assert.equal(r.itens.i1.possui, 3); // marcado ou nao no sistema: VERIFICAR
+  assert.equal(r.subitens.s2.possui, 3);
 });
 
 test("quando trazer: escolher sistema traz; trocar pergunta; mesmo sistema so com Tudo; pendente traz", () => {

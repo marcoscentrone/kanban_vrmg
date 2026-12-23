@@ -322,10 +322,10 @@ function erroDaLista(e, acao) {
 // O sistema Padrao: o cadastro todo, com o possui vazio para responder.
 async function trazerDoSistema(sistemaId, modo = "padrao") {
   await itensParaDecidir();
-  const { todoCadastro, ehPadrao } = comoTrazer(sistemaId, modo);
+  const { todoCadastro, possui } = comoTrazer(sistemaId, modo);
   const padrao = todoCadastro ? padraoDoCatalogo(est.catalogo) : await lerPadraoDoSistema(db, sistemaId);
   await gravarLista(listaDoSistema({
-    catalogo: est.catalogo, padrao, ehPadrao, itensAtuais: est.itens, subitensAtuais: est.subitens
+    catalogo: est.catalogo, padrao, possui, itensAtuais: est.itens, subitensAtuais: est.subitens
   }));
 }
 
@@ -345,7 +345,7 @@ async function incluirDoCatalogo(padrao, botao, acao) {
   if (botao) botao.disabled = true;
   try {
     await gravarLista(listaDoSistema({
-      catalogo: est.catalogo, padrao, ehPadrao: true, itensAtuais: est.itens, subitensAtuais: est.subitens
+      catalogo: est.catalogo, padrao, itensAtuais: est.itens, subitensAtuais: est.subitens
     }));
     return true;
   } catch (e) {

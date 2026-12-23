@@ -46,10 +46,10 @@ export function linhaAtiva(itemId, subId, catalogo) {
 // Linhas a acrescentar na lista do projeto ao escolher (ou trocar) o sistema:
 // so o que ainda nao esta na lista; o que ja esta nunca muda.
 //   padrao: { itens: Set<itemId>, subitens: Map<subId, itemId> }
-//   ehPadrao: sistema novo (PADRAO) -> possui fica vazio; migrado -> SIM.
-export function listaDoSistema({ catalogo, padrao, ehPadrao, itensAtuais, subitensAtuais }) {
+//   possui: resposta que as linhas novas recebem (sem ela, fica vazio: "Incluir item").
+export function listaDoSistema({ catalogo, padrao, possui, itensAtuais, subitensAtuais }) {
   const itens = {}, subitens = {};
-  const resp = ehPadrao ? {} : { possui: RESP_SIM };
+  const resp = possui == null ? {} : { possui };
   const linhaItem = (itemId) => {
     if ((itensAtuais || {})[itemId] || itens[itemId] || !linhaAtiva(itemId, null, catalogo)) return;
     const cat = catalogo[itemId];
@@ -103,11 +103,11 @@ export const ordenarSistemas = (lista) => [...lista].sort((a, b) =>
 export const faltaSistemaPadrao = (sistemas) => !sistemas.some((s) => ehSistemaPadrao(s.id));
 
 // Editar projeto: "Padrão do sistema" (modo "padrao") traz os marcados com SIM;
-// "Tudo" (modo "tudo") traz o cadastro todo com SIM. O sistema Padrao sempre traz
-// tudo com o possui em branco.
+// "Tudo" (modo "tudo") traz o cadastro todo com VERIFICAR. O sistema Padrao sempre
+// traz tudo com VERIFICAR.
 export function comoTrazer(sistemaId, modo) {
-  if (ehSistemaPadrao(sistemaId)) return { todoCadastro: true, ehPadrao: true };
-  return { todoCadastro: modo === "tudo", ehPadrao: false };
+  if (ehSistemaPadrao(sistemaId) || modo === "tudo") return { todoCadastro: true, possui: RESP_VERIFICAR };
+  return { todoCadastro: false, possui: RESP_SIM };
 }
 
 // Ao salvar o editar: "sim" traz, "perguntar" confirma antes (trocou de sistema),
