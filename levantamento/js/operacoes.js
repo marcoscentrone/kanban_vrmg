@@ -230,6 +230,11 @@ export function opsListaDoProjeto({ projetoId, itens = {}, subitens = {} }) {
   ];
 }
 
+// Tirar um subitem so do projeto (a tela so oferece se ninguem mexeu nele).
+export function opsTirarSubitemDoProjeto({ projetoId, subitemId }) {
+  return [del(caminhoSubitemProjeto(projetoId, subitemId))];
+}
+
 // "Tirar do projeto": o item e os subitens dele (a tela so oferece se ninguem mexeu).
 export function opsTirarDoProjeto({ projetoId, itemId, subitemIds = [] }) {
   return [...subitemIds.map((id) => del(caminhoSubitemProjeto(projetoId, id))), del(caminhoItemProjeto(projetoId, itemId))];

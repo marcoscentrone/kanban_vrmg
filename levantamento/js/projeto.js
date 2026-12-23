@@ -22,13 +22,13 @@ import {
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
 import {
-  AGORA, opsEditarProjeto, opsFinalizar, opsCancelar, opsMarcarItem, opsListaDoProjeto, opsTirarDoProjeto, opsSalvarSistema
+  AGORA, opsEditarProjeto, opsFinalizar, opsCancelar, opsMarcarItem, opsListaDoProjeto, opsTirarDoProjeto, opsTirarSubitemDoProjeto, opsSalvarSistema
 } from "./operacoes.js";
 import { executarOps } from "./executar.js";
 import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
-  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar, oferecerTrazer
+  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar, podeTirarSubitem, oferecerTrazer
 } from "./negocio.js";
 import {
   RAIZ, colecao, caminhoSenha, DEPARTAMENTO, normalizarCnpj, validarCnpj,
@@ -230,7 +230,9 @@ function linhaDoItem(itemId) {
     html += subs.map((subId) => {
       const subAtivo = linhaAtiva(itemId, subId, est.catalogo);
       return `<tr class="lev-subitem${subAtivo ? "" : " lev-inativo"}"><td>${escapeHtml(nomeSub(itemId, subId))}${subAtivo ? "" : EXCLUIDO}</td>` +
-        celulas(est.subitens[subId], { id: subId, sub: true, itemId, ativo: subAtivo }) + `<td></td></tr>`;
+        celulas(est.subitens[subId], { id: subId, sub: true, itemId, ativo: subAtivo }) +
+        `<td class="acoes">${editavel() && podeTirarSubitem(est.subitens[subId])
+          ? `<button type="button" class="sub-remover" data-tirar-sub="${escapeHtml(subId)}" title="Tirar do projeto">&times;</button>` : ""}</td></tr>`;
     }).join("");
   }
   if (faltam.length) {
@@ -379,6 +381,25 @@ async function tirarDoProjeto(itemId, botao) {
   }
 }
 
+async function tirarSubitem(subId, botao) {
+  const sub = est.subitens[subId];
+  if (!sub || !confirm(`Tirar "${nomeSub(sub.itemId, subId)}" do projeto?`)) return;
+  botao.disabled = true;
+  try {
+    await itensParaDecidir(); // confere de novo: ninguem marcou nada nesse meio tempo
+    if (!podeTirarSubitem(est.subitens[subId])) {
+      alert("Este subitem já tem marcação e não pode sair do projeto.");
+      renderItens();
+      return;
+    }
+    await executarOps(db, opsTirarSubitemDoProjeto({ projetoId, subitemId: subId }));
+  } catch (e) {
+    erroDaLista(e, "tirar o subitem do projeto");
+  } finally {
+    botao.disabled = false;
+  }
+}
+
 // "Virar sistema novo": cria um sistema com o que esta migrado na lista.
 async function virarSistemaNovo(botao) {
   const digitado = prompt("Nome do sistema novo:");
@@ -432,6 +453,8 @@ $("abaItens").addEventListener("click", (ev) => {
     renderItens();
     return;
   }
+  const tirarSub = ev.target.closest("[data-tirar-sub]");
+  if (tirarSub) { tirarSubitem(tirarSub.dataset.tirarSub, tirarSub); return; }
   const tirar = ev.target.closest("[data-tirar]");
   if (tirar) { tirarDoProjeto(tirar.dataset.tirar, tirar); return; }
   if (ev.target.id === "incluirBtn") incluirItem(ev.target);

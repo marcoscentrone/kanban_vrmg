@@ -329,3 +329,13 @@ test("oferecerTrazer: projeto com sistema e sem linha ativa", () => {
   assert.equal(oferecerTrazer({ sistemaId: "s1", itens: { i1: {} }, catalogo: cat }), false);
   assert.equal(oferecerTrazer({ sistemaId: "", itens: {}, catalogo: cat }), false);
 });
+
+import { podeTirarSubitem } from "../../levantamento/js/negocio.js";
+
+test("podeTirarSubitem: so sem nenhuma marcacao", () => {
+  assert.equal(podeTirarSubitem({ itemId: "i1", observacao: "" }), true);
+  assert.equal(podeTirarSubitem({ itemId: "i1", possui: SIM }), false);
+  assert.equal(podeTirarSubitem({ itemId: "i1", migrado: true }), false);
+  assert.equal(podeTirarSubitem({ itemId: "i1", observacao: " ok " }), false);
+  assert.equal(podeTirarSubitem(undefined), false);
+});

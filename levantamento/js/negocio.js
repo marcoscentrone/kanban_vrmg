@@ -116,12 +116,19 @@ export function nomeDeSistemaValido(nome, sistemas) {
   return "";
 }
 
+// Linha ja mexida: possui respondido, caixa marcada ou observacao.
+const mexido = (r) => !!r && (r.possui != null || !!r.migrado || !!r.validado || !!r.atualizado
+  || !!(r.observacao && String(r.observacao).trim()));
+
 // "Tirar do projeto" so quando ninguem mexeu no item nem nos subitens dele.
 export function podeTirar(itemId, itens, subitens) {
-  const mexido = (r) => !!r && (r.possui != null || !!r.migrado || !!r.validado || !!r.atualizado
-    || !!(r.observacao && String(r.observacao).trim()));
   if (mexido((itens || {})[itemId])) return false;
   return !Object.values(subitens || {}).some((s) => s.itemId === itemId && mexido(s));
+}
+
+// Tirar um subitem so (incluido por engano): so se ninguem mexeu nele.
+export function podeTirarSubitem(sub) {
+  return !!sub && !mexido(sub);
 }
 
 function faltando(r, cobraAtualizado) {

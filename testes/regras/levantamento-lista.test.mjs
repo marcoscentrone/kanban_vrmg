@@ -81,3 +81,13 @@ caso("ana marca item no sistema", false, () =>
   como("ana").doc(`${R}/sistemas/s1/padraoItens/i1`).set({}));
 caso("sup desmarca item do sistema", true, () =>
   como("sup").doc(`${R}/sistemas/s1/padraoItens/i1`).delete());
+
+// ---- Tirar um subitem incluido por engano ----
+caso("ana tira subitem do projeto dela", true, async () => {
+  await semearDocs(env, { [`${PROJ}/p1/subitens/s1`]: subitem("s1") });
+  return como("ana").doc(`${PROJ}/p1/subitens/s1`).delete();
+});
+caso("beto tira subitem do projeto da ana", false, async () => {
+  await semearDocs(env, { [`${PROJ}/p1/subitens/s1`]: subitem("s1") });
+  return como("beto").doc(`${PROJ}/p1/subitens/s1`).delete();
+});

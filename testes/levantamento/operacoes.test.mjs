@@ -272,3 +272,9 @@ test("so um sistema e o padrao: os outros perdem a marca", () => {
     { tipo: "set", caminho: `${D}/sistemas/a`, dados: { nome: "A", padrao: false } }
   ]);
 });
+
+import { opsTirarSubitemDoProjeto } from "../../levantamento/js/operacoes.js";
+
+test("tirar subitem do projeto: apaga so o subitem", () => {
+  assert.deepEqual(opsTirarSubitemDoProjeto({ projetoId: "p1", subitemId: "s1" }), [{ tipo: "delete", caminho: `${P}/p1/subitens/s1` }]);
+});
