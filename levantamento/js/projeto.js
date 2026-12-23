@@ -18,7 +18,7 @@ import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.
 import { linkDoQuadro } from "../../js/filtros-url.js";
 import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
 import {
-  escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema, lerPadraoSubitensDoItem,
+  escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema, lerPadraoSubitensDoItem, lerObsDoSistema, lerObsDoItem,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
 } from "./dados.js";
 import {
@@ -29,7 +29,7 @@ import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
   listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, temAndamento, subTemAndamento, oferecerTrazer,
-  ehSistemaPadrao, padraoDoCatalogo, comoTrazer, quandoTrazer, marcadosAoIncluir
+  ehSistemaPadrao, padraoDoCatalogo, comoTrazer, quandoTrazer, marcadosAoIncluir, OBS_VAZIA
 } from "./negocio.js";
 import {
   RAIZ, colecao, caminhoSenha, DEPARTAMENTO, normalizarCnpj, validarCnpj,
@@ -60,6 +60,7 @@ const est = {
   itensAdiados: false,
   incluir: null,           // "Incluir item" em andamento: { itemId, subs: Set }
   padraoDoItem: {},        // "Incluir item": subitens do padrao do sistema, por sistema|item (ja lidos)
+  obsDoItem: {},           // "Incluir item": observacao do sistema, por sistema|item (ja lidas)
   trazerPendente: null     // sistema cujos itens nao vieram todos (salvar de novo completa)
 };
 
@@ -323,13 +324,16 @@ function erroDaLista(e, acao) {
 
 // Sistema escolhido (ou trocado): traz o que ainda nao esta na lista.
 // modo "padrao": os marcados no sistema, com SIM; "tudo": o cadastro todo, com SIM.
-// O sistema Padrao: o cadastro todo, com o possui vazio para responder.
+// O sistema Padrao: o cadastro todo, com VERIFICAR. A linha nova leva a observacao do sistema.
 async function trazerDoSistema(sistemaId, modo = "padrao") {
   await itensParaDecidir();
   const { todoCadastro, possui } = comoTrazer(sistemaId, modo);
-  const padrao = todoCadastro ? padraoDoCatalogo(est.catalogo) : await lerPadraoDoSistema(db, sistemaId);
+  const [padrao, obs] = await Promise.all([
+    todoCadastro ? padraoDoCatalogo(est.catalogo) : lerPadraoDoSistema(db, sistemaId),
+    lerObsDoSistema(db, sistemaId)
+  ]);
   await gravarLista(listaDoSistema({
-    catalogo: est.catalogo, padrao, possui, itensAtuais: est.itens, subitensAtuais: est.subitens
+    catalogo: est.catalogo, padrao, possui, obs, itensAtuais: est.itens, subitensAtuais: est.subitens
   }));
 }
 
@@ -345,11 +349,27 @@ async function trazerManual(botao) {
 }
 
 // "Incluir item" e "+ subitem": entram com o possui vazio.
-async function incluirDoCatalogo(padrao, botao, acao) {
+// Observacao do sistema do projeto para um item e os subitens dele (guardada).
+async function obsDoItem(itemId) {
+  const sistemaId = est.projeto.sistemaId || "";
+  const chave = sistemaId + "|" + itemId;
+  if (!est.obsDoItem[chave]) {
+    try {
+      est.obsDoItem[chave] = await lerObsDoItem(db, sistemaId, itemId);
+    } catch (e) {
+      console.error("[levantamento] observacao do sistema:", e); // segue sem observacao
+      return OBS_VAZIA();
+    }
+  }
+  return est.obsDoItem[chave];
+}
+
+async function incluirDoCatalogo(padrao, botao, acao, itemId) {
   if (botao) botao.disabled = true;
   try {
+    const obs = await obsDoItem(itemId);
     await gravarLista(listaDoSistema({
-      catalogo: est.catalogo, padrao, itensAtuais: est.itens, subitensAtuais: est.subitens
+      catalogo: est.catalogo, padrao, obs, itensAtuais: est.itens, subitensAtuais: est.subitens
     }));
     return true;
   } catch (e) {
@@ -362,7 +382,7 @@ async function incluirDoCatalogo(padrao, botao, acao) {
 
 async function incluirItem(botao) {
   const { itemId, subs } = est.incluir;
-  const ok = await incluirDoCatalogo({ itens: new Set([itemId]), subitens: new Map([...subs].map((s) => [s, itemId])) }, botao, "incluir o item");
+  const ok = await incluirDoCatalogo({ itens: new Set([itemId]), subitens: new Map([...subs].map((s) => [s, itemId])) }, botao, "incluir o item", itemId);
   if (!ok) return;
   est.incluir = null;
   est.abertos.add(itemId);
@@ -466,7 +486,7 @@ $("abaItens").addEventListener("change", (ev) => {
     if (t.checked) est.incluir.subs.add(t.dataset.incluirMarca); else est.incluir.subs.delete(t.dataset.incluirMarca);
   } else if (t.dataset.incluirSub) {
     const itemId = t.dataset.incluirSub;
-    if (t.value) incluirDoCatalogo({ itens: new Set(), subitens: new Map([[t.value, itemId]]) }, t, "incluir o subitem");
+    if (t.value) incluirDoCatalogo({ itens: new Set(), subitens: new Map([[t.value, itemId]]) }, t, "incluir o subitem", itemId);
   } else if (t.dataset && t.dataset.campo) {
     marcar(t);
   }
