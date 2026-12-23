@@ -166,3 +166,29 @@ caso("sup exclui o sistema Padrao", false, async () => {
 caso("sup exclui outro sistema", true, () => como("sup").doc(`${R}/sistemas/s1`).delete());
 caso("sup marca item no sistema Padrao", false, () => como("sup").doc(`${SP}/padraoItens/i1`).set({}));
 caso("sup marca subitem no sistema Padrao", false, () => como("sup").doc(`${SP}/padraoSubitens/x1`).set({ itemId: "i1" }));
+
+// ---- Observacao por sistema (aprovado em 23/12/2026) ----
+import { opsObsSistema } from "../../levantamento/js/operacoes.js";
+const OI = `${R}/sistemas/s1/obsItens/i1`, OS = `${R}/sistemas/s1/obsSubitens/x1`;
+caso("ana (comum da MIGRACAO) grava observacao do item no sistema", true, () => como("ana").doc(OI).set({ observacao: "ver EAN" }));
+caso("sup grava observacao do subitem no sistema", true, () => como("sup").doc(OS).set({ itemId: "i1", observacao: "x" }));
+caso("admin grava observacao do item no sistema", true, () => como("admin").doc(OI).set({ observacao: "x" }));
+caso("ana apaga observacao do sistema", true, async () => {
+  await semearDocs(env, { [OI]: { observacao: "a" } });
+  return como("ana").doc(OI).delete();
+});
+caso("ana le a observacao do sistema", true, () => como("ana").doc(OI).get());
+caso("carla (COMERCIAL) le a observacao do sistema", false, () => como("carla").doc(OI).get());
+caso("carla (COMERCIAL) grava observacao no sistema", false, () => como("carla").doc(OI).set({ observacao: "x" }));
+caso("ana grava observacao do item no sistema Padrao", false, () => como("ana").doc(`${R}/sistemas/padrao/obsItens/i1`).set({ observacao: "x" }));
+caso("ana grava observacao do subitem no sistema Padrao", false, () => como("ana").doc(`${R}/sistemas/padrao/obsSubitens/x1`).set({ itemId: "i1", observacao: "x" }));
+caso("ana grava observacao com mais de 5000 caracteres", false, () => como("ana").doc(OI).set({ observacao: "a".repeat(5001) }));
+caso("ana grava observacao vazia", false, () => como("ana").doc(OI).set({ observacao: "  " }));
+caso("ana grava observacao com campo a mais", false, () => como("ana").doc(OI).set({ observacao: "x", possui: 1 }));
+caso("ana grava observacao de subitem sem itemId", false, () => como("ana").doc(OS).set({ observacao: "x" }));
+caso("ana salva 6 observacoes num lote", true, () => {
+  const vazio = { itens: new Map(), subitens: new Map() };
+  const depois = { itens: new Map([["i1", "a"], ["i2", "b"], ["i3", "c"]]), subitens: new Map([["x1", { itemId: "i1", texto: "d" }], ["x2", { itemId: "i1", texto: "e" }], ["x3", { itemId: "i2", texto: "f" }]]) };
+  return aplicarOps(como("ana"), opsObsSistema({ sistemaId: "s1", antes: vazio, depois }));
+});
+caso("ana grava observacao de subitem so com espacos", false, () => como("ana").doc(OS).set({ itemId: "i1", observacao: "   " }));

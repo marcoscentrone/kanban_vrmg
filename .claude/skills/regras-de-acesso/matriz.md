@@ -4,7 +4,7 @@ Resumo de `regras/desenvolvimento.rules`. Mudou a regra, confira a tabela e atua
 
 Desde a efetivação de 22/12/2026, `regras/producao.rules` é igual a `desenvolvimento.rules`: esta tabela vale também para a produção (kanbanvr.web.app), depois de publicada.
 
-Assinatura das regras: `0c2d9e9b7f86`
+Assinatura das regras: `8a77dee49f4a`
 
 ## Papéis
 
@@ -43,6 +43,7 @@ Travas que valem para todos, menos o dono do sistema:
 | **Itens, subitens, atividades e senha do banco** (dentro do projeto; a lista de itens é do projeto, trazida do sistema, e o "possui" pode ficar vazio) | Quem vê o projeto. | Quem edita o projeto. | Quem edita o projeto. | Quem edita o projeto. |
 | **Resumo por CNPJ** `resumosCnpj` | Quem entra. | Quem entra, sempre igual ao projeto. | Quem entra, sempre igual ao projeto. | Quem entra, se o projeto não existe mais. |
 | **Sistemas e padrões** `sistemas` (o padrão é uma lista de marcar; o sistema "Padrão", id `padrao`, é todo o cadastro de itens) | Quem entra. | Quem entra (inclusive "Virar sistema novo", no projeto); o Padrão só a supervisão, com o nome "Padrão". | Quem entra, com as marcas (desmarcar apaga a marca); o Padrão só com o nome "Padrão" e sem marcas. | O sistema: supervisão, menos o Padrão (ninguém). |
+| **Observação por sistema** `obsItens`, `obsSubitens` (texto de cada item e subitem naquele sistema; só existe com texto) | Quem entra. | Quem entra; no Padrão, ninguém. | Quem entra; no Padrão, ninguém. | Quem entra; no Padrão, ninguém. |
 | **Itens e subitens do catálogo** `catalogoItens` | Quem entra. | Quem entra. | Quem entra, inclusive a posição do item e dos subitens na lista. | Supervisão (item e subitem já gravado). |
 | **Catálogo pronto** `catalogoPronto` (o catálogo inteiro num documento, regravado ao salvar um item) | Quem entra. | Quem entra. | Quem entra. | Supervisão. |
 | **Tipos de projeto** `tiposProjeto` | Quem entra. | Supervisão. | Supervisão. | Supervisão. |

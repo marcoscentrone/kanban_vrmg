@@ -17,7 +17,7 @@ export const COLECOES = [
   "kanban_cards", "kanban_departamentos", "kanban_acessos", "kanban_auditoria",
   "kanban_transferencias", "cards_finalizados", "cards_cancelados",
   "levantamento", "projetos", "atividades", "itens", "subitens", "privado",
-  "tiposProjeto", "atividadesModelo", "sistemas", "padraoItens", "padraoSubitens",
+  "tiposProjeto", "atividadesModelo", "sistemas", "padraoItens", "padraoSubitens", "obsItens", "obsSubitens",
   "catalogoItens", "catalogoSubitens", "catalogoPronto", "auditoria", "resumosCnpj"
 ];
 

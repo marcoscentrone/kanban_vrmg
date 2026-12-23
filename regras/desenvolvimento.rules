@@ -1135,6 +1135,27 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['itemId'])
           && textoObrigatorio(request.resource.data, 'itemId', 100);
       }
+
+      // Observacao do item/subitem neste sistema (aprovado em 23/12/2026): so
+      // existe com texto. Quem e da MIGRACAO e admin; no Padrao, ninguem.
+      match /obsItens/{itemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev());
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['observacao'])
+          && textoObrigatorio(request.resource.data, 'observacao', 5000)
+          && request.resource.data.observacao.trim().size() > 0;
+      }
+
+      match /obsSubitens/{subitemId} {
+        allow read: if entraNoLevantamento(meuAcessoLev());
+        allow delete: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev());
+        allow create, update: if sistemaId != 'padrao' && entraNoLevantamento(meuAcessoLev())
+          && request.resource.data.keys().hasOnly(['itemId', 'observacao'])
+          && textoObrigatorio(request.resource.data, 'itemId', 100)
+          && textoObrigatorio(request.resource.data, 'observacao', 5000)
+          && request.resource.data.observacao.trim().size() > 0;
+      }
     }
 
     // Catalogo num documento so (regra R1, aprovada em 21/12/2026): as telas
