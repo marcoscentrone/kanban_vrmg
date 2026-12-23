@@ -3,11 +3,13 @@
 //   - nome ja existente (sem acento e sem caixa): aproveita o sistema e so
 //     acrescenta as marcas que faltam; rodar de novo nao faz nada;
 //   - o sistema Padrao nunca e tocado; os outros sistemas (Siad...) tambem nao.
-// Rodar: node efetivacao/criar-sistemas.mjs [--teste] [--gravar]
-//   sem --gravar: so mostra o que faria (nada grava);
-//   --teste: site de teste (colecoes teste_); sem ele: PRODUCAO.
+// Rodar: node efetivacao/criar-sistemas.mjs [--teste | --producao] [--gravar]
+//   sem --gravar: so mostra o que faria (nada grava); sem destino: site de teste;
+//   --teste: site de teste (colecoes teste_); --producao: PRODUCAO;
+//   --gravar exige dizer o destino e pede SIM antes de gravar.
 //   Gravar so com o OK do Marcos.
 import crypto from "node:crypto";
+import readline from "node:readline/promises";
 import { PROJETO, clienteDeLeitura, tokenDoCli, docDoRest, camposParaRest, ehPrincipal } from "./firestore-rest.mjs";
 
 export const NOMES_SISTEMAS = [
@@ -59,14 +61,23 @@ export function loteDeCriacao({ criar, marcar }, raizDocs = RAIZ_DOCS, teste = f
   ];
 }
 
+// Argumentos -> { gravar, teste } ou { erro }. Gravar exige o destino explicito.
+export function destinoDe(argv) {
+  const gravar = argv.includes("--gravar"), teste = argv.includes("--teste"), producao = argv.includes("--producao");
+  if (teste && producao) return { erro: "Use um só destino: --teste ou --producao." };
+  if (gravar && !teste && !producao) return { erro: "Para gravar, diga onde: --teste ou --producao." };
+  return { gravar, teste: !producao };
+}
+
 const novoIdFirestore = () => {
   const letras = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
   return Array.from(crypto.randomBytes(20), (b) => letras[b % letras.length]).join("");
 };
 
 async function principal() {
-  const gravar = process.argv.includes("--gravar");
-  const teste = process.argv.includes("--teste");
+  const destino = destinoDe(process.argv.slice(2));
+  if (destino.erro) { console.error(destino.erro); process.exit(1); }
+  const { gravar, teste } = destino;
   const token = tokenDoCli();
   const cli = clienteDeLeitura(token);
   const raiz = raizDe(teste);
@@ -96,7 +107,12 @@ async function principal() {
   console.log(`Sistemas já existentes (aproveitados): ${reaproveitados.map((x) => x.nome).join(", ") || "nenhum"}.`);
   console.log(`Sistemas a criar: ${plano.criar.length}${plano.criar.length ? " — " + plano.criar.map((s) => s.nome).join(", ") : ""}.`);
   console.log(`Marcas a gravar: ${plano.marcar.length}.`);
-  if (!gravar) { console.log("Modo de conferência: nada gravado (para gravar: --gravar)."); return; }
+  if (!gravar) { console.log(`Modo de conferência: nada gravado (para gravar: ${teste ? "--teste" : "--producao"} --gravar).`); return; }
+  if (!plano.criar.length && !plano.marcar.length) { console.log("Nada a gravar."); return; }
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+  const r = (await rl.question(`\nGravar no ${teste ? "SITE DE TESTE" : "PRODUÇÃO"}? Digite SIM para seguir: `)).trim();
+  rl.close();
+  if (r !== "SIM") { console.log("Parado a seu pedido. Nada foi gravado."); return; }
 
   const writes = loteDeCriacao(plano, RAIZ_DOCS, teste);
   for (let i = 0; i < writes.length; i += LOTE) {

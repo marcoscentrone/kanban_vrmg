@@ -71,3 +71,13 @@ test("loteDeCriacao: sistema novo so se nao existir; marca grava", () => {
   assert.equal(w[1].update.name, `projects/p/databases/(default)/documents/${R}/n1/padraoItens/i1`);
   assert.equal(w[1].currentDocument, undefined);
 });
+
+import { destinoDe } from "../../efetivacao/criar-sistemas.mjs";
+test("destinoDe: gravar exige dizer onde (--teste ou --producao), nunca os dois", () => {
+  assert.deepEqual(destinoDe([]), { gravar: false, teste: true });
+  assert.deepEqual(destinoDe(["--producao"]), { gravar: false, teste: false });
+  assert.deepEqual(destinoDe(["--teste", "--gravar"]), { gravar: true, teste: true });
+  assert.deepEqual(destinoDe(["--producao", "--gravar"]), { gravar: true, teste: false });
+  assert.match(destinoDe(["--gravar"]).erro, /--teste ou --producao/);
+  assert.match(destinoDe(["--teste", "--producao"]).erro, /um só/);
+});

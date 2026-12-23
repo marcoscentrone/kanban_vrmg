@@ -39,7 +39,7 @@ A produção não publica regras, índices e site juntos. A ordem
    As listas **(a)** e **(b)** de `ensaio.txt` têm de estar vazias; se não estiverem,
    **não efetivar**. As "recusas já aprovadas" não bloqueiam.
 4. `node efetivacao/converter-sistemas.mjs` — mostra o que a conversão vai mudar (só lê).
-   `node efetivacao/criar-sistemas.mjs` — mostra os 23 sistemas que vão ser criados (ou
+   `node efetivacao/criar-sistemas.mjs --producao` — mostra os 23 sistemas que vão ser criados (ou
    aproveitados, como o Linear) e quantas marcas (só lê).
 5. Pull Request do branch → `main` revisado e aprovado (ainda sem merge).
 
@@ -55,7 +55,7 @@ Horário: de pouco uso, combinado com o Marcos.
    3. publica os índices **sem apagar nenhum** (sem `--force`) e espera, consultando
       a cada 30 s, até todos ficarem prontos;
    4. converte o padrão dos sistemas (só mexe no que existe; rodar de novo não faz nada).
-   Depois do passo 2, com o OK do Marcos: `node efetivacao/criar-sistemas.mjs --gravar` —
+   Depois do passo 2, com o OK do Marcos: `node efetivacao/criar-sistemas.mjs --producao --gravar` (pede SIM) —
    cria os 23 sistemas com todo o cadastro marcado (cerca de 3.800 gravações; rodar
    de novo só completa o que faltar).
 3. Merge do Pull Request no GitHub.
