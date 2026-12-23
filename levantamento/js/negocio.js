@@ -149,19 +149,18 @@ export function nomeDeSistemaValido(nome, sistemas) {
   return "";
 }
 
-// Linha ja mexida: possui respondido, caixa marcada ou observacao.
-const mexido = (r) => !!r && (r.possui != null || !!r.migrado || !!r.validado || !!r.atualizado
+// Andamento de uma linha: caixa marcada ou observacao (o Possui ja vem Sim e nao conta).
+const andou = (r) => !!r && (!!r.migrado || !!r.validado || !!r.atualizado
   || !!(r.observacao && String(r.observacao).trim()));
 
-// "Tirar do projeto" so quando ninguem mexeu no item nem nos subitens dele.
-export function podeTirar(itemId, itens, subitens) {
-  if (mexido((itens || {})[itemId])) return false;
-  return !Object.values(subitens || {}).some((s) => s.itemId === itemId && mexido(s));
+// Excluir do projeto (x): o aviso diz se o item ou algum subitem dele ja tem andamento.
+export function temAndamento(itemId, itens, subitens) {
+  if (andou((itens || {})[itemId])) return true;
+  return Object.values(subitens || {}).some((s) => s.itemId === itemId && andou(s));
 }
 
-// Tirar um subitem so (incluido por engano): so se ninguem mexeu nele.
-export function podeTirarSubitem(sub) {
-  return !!sub && !mexido(sub);
+export function subTemAndamento(sub) {
+  return andou(sub);
 }
 
 function faltando(r, cobraAtualizado) {

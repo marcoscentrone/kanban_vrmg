@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   pendenciasFinalizacao, montarCard, emLotes,
-  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar
+  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, temAndamento
 } from "../../levantamento/js/negocio.js";
 import {
   SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO, SITUACOES_PROJETO
@@ -194,13 +194,14 @@ test("nomeDeSistemaValido", () => {
   assert.equal(nomeDeSistemaValido("SIAD", [{ nome: "ALTERDATA" }]), "");
 });
 
-test("podeTirar", () => {
-  assert.equal(podeTirar("i1", { i1: { possui: undefined, migrado: false, observacao: "" } }, { s1: { itemId: "i1", observacao: "" } }), true);
-  assert.equal(podeTirar("i1", { i1: { observacao: "" } }, { s1: { itemId: "i1", observacao: "anotado" } }), false);
-  assert.equal(podeTirar("i1", { i1: { possui: NAO } }, {}), false);
-  assert.equal(podeTirar("i1", { i1: { atualizado: true } }, {}), false);
-  assert.equal(podeTirar("i1", { i1: {} }, { s1: { itemId: "i1", validado: true } }), false);
-  assert.equal(podeTirar("i1", { i1: {} }, { s1: { itemId: "outro", possui: SIM } }), true);
+test("temAndamento: so migrado, validado, atualizado ou observacao contam (Possui nao)", () => {
+  assert.equal(temAndamento("i1", { i1: { possui: SIM, migrado: false, observacao: "" } }, { s1: { itemId: "i1", possui: NAO } }), false);
+  assert.equal(temAndamento("i1", { i1: { observacao: "" } }, { s1: { itemId: "i1", observacao: "anotado" } }), true);
+  assert.equal(temAndamento("i1", { i1: { observacao: "  " } }, {}), false);
+  assert.equal(temAndamento("i1", { i1: { atualizado: true } }, {}), true);
+  assert.equal(temAndamento("i1", { i1: {} }, { s1: { itemId: "i1", validado: true } }), true);
+  assert.equal(temAndamento("i1", { i1: {} }, { s1: { itemId: "outro", migrado: true } }), false);
+  assert.equal(temAndamento("i9", {}, {}), false);
 });
 
 const AGORA = { agora: true };
@@ -330,14 +331,13 @@ test("oferecerTrazer: projeto com sistema e sem linha ativa", () => {
   assert.equal(oferecerTrazer({ sistemaId: "", itens: {}, catalogo: cat }), false);
 });
 
-import { podeTirarSubitem } from "../../levantamento/js/negocio.js";
+import { subTemAndamento } from "../../levantamento/js/negocio.js";
 
-test("podeTirarSubitem: so sem nenhuma marcacao", () => {
-  assert.equal(podeTirarSubitem({ itemId: "i1", observacao: "" }), true);
-  assert.equal(podeTirarSubitem({ itemId: "i1", possui: SIM }), false);
-  assert.equal(podeTirarSubitem({ itemId: "i1", migrado: true }), false);
-  assert.equal(podeTirarSubitem({ itemId: "i1", observacao: " ok " }), false);
-  assert.equal(podeTirarSubitem(undefined), false);
+test("subTemAndamento: Possui nao conta", () => {
+  assert.equal(subTemAndamento({ itemId: "i1", possui: SIM }), false);
+  assert.equal(subTemAndamento({ itemId: "i1", migrado: true }), true);
+  assert.equal(subTemAndamento({ itemId: "i1", observacao: " ok " }), true);
+  assert.equal(subTemAndamento(undefined), false);
 });
 
 // ---- Sistema Padrao: todo o cadastro (23/12/2026) ----

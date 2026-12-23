@@ -28,7 +28,7 @@ import { executarOps } from "./executar.js";
 import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
-  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, podeTirar, podeTirarSubitem, oferecerTrazer,
+  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, temAndamento, subTemAndamento, oferecerTrazer,
   ehSistemaPadrao, padraoDoCatalogo, comoTrazer, quandoTrazer
 } from "./negocio.js";
 import {
@@ -220,8 +220,8 @@ function linhaDoItem(itemId) {
   const seta = subs.length || faltam.length
     ? `<button type="button" class="lev-seta" data-abrir="${escapeHtml(itemId)}" title="Subitens">${aberto ? "▾" : "▸"}</button>` : "";
   const pend = est.marcarPend && ativo && pendente(r, temAtualizado);
-  const tirar = editavel() && podeTirar(itemId, est.itens, est.subitens)
-    ? `<button class="btn-ghost btn-sm" type="button" data-tirar="${escapeHtml(itemId)}">Tirar do projeto</button>` : "";
+  const tirar = editavel()
+    ? `<button type="button" class="sub-remover" data-tirar="${escapeHtml(itemId)}" title="Excluir do projeto">&times;</button>` : "";
   const classes = [pend ? "pend" : "", ativo ? "" : "lev-inativo"].filter(Boolean).join(" ");
   let html = `<tr class="${classes}"><td>${seta}${escapeHtml(nomeItem(itemId))}${ativo ? "" : EXCLUIDO}</td>` +
     celulas(r, { id: itemId, temAtualizado, ativo }) + `<td class="acoes">${tirar}</td></tr>`;
@@ -232,8 +232,8 @@ function linhaDoItem(itemId) {
       const subAtivo = linhaAtiva(itemId, subId, est.catalogo);
       return `<tr class="lev-subitem${subAtivo ? "" : " lev-inativo"}"><td>${escapeHtml(nomeSub(itemId, subId))}${subAtivo ? "" : EXCLUIDO}</td>` +
         celulas(est.subitens[subId], { id: subId, sub: true, itemId, ativo: subAtivo }) +
-        `<td class="acoes">${editavel() && podeTirarSubitem(est.subitens[subId])
-          ? `<button type="button" class="sub-remover" data-tirar-sub="${escapeHtml(subId)}" title="Tirar do projeto">&times;</button>` : ""}</td></tr>`;
+        `<td class="acoes">${editavel()
+          ? `<button type="button" class="sub-remover" data-tirar-sub="${escapeHtml(subId)}" title="Excluir do projeto">&times;</button>` : ""}</td></tr>`;
     }).join("");
   }
   if (faltam.length) {
@@ -366,19 +366,18 @@ async function incluirItem(botao) {
 }
 
 async function tirarDoProjeto(itemId, botao) {
-  if (!confirm(`Tirar "${nomeItem(itemId)}" do projeto?`)) return;
   botao.disabled = true;
   try {
-    await itensParaDecidir(); // confere de novo: ninguem marcou nada nesse meio tempo
-    if (!podeTirar(itemId, est.itens, est.subitens)) {
-      alert("Este item já tem marcação e não pode sair do projeto.");
-      renderItens();
-      return;
-    }
+    await itensParaDecidir(); // le de novo: pega os subitens e marcacoes de agora
+    if (!est.itens[itemId]) { renderItens(); return; }
+    const nSubs = subsNaLista(itemId).length;
+    const msg = `Excluir "${nomeItem(itemId)}" do projeto${nSubs ? ` junto com ${nSubs === 1 ? "o subitem" : `os ${nSubs} subitens`}` : ""}?` +
+      (temAndamento(itemId, est.itens, est.subitens) ? "\n\nAtenção: já tem marcação ou observação, que será perdida." : "");
+    if (!confirm(msg)) return;
     const ops = opsTirarDoProjeto({ projetoId, itemId, subitemIds: subsNaLista(itemId) });
     for (const lote of emLotes(ops, 6)) await executarOps(db, lote);
   } catch (e) {
-    erroDaLista(e, "tirar o item do projeto");
+    erroDaLista(e, "excluir o item do projeto");
   } finally {
     botao.disabled = false;
   }
@@ -386,18 +385,18 @@ async function tirarDoProjeto(itemId, botao) {
 
 async function tirarSubitem(subId, botao) {
   const sub = est.subitens[subId];
-  if (!sub || !confirm(`Tirar "${nomeSub(sub.itemId, subId)}" do projeto?`)) return;
+  if (!sub) return;
   botao.disabled = true;
   try {
-    await itensParaDecidir(); // confere de novo: ninguem marcou nada nesse meio tempo
-    if (!podeTirarSubitem(est.subitens[subId])) {
-      alert("Este subitem já tem marcação e não pode sair do projeto.");
-      renderItens();
-      return;
-    }
+    await itensParaDecidir(); // le de novo: pega as marcacoes de agora
+    const agora = est.subitens[subId];
+    if (!agora) { renderItens(); return; }
+    const msg = `Excluir o subitem "${nomeSub(agora.itemId, subId)}" do projeto?` +
+      (subTemAndamento(agora) ? "\n\nAtenção: já tem marcação ou observação, que será perdida." : "");
+    if (!confirm(msg)) return;
     await executarOps(db, opsTirarSubitemDoProjeto({ projetoId, subitemId: subId }));
   } catch (e) {
-    erroDaLista(e, "tirar o subitem do projeto");
+    erroDaLista(e, "excluir o subitem do projeto");
   } finally {
     botao.disabled = false;
   }
