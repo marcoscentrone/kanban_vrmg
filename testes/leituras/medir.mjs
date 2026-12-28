@@ -41,7 +41,8 @@ const TELAS = [
   // Finalizar sem abrir a aba Itens: as pendencias dos itens tem de aparecer.
   ["Projeto, Finalizar sem abrir Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "#finalizarBtn", "ITEM 00: falta migrar, validar, atualizar"],
   ["Sistemas (supervisor)", "levantamento/sistemas.html", "sup"],
-  ["Itens e Subitens (supervisor)", "levantamento/itens.html", "sup"]
+  ["Itens e Subitens (supervisor)", "levantamento/itens.html", "sup"],
+  ["Checklist (comum)", "levantamento/checklist.html", "ana"]
 ];
 
 const dados = JSON.stringify(gerarDados());

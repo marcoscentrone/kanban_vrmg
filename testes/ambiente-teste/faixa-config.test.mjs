@@ -7,7 +7,7 @@ import { RAIZ, PAGINAS } from "./preload.mjs";
 import path from "node:path";
 
 const CONFIG = ["admin.html", "relatorio.html", "auditoria.html",
-  "levantamento/gestao.html", "levantamento/sistemas.html", "levantamento/itens.html"];
+  "levantamento/gestao.html", "levantamento/sistemas.html", "levantamento/itens.html", "levantamento/checklist.html"];
 const FAIXA = /<body[^>]*>\s*<div class="faixa-config">AMBIENTE DE CONFIGURAÇÃO<\/div>/;
 
 for (const pagina of PAGINAS) {

@@ -1,9 +1,11 @@
 // Levantamento: leituras no Firestore (SDK modular por CDN).
 // Os nomes das colecoes vem de modelo.js (prefixados no ambiente de teste).
 import {
-  doc, getDoc, getDocs, getDocsFromServer, collection, onSnapshot, query, where, getCountFromServer
+  doc, getDoc, getDocs, getDocsFromServer, collection, onSnapshot, query, where, getCountFromServer,
+  runTransaction, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, caminhoObsItem, DEPARTAMENTO } from "./modelo.js";
+import { RAIZ, colecao, caminhoProjeto, caminhoCatalogoItem, caminhoSenha, caminhoSistema, caminhoObsItem, caminhoChecklist, DEPARTAMENTO } from "./modelo.js";
+import { validarCadastro } from "./checklist-modelo.js";
 import { nomeDoEmail, ondeProcurarCard, juntarItens, padraoDosDocs, ordenarSistemas, obsDosDocs, OBS_VAZIA, ehSistemaPadrao } from "./negocio.js";
 import { CAMINHO_CATALOGO_PRONTO, ordenarCatalogo, catalogoComoMapa, lerComReserva } from "./catalogo.js";
 
@@ -224,4 +226,33 @@ export async function lerCatalogoItemPorItem(db) {
     };
   }));
   return ordenarCatalogo(lista);
+}
+
+/* ---- Checklist da migracao ---- */
+
+// Cadastro { etapas } ou null se ainda nao foi cadastrado.
+export async function lerChecklist(db) {
+  const snap = await getDoc(doc(db, caminhoChecklist()));
+  return snap.exists() ? { etapas: snap.data().etapas || [] } : null;
+}
+
+// Le o cadastro de novo dentro de uma transacao, aplica a mudanca e grava: assim
+// duas pessoas editando ao mesmo tempo nao apagam a mudanca uma da outra.
+// mudar(cadastro) devolve o cadastro novo. Devolve o que foi gravado.
+export async function gravarChecklist(db, mudar) {
+  const ref = doc(db, caminhoChecklist());
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const novo = mudar(snap.exists() ? { etapas: snap.data().etapas || [] } : { etapas: [] });
+    const erros = validarCadastro(novo);
+    if (erros.length) throw Object.assign(new Error(erros[0]), { code: "invalido" });
+    tx.set(ref, { etapas: novo.etapas, atualizadoEm: serverTimestamp() });
+    return { etapas: novo.etapas };
+  });
+}
+
+// Respostas ja gravadas do checklist de um projeto: { [tarefaId]: dados }.
+export async function lerRespostasChecklist(db, projetoId) {
+  const snap = await getDocs(collection(db, `${caminhoProjeto(projetoId)}/${colecao("checklist")}`));
+  return Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
 }
