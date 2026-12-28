@@ -832,7 +832,7 @@ function abrirAba(nome) {
 document.querySelectorAll(".lev-abas button").forEach((b) => b.addEventListener("click", () => abrirAba(b.dataset.aba)));
 $("editarBtn").addEventListener("click", abrirEditar);
 iniciarTransferencias(est);
-iniciarChecklist({ projetoId, editavel });
+iniciarChecklist({ projetoId, editavel, projeto: () => est.projeto });
 $("fecharEditar").addEventListener("click", fecharEditar);
 $("salvarEditar").addEventListener("click", salvarEditar);
 $("finalizarBtn").addEventListener("click", (ev) => fechar("finalizar", ev.currentTarget));

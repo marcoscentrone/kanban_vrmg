@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://www.gstatic.com; connect-src 'self' https://*.googleapis.com https://kanbanvr.firebaseapp.com https://apis.google.com https://www.gstatic.com; frame-src https://kanbanvr.firebaseapp.com https://accounts.google.com https://apis.google.com; base-uri 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://www.gstatic.com; connect-src 'self' http://127.0.0.1:47811 https://*.googleapis.com https://kanbanvr.firebaseapp.com https://apis.google.com https://www.gstatic.com; frame-src https://kanbanvr.firebaseapp.com https://accounts.google.com https://apis.google.com; base-uri 'none'; object-src 'none'">
 <title>Levantamento — Projeto</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -30,6 +30,7 @@
 <link rel="modulepreload" href="../js/transferencias-dados.js">
 <link rel="modulepreload" href="../js/transferencias.js">
 <link rel="modulepreload" href="../js/util.js">
+<link rel="modulepreload" href="js/agente.js">
 <link rel="modulepreload" href="js/catalogo.js">
 <link rel="modulepreload" href="js/checklist-modelo.js">
 <link rel="modulepreload" href="js/dados.js">
@@ -37,6 +38,7 @@
 <link rel="modulepreload" href="js/modelo.js">
 <link rel="modulepreload" href="js/negocio.js">
 <link rel="modulepreload" href="js/operacoes.js">
+<link rel="modulepreload" href="js/projeto-agente.js">
 <link rel="modulepreload" href="js/projeto-checklist.js">
 <link rel="modulepreload" href="js/projeto-transf.js">
 <link rel="modulepreload" href="js/resumo-dados.js">
@@ -176,6 +178,26 @@
       <div style="display:flex; gap:8px; margin-left:auto;">
         <button class="btn-ghost" type="button" id="fecharPassar">Cancelar</button>
         <button class="btn-primary" type="button" id="enviarPassar">Enviar pedido</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayAgente">
+  <div class="modal modal-largo lev-ag-modal" role="dialog" aria-modal="true" aria-labelledby="tituloAgente">
+    <h2 id="tituloAgente">Executar SQL</h2>
+    <p class="sub" id="agTarefa"></p>
+    <div class="field lev-ag-banco"><label for="agBanco">Banco (PostgreSQL deste computador)</label><select id="agBanco" disabled></select></div>
+    <p class="lev-ag-info" id="agInfo"></p>
+    <div class="modal-error" id="agErro"></div>
+    <div id="agResultado" class="lev-ag-resultado"></div>
+    <div class="modal-actions">
+      <span></span>
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-ghost" type="button" id="agFechar">Fechar</button>
+        <button class="btn-ghost" type="button" id="agManter" style="display:none;">Gravar ao lado</button>
+        <button class="btn-ghost" type="button" id="agSubstituir" style="display:none;">Substituir</button>
+        <button class="btn-primary" type="button" id="agRodar" disabled>Executar</button>
       </div>
     </div>
   </div>
