@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  URL_AGENTE, nomeDaPlanilha, chaveDoBanco, bancoInicial, destinoDaPlanilha, criarAgente
+  URL_AGENTE, nomeDaPlanilha, chaveDoBanco, bancoInicial, destinoDaPlanilha, criarAgente, conexaoDoBanco
 } from "../../levantamento/js/agente.js";
 
 test("endereco do agente", () => {
@@ -58,4 +58,22 @@ test("erro do agente vira Error com a mensagem e o codigo", async () => {
 test("agente desligado: mensagem para abrir o iniciar-agente", async () => {
   const ag = criarAgente(async () => { throw new TypeError("Failed to fetch"); });
   await assert.rejects(ag.status(), (e) => e.codigo === "desligado" && /iniciar-agente/.test(e.message) && /rede local/.test(e.message));
+});
+
+test("conexao com o banco: guarda por projeto e some se o navegador nao deixa guardar", () => {
+  const mapa = new Map();
+  const armazem = { getItem: (k) => (mapa.has(k) ? mapa.get(k) : null), setItem: (k, v) => mapa.set(k, String(v)), removeItem: (k) => mapa.delete(k) };
+  const a = conexaoDoBanco(armazem, "p1");
+  const b = conexaoDoBanco(armazem, "p2");
+  assert.equal(a.ler(), "");
+  a.gravar("teste");
+  assert.equal(a.ler(), "teste");
+  assert.equal(b.ler(), "", "outro projeto nao herda");
+  a.esquecer();
+  assert.equal(a.ler(), "");
+  const quebrado = { getItem() { throw new Error("x"); }, setItem() { throw new Error("x"); }, removeItem() { throw new Error("x"); } };
+  const c = conexaoDoBanco(quebrado, "p1");
+  c.gravar("teste");
+  assert.equal(c.ler(), "teste", "sem armazem, lembra so na memoria da pagina");
+  assert.equal(conexaoDoBanco(null, "p1").ler(), "");
 });

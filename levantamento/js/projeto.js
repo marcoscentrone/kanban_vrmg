@@ -18,6 +18,7 @@ import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.
 import { linkDoQuadro } from "../../js/filtros-url.js";
 import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
 import { iniciarChecklist, abrirChecklist, renderChecklist } from "./projeto-checklist.js";
+import { iniciarConexao } from "./projeto-agente.js";
 import {
   escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema, lerPadraoSubitensDoItem, lerObsDoSistema, lerObsDoItem,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
@@ -113,6 +114,7 @@ function renderCabecalho() {
 
   const pode = editavel();
   $("editarBtn").style.display = pode ? "" : "none";
+  $("conectarBancoBtn").style.display = pode ? "" : "none";
   $("finalizarBtn").style.display = p.situacao === SIT_LIBERADO ? "" : "none";
   $("cancelarBtn").style.display = p.situacao === SIT_LIBERADO ? "" : "none";
 }
@@ -833,6 +835,7 @@ document.querySelectorAll(".lev-abas button").forEach((b) => b.addEventListener(
 $("editarBtn").addEventListener("click", abrirEditar);
 iniciarTransferencias(est);
 iniciarChecklist({ projetoId, editavel, projeto: () => est.projeto });
+iniciarConexao(projetoId);
 $("fecharEditar").addEventListener("click", fecharEditar);
 $("salvarEditar").addEventListener("click", salvarEditar);
 $("finalizarBtn").addEventListener("click", (ev) => fechar("finalizar", ev.currentTarget));

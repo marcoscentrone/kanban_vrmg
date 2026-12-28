@@ -1,40 +1,64 @@
 /* ==========================================================================
-   projeto-agente.js - Janela "Executar SQL" / "Exportar planilha" da aba Checklist
+   projeto-agente.js - "Conectar ao banco" e "Executar SQL" / "Exportar planilha"
    --------------------------------------------------------------------------
-   Fala com o agente local (agente.js). Antes de rodar, mostra os bancos do
-   PostgreSQL deste computador, ja no ultimo escolhido neste projeto ou no do
-   vrimplantacao.properties. O resultado nao vai para o Firebase.
+   Fala com o agente local (agente.js). O botao "Conectar ao banco" (antes do
+   Editar) escolhe, entre os bancos do PostgreSQL deste computador, o banco
+   deste projeto nesta aba. Depois, Executar SQL e Exportar planilha rodam
+   direto nele. Fechar a aba desconecta. O resultado nao vai para o Firebase.
    ========================================================================== */
 
-import { criarAgente, chaveDoBanco, bancoInicial, nomeDaPlanilha, destinoDaPlanilha } from "./agente.js";
+import { criarAgente, conexaoDoBanco, bancoInicial, nomeDaPlanilha, destinoDaPlanilha } from "./agente.js";
 import { $, escapeHtml } from "../../js/util.js";
 
 const agente = criarAgente();
-const ag = { linha: null, acao: "", projetoId: "", pasta: "", vez: 0 };
+// modo: "conectar" (escolhe o banco) ou "rodar" (executa/exporta no banco conectado)
+const ag = { modo: "", linha: null, acao: "", pasta: "", depois: null, vez: 0 };
+let conexao = conexaoDoBanco(null, "");
 
-const lerSalvo = (projetoId) => { try { return localStorage.getItem(chaveDoBanco(projetoId)); } catch { return null; } };
-const salvar = (projetoId, banco) => { try { localStorage.setItem(chaveDoBanco(projetoId), banco); } catch { /* sem localStorage */ } };
+let armazem = null;
+try { armazem = window.sessionStorage; } catch { /* navegador sem sessionStorage */ }
+
+/** Liga o botao "Conectar ao banco" do projeto. */
+export function iniciarConexao(projetoId) {
+  conexao = conexaoDoBanco(armazem, projetoId);
+  $("conectarBancoBtn").addEventListener("click", () => abrirConexao(null));
+  atualizarBotao();
+}
+
+function atualizarBotao() {
+  const banco = conexao.ler();
+  const b = $("conectarBancoBtn");
+  b.textContent = banco ? `Banco: ${banco}` : "Conectar ao banco";
+  b.title = banco ? "Conectado a este banco nesta aba. Clique para trocar." : "Escolha o banco do PostgreSQL deste computador.";
+}
 
 function mostrarErro(texto) { $("agErro").textContent = texto || ""; }
 function botoesExiste(mostrar) {
   $("agManter").style.display = mostrar ? "" : "none";
   $("agSubstituir").style.display = mostrar ? "" : "none";
 }
-
-export function abrirAgente({ linha, acao, projetoId, pasta }) {
-  const vez = ++ag.vez;
-  Object.assign(ag, { linha, acao, projetoId, pasta: (pasta || "").trim() });
-  const exportar = acao === "exportar";
-  $("tituloAgente").textContent = exportar ? "Exportar planilha" : "Executar SQL";
-  $("agTarefa").textContent = linha.descricao;
-  $("agRodar").textContent = exportar ? "Exportar" : "Executar";
-  $("agRodar").disabled = true;
-  $("agBanco").disabled = true;
-  $("agBanco").innerHTML = "";
+function limpar() {
   $("agResultado").innerHTML = "";
-  $("agInfo").textContent = "Conectando ao agente…";
+  $("agInfo").innerHTML = "";
   mostrarErro("");
   botoesExiste(false);
+}
+
+/* ---------------- Conectar ---------------- */
+
+// depois: a acao (executar/exportar) que pediu a conexao, para seguir assim que conectar.
+function abrirConexao(depois) {
+  const vez = ++ag.vez;
+  Object.assign(ag, { modo: "conectar", depois });
+  $("tituloAgente").textContent = "Conectar ao banco";
+  $("agTarefa").textContent = depois ? `Para: ${depois.linha.descricao}` : "";
+  $("agCampoBanco").style.display = "";
+  $("agBanco").disabled = true;
+  $("agBanco").innerHTML = "";
+  $("agRodar").textContent = "Conectar";
+  $("agRodar").disabled = true;
+  limpar();
+  $("agInfo").textContent = "Conectando ao agente…";
   $("overlayAgente").classList.add("show");
   carregarBancos(vez);
 }
@@ -45,16 +69,9 @@ async function carregarBancos(vez) {
     if (vez !== ag.vez) return;
     const bancos = r.bancos || [];
     $("agBanco").innerHTML = bancos.map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}${b === r.padrao ? " (do vrimplantacao.properties)" : ""}</option>`).join("");
-    $("agBanco").value = bancoInicial({ salvo: lerSalvo(ag.projetoId), padrao: r.padrao, bancos });
+    $("agBanco").value = bancoInicial({ salvo: conexao.ler(), padrao: r.padrao, bancos });
     $("agBanco").disabled = false;
-    if (ag.acao === "exportar" && !ag.pasta) {
-      $("agInfo").textContent = "";
-      mostrarErro("Preencha a Pasta do projeto em Editar para exportar a planilha.");
-      return;
-    }
-    $("agInfo").textContent = ag.acao === "exportar"
-      ? `Grava em: ${destinoDaPlanilha(ag.pasta, nomeDaPlanilha(ag.linha))}`
-      : "Confira o banco antes de executar. O agente só lê (SELECT).";
+    $("agInfo").textContent = "Os SQL deste projeto vão rodar neste banco até você fechar esta aba ou trocar. O agente só lê (SELECT).";
     $("agRodar").disabled = !bancos.length;
     if (!bancos.length) mostrarErro("O agente não encontrou bancos neste PostgreSQL.");
   } catch (e) {
@@ -62,6 +79,45 @@ async function carregarBancos(vez) {
     $("agInfo").textContent = "";
     mostrarErro(e.message);
   }
+}
+
+function conectar() {
+  const banco = $("agBanco").value;
+  if (!banco) return;
+  conexao.gravar(banco);
+  atualizarBotao();
+  const depois = ag.depois;
+  if (depois) abrirAgente(depois);
+  else fechar();
+}
+
+/* ---------------- Executar / Exportar ---------------- */
+
+export function abrirAgente(pedido) {
+  if (!conexao.ler()) { abrirConexao(pedido); return; }
+  const { linha, acao, pasta } = pedido;
+  ++ag.vez;
+  Object.assign(ag, { modo: "rodar", linha, acao, pasta: (pasta || "").trim(), depois: null });
+  const exportar = acao === "exportar";
+  $("tituloAgente").textContent = exportar ? "Exportar planilha" : "Executar SQL";
+  $("agTarefa").textContent = linha.descricao;
+  $("agCampoBanco").style.display = "none";
+  $("agRodar").textContent = exportar ? "Exportar de novo" : "Executar de novo";
+  $("agRodar").disabled = true;
+  limpar();
+  $("overlayAgente").classList.add("show");
+  if (exportar && !ag.pasta) {
+    infoBanco("");
+    mostrarErro("Preencha a Pasta do projeto em Editar para exportar a planilha.");
+    return;
+  }
+  infoBanco(exportar ? `Grava em: ${destinoDaPlanilha(ag.pasta, nomeDaPlanilha(linha))}` : "");
+  rodar();
+}
+
+function infoBanco(extra) {
+  $("agInfo").innerHTML = `Banco: <b>${escapeHtml(conexao.ler())}</b> (para trocar, use "Conectar ao banco")`
+    + (extra ? `<br>${escapeHtml(extra)}` : "");
 }
 
 const celula = (v) => (v == null ? '<td class="lev-ag-nulo">null</td>' : `<td>${escapeHtml(v)}</td>`);
@@ -80,13 +136,11 @@ function tabela(r) {
 
 async function rodar(seExistir) {
   const vez = ag.vez;
-  const banco = $("agBanco").value;
+  const banco = conexao.ler();
   if (!banco) return;
-  salvar(ag.projetoId, banco);
   mostrarErro("");
   botoesExiste(false);
   $("agRodar").disabled = true;
-  $("agBanco").disabled = true;
   $("agResultado").innerHTML = `<p class="lev-ag-info">${ag.acao === "exportar" ? "Exportando" : "Executando"} no banco <b>${escapeHtml(banco)}</b>…</p>`;
   try {
     if (ag.acao === "exportar") {
@@ -101,13 +155,16 @@ async function rodar(seExistir) {
   } catch (e) {
     if (vez !== ag.vez) return;
     $("agResultado").innerHTML = "";
+    if (e.codigo === "bancoNaoExiste") {
+      conexao.esquecer();
+      atualizarBotao();
+      mostrarErro(`${e.message} Clique em "Conectar ao banco" e escolha outro.`);
+      return;
+    }
     mostrarErro(e.message);
     if (e.codigo === "existe") botoesExiste(true);
   } finally {
-    if (vez === ag.vez) {
-      $("agRodar").disabled = false;
-      $("agBanco").disabled = false;
-    }
+    if (vez === ag.vez) $("agRodar").disabled = !conexao.ler();
   }
 }
 
@@ -116,7 +173,7 @@ function fechar() {
   $("overlayAgente").classList.remove("show");
 }
 
-$("agRodar").addEventListener("click", () => rodar());
+$("agRodar").addEventListener("click", () => (ag.modo === "conectar" ? conectar() : rodar()));
 $("agSubstituir").addEventListener("click", () => rodar("substituir"));
 $("agManter").addEventListener("click", () => rodar("manter"));
 $("agFechar").addEventListener("click", fechar);

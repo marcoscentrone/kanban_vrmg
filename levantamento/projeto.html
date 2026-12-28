@@ -79,6 +79,7 @@
         <div class="sub" id="pSub"></div>
       </div>
       <div class="lev-acoes">
+        <button class="btn-ghost btn-sm" type="button" id="conectarBancoBtn" style="display:none;">Conectar ao banco</button>
         <button class="btn-ghost btn-sm" type="button" id="editarBtn">Editar</button>
         <button class="btn-ghost btn-sm" type="button" id="passarBtn" style="display:none;">Passar para…</button>
         <button class="btn-primary btn-sm" type="button" id="finalizarBtn">Finalizar</button>
@@ -187,7 +188,7 @@
   <div class="modal modal-largo lev-ag-modal" role="dialog" aria-modal="true" aria-labelledby="tituloAgente">
     <h2 id="tituloAgente">Executar SQL</h2>
     <p class="sub" id="agTarefa"></p>
-    <div class="field lev-ag-banco"><label for="agBanco">Banco (PostgreSQL deste computador)</label><select id="agBanco" disabled></select></div>
+    <div class="field lev-ag-banco" id="agCampoBanco"><label for="agBanco">Banco (PostgreSQL deste computador)</label><select id="agBanco" disabled></select></div>
     <p class="lev-ag-info" id="agInfo"></p>
     <div class="modal-error" id="agErro"></div>
     <div id="agResultado" class="lev-ag-resultado"></div>

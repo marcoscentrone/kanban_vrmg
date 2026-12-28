@@ -12,6 +12,27 @@ export const nomeDaPlanilha = (linha) => (linha.nomeRelatorio || "").trim() || l
 // Banco escolhido, guardado no navegador por projeto: os nomes mudam de um computador para outro.
 export const chaveDoBanco = (projetoId) => `lev-agente-banco:${projetoId}`;
 
+// Banco conectado neste projeto. Vai no sessionStorage: vale para esta aba (trocar de aba
+// ou recarregar mantem), e fechar a aba desconecta. Sem armazem, lembra so enquanto a pagina vive.
+export function conexaoDoBanco(armazem, projetoId) {
+  const chave = chaveDoBanco(projetoId);
+  let memoria = "";
+  return {
+    ler() {
+      try { const v = armazem && armazem.getItem(chave); if (v != null) return v; } catch { /* sem armazem */ }
+      return memoria;
+    },
+    gravar(banco) {
+      memoria = banco || "";
+      try { if (armazem) armazem.setItem(chave, memoria); } catch { /* sem armazem */ }
+    },
+    esquecer() {
+      memoria = "";
+      try { if (armazem) armazem.removeItem(chave); } catch { /* sem armazem */ }
+    }
+  };
+}
+
 export function bancoInicial({ salvo, padrao, bancos }) {
   if (salvo && bancos.includes(salvo)) return salvo;
   if (padrao && bancos.includes(padrao)) return padrao;
