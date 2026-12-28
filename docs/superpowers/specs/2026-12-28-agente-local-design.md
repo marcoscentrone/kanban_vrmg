@@ -19,6 +19,8 @@ e devolve o resultado para o site.
   campo **Pasta do projeto**.
 - Executa e exporta: quem pode editar o projeto.
 - O SQL do cadastro continua editável por quem é da MIGRACAO (sem mudança).
+- Escolher o banco: a janela de executar e exportar mostra os bancos do PostgreSQL
+  local, já com o do `.properties` marcado; dá para trocar.
 
 ## Como (decisões)
 
@@ -38,9 +40,12 @@ e devolve o resultado para o site.
   `default_transaction_read_only=on`), tempo máximo 2 min (exportar: 10 min) e termina
   em ROLLBACK.
 - Pedidos:
-  - `GET /status` → `{ versao, banco, host, porta }` (o site mostra "Banco: nome" antes de executar).
-  - `POST /executar { sql }` → `{ banco, colunas, linhas (até 1000), limitado, tempoMs }`.
-  - `POST /exportar { sql, pasta, nome, seExistir }` → grava `pasta/PLANILHAS/ENVIAR/nome.csv`
+  - `GET /status` → `{ versao, banco, host, porta }` (`banco` = `database.nome` do `.properties`).
+  - `GET /bancos` → `{ padrao, bancos: [nomes] }`: os bancos do servidor local
+    (`SELECT datname FROM pg_database WHERE NOT datistemplate AND datallowconn`), ligando
+    com o usuário e a senha do `.properties`.
+  - `POST /executar { banco, sql }` → `{ banco, colunas, linhas (até 1000), limitado, tempoMs }`.
+  - `POST /exportar { banco, sql, pasta, nome, seExistir }` → grava `pasta/PLANILHAS/ENVIAR/nome.csv`
     (UTF-8 com BOM, `;`, todas as linhas); `pasta` precisa existir; cria `PLANILHAS/ENVIAR`;
     nome limpo como arquivo do Windows; já existe e sem `seExistir`: responde "existe";
     `substituir` troca, `manter` grava "nome (2).csv".
@@ -51,7 +56,10 @@ e devolve o resultado para o site.
 
 - Aba Checklist: tarefa com SQL ganha **Executar SQL** e **Exportar planilha** (com
   "Copiar SQL" e "Copiar mensagem"), para quem pode editar o projeto (projeto aberto).
-- Executar: mostra "Banco: nome" e o resultado numa janela (até 1000 linhas).
+- Executar e exportar: a janela tem a caixa **Banco** (lista do agente, já no banco do
+  `.properties`) e o resultado (até 1000 linhas). O agente recusa banco fora da lista.
+- O banco escolhido fica guardado no navegador, por projeto, neste computador
+  (`localStorage`): os nomes mudam de uma máquina para outra. Nada vai para o Firebase.
 - Exportar: usa a Pasta do projeto; sem pasta, avisa para preencher em Editar.
 - Agente desligado: aviso "Abra o agente (iniciar-agente.bat)".
 - Nome da planilha = nome do relatório, ou a descrição da tarefa.
