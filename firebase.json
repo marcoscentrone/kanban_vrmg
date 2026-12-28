@@ -36,6 +36,7 @@
         "**/*-debug.log",
         "ambiente-teste/**",
         "regras/**",
+        "agente/**",
         ".firebaserc"
       ],
       "headers": [

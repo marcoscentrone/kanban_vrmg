@@ -1,0 +1,4 @@
+# Gerados por construir.ps1
+lib/
+build/
+dist/
