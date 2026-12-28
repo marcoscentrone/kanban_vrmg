@@ -17,8 +17,11 @@ import { colunasDe, idColunaFinal } from "../../js/colunas.js";
 import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.js";
 import { linkDoQuadro } from "../../js/filtros-url.js";
 import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
-import { iniciarChecklist, abrirChecklist, renderChecklist } from "./projeto-checklist.js";
+import { iniciarChecklist, abrirChecklist, renderChecklist, blocosParaPlanilha } from "./projeto-checklist.js";
 import { iniciarConexao } from "./projeto-agente.js";
+import { abasDoProjeto, nomeDoArquivo } from "./projeto-planilha.js";
+import { montarXlsx } from "./xlsx.js";
+import { escolherDestino, gravarNoDestino } from "./salvar-arquivo.js";
 import {
   escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema, lerPadraoSubitensDoItem, lerObsDoSistema, lerObsDoItem,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
@@ -113,16 +116,17 @@ function renderCabecalho() {
   ].filter(Boolean).join(" · ");
 
   const pode = editavel();
+  $("excelBtn").style.display = "";
   $("editarBtn").style.display = pode ? "" : "none";
   $("conectarBancoBtn").style.display = pode ? "" : "none";
   $("finalizarBtn").style.display = p.situacao === SIT_LIBERADO ? "" : "none";
   $("cancelarBtn").style.display = p.situacao === SIT_LIBERADO ? "" : "none";
 }
 
-function renderDados() {
+function camposDados() {
   const p = est.projeto;
   const sistema = (est.sistemas.find((s) => s.id === p.sistemaId) || {}).nome || "—";
-  const campos = [
+  return [
     ["Data de início", dataBr(p.dataInicio)],
     ["Data prevista", dataBr(p.dataPrevista)],
     ["Sistema atual", sistema],
@@ -141,8 +145,64 @@ function renderDados() {
     ["Pasta do projeto", p.pastaProjeto || "—"],
     ["Observações", p.observacao || "—"]
   ];
-  $("pDados").innerHTML = campos.map(([rotulo, valor]) =>
+}
+
+function renderDados() {
+  $("pDados").innerHTML = camposDados().map(([rotulo, valor]) =>
     `<div><span>${escapeHtml(rotulo)}</span><b>${escapeHtml(valor)}</b></div>`).join("");
+}
+
+/* ---------------- Salvar em Excel ---------------- */
+
+// A senha do banco nunca vai para o arquivo.
+function dadosParaPlanilha() {
+  const p = est.projeto;
+  return [
+    ["Razão social", p.razaoSocial || ""],
+    ["CNPJ", formatarCnpj(p.cnpj)],
+    ["Responsável", p.responsavelNome || p.responsavelEmail || "—"],
+    ["Situação", textoSituacao()],
+    ...camposDados().filter(([rotulo]) => rotulo !== "Senha do banco")
+  ];
+}
+
+function itensParaPlanilha() {
+  return emOrdem(Object.keys(est.itens), Object.keys(est.catalogo), nomeItem).map((itemId) => {
+    const r = est.itens[itemId];
+    const cat = est.catalogo[itemId];
+    const subs = emOrdem(subsNaLista(itemId), Object.keys((cat || {}).subitens || {}), (s) => nomeSub(itemId, s));
+    return {
+      item: nomeItem(itemId), possui: r.possui ?? null, migrado: r.migrado, validado: r.validado,
+      atualizado: r.atualizado, temAtualizado: cat ? cat.temAtualizado !== false : r.temAtualizado !== false,
+      observacao: r.observacao, inativo: !linhaAtiva(itemId, null, est.catalogo),
+      subitens: subs.map((subId) => ({
+        subitem: nomeSub(itemId, subId), ...est.subitens[subId],
+        inativo: !linhaAtiva(itemId, subId, est.catalogo)
+      }))
+    };
+  });
+}
+
+async function salvarEmExcel() {
+  const botao = $("excelBtn");
+  const nome = nomeDoArquivo(est.projeto.razaoSocial);
+  const destino = await escolherDestino(nome); // primeiro: o navegador so pergunta logo no clique
+  if (!destino) return;
+  botao.disabled = true;
+  botao.textContent = "Salvando…";
+  try {
+    const checklist = await blocosParaPlanilha();
+    const bytes = montarXlsx(abasDoProjeto({ dados: dadosParaPlanilha(), itens: itensParaPlanilha(), checklist }));
+    await gravarNoDestino(destino, bytes, nome);
+    botao.textContent = "Salvo ✓";
+    setTimeout(() => { botao.textContent = "Salvar em Excel"; }, 2500);
+  } catch (e) {
+    console.error("[levantamento] excel:", e);
+    botao.textContent = "Salvar em Excel";
+    alert(`Não consegui salvar a planilha: ${e.message || e}`);
+  } finally {
+    botao.disabled = false;
+  }
 }
 
 /* ---------------- Aba Atividades ---------------- */
@@ -833,6 +893,7 @@ function abrirAba(nome) {
 
 document.querySelectorAll(".lev-abas button").forEach((b) => b.addEventListener("click", () => abrirAba(b.dataset.aba)));
 $("editarBtn").addEventListener("click", abrirEditar);
+$("excelBtn").addEventListener("click", salvarEmExcel);
 iniciarTransferencias(est);
 iniciarChecklist({ projetoId, editavel, projeto: () => est.projeto });
 iniciarConexao(projetoId);

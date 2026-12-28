@@ -28,6 +28,15 @@ export function iniciarChecklist({ projetoId, editavel, projeto }) {
   $("abaChecklist").addEventListener("focusout", () => setTimeout(() => { if (ck.adiado) renderChecklist(); }, 0));
 }
 
+// Para o "Salvar em Excel": blocos da aba (le o cadastro se a aba ainda nao abriu),
+// ou null se nao ha checklist cadastrado nem respondido.
+export async function blocosParaPlanilha() {
+  await abrirChecklist();
+  if (ck.falhou) throw new Error("não foi possível ler o checklist");
+  if (!ck.cad && !Object.keys(ck.respostas).length) return null;
+  return linhasDoChecklist(ck.cad, ck.respostas);
+}
+
 // Primeira abertura da aba: 1 leitura do cadastro + as tarefas ja mexidas.
 export function abrirChecklist() {
   if (!ck.pronto) {

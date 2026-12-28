@@ -40,9 +40,12 @@
 <link rel="modulepreload" href="js/operacoes.js">
 <link rel="modulepreload" href="js/projeto-agente.js">
 <link rel="modulepreload" href="js/projeto-checklist.js">
+<link rel="modulepreload" href="js/projeto-planilha.js">
 <link rel="modulepreload" href="js/projeto-transf.js">
 <link rel="modulepreload" href="js/resumo-dados.js">
 <link rel="modulepreload" href="js/resumo.js">
+<link rel="modulepreload" href="js/salvar-arquivo.js">
+<link rel="modulepreload" href="js/xlsx.js">
 <!-- /modulepreload -->
 </head>
 <body>
@@ -79,6 +82,7 @@
         <div class="sub" id="pSub"></div>
       </div>
       <div class="lev-acoes">
+        <button class="btn-ghost btn-sm" type="button" id="excelBtn" style="display:none;" title="Dados, itens do sistema e checklist num arquivo .xlsx">Salvar em Excel</button>
         <button class="btn-ghost btn-sm" type="button" id="conectarBancoBtn" style="display:none;">Conectar ao banco</button>
         <button class="btn-ghost btn-sm" type="button" id="editarBtn">Editar</button>
         <button class="btn-ghost btn-sm" type="button" id="passarBtn" style="display:none;">Passar para…</button>
