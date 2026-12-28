@@ -10,7 +10,8 @@
 import readline from "node:readline/promises";
 import { PROJETO, clienteDeLeitura, tokenDoCli, docDoRest, camposParaRest, ehPrincipal } from "./firestore-rest.mjs";
 import { destinoDe, raizDe } from "./criar-sistemas.mjs";
-import { CHECKLIST_INICIAL, validarCadastro } from "../levantamento/js/checklist-modelo.js";
+import { validarCadastro } from "../levantamento/js/checklist-modelo.js";
+import { CHECKLIST_INICIAL } from "../levantamento/js/checklist-padrao.js";
 
 const RAIZ_DOCS = `projects/${PROJETO}/databases/(default)/documents`;
 const col = (teste, nome) => (teste ? "teste_" : "") + nome;

@@ -1,8 +1,9 @@
 // Checklist da migracao (levantamento/js/checklist-modelo.js).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { CHECKLIST_INICIAL } from "../../levantamento/js/checklist-padrao.js";
 import {
-  CHECKLIST_INICIAL, validarCadastro, comEtapa, renomearEtapa, semEtapa, comTarefa, renomearTarefa,
+  validarCadastro, comEtapa, renomearEtapa, semEtapa, comTarefa, renomearTarefa, detalharTarefa,
   semTarefa, moverEtapa, moverTarefa, linhasDoChecklist, respostaNova, hojeISO, digitandoEm
 } from "../../levantamento/js/checklist-modelo.js";
 import { caminhoChecklist, caminhoChecklistProjeto } from "../../levantamento/js/modelo.js";
@@ -35,6 +36,40 @@ test("checklist inicial: 5 etapas e as 53 atividades do Ruan, na ordem dele, val
   assert.equal(e[0].tarefas[0].id, "a01");
   assert.equal(e[4].tarefas[1].id, "a53");
   assert.deepEqual(validarCadastro(CHECKLIST_INICIAL), []);
+});
+
+test("checklist inicial traz o SQL, a mensagem e o relatorio do Ruan", () => {
+  const todas = CHECKLIST_INICIAL.etapas.flatMap((e) => e.tarefas);
+  assert.equal(todas.filter((t) => t.sql).length, 29);
+  assert.equal(todas.filter((t) => t.mensagem).length, 6);
+  const total = todas.find((t) => t.id === "a01");
+  assert.equal(total.sql, "SELECT COUNT(*) FROM produto");
+  assert.ok(!("mensagem" in total) && !("nomeRelatorio" in total));
+  const ean = todas.find((t) => t.descricao === "VERIFICAR [EANS DUPLICADOS]");
+  assert.equal(ean.nomeRelatorio, "Produtos diferentes com o mesmo EAN");
+  assert.match(ean.mensagem, /^Segue a planilha de Produtos com EANs Duplicados/);
+  assert.match(ean.sql, /^SELECT/);
+  const semSql = todas.find((t) => t.descricao === "ENVIAR ACEITE DE MIGRACAO (MVR004)");
+  assert.deepEqual(Object.keys(semSql).sort(), ["descricao", "id"]);
+});
+
+test("validarCadastro: limites de SQL, mensagem e relatorio", () => {
+  const com = (campos) => { const c = cad(); Object.assign(c.etapas[0].tarefas[0], campos); return c; };
+  assert.deepEqual(validarCadastro(com({ sql: "x".repeat(20000), mensagem: "x".repeat(5000), nomeRelatorio: "x".repeat(100) })), []);
+  assert.ok(validarCadastro(com({ sql: "x".repeat(20001) })).length);
+  assert.ok(validarCadastro(com({ mensagem: "x".repeat(5001) })).length);
+  assert.ok(validarCadastro(com({ nomeRelatorio: "x".repeat(101) })).length);
+  assert.ok(validarCadastro(com({ sql: 5 })).length);
+});
+
+test("detalharTarefa grava SQL, mensagem e relatorio; vazio tira o campo", () => {
+  const a = cad();
+  const b = detalharTarefa(a, "e1", "t2", { sql: "  SELECT 1  ", mensagem: "Oi", nomeRelatorio: " Rel " });
+  assert.deepEqual(b.etapas[0].tarefas[1], { id: "t2", descricao: "B", sql: "SELECT 1", mensagem: "Oi", nomeRelatorio: "Rel" });
+  const c = detalharTarefa(b, "e1", "t2", { sql: "", mensagem: "  ", nomeRelatorio: "" });
+  assert.deepEqual(c.etapas[0].tarefas[1], { id: "t2", descricao: "B" });
+  assert.equal(renomearTarefa(b, "e1", "t2", "BB").etapas[0].tarefas[1].sql, "SELECT 1");
+  assert.deepEqual(a, cad());
 });
 
 test("validarCadastro recusa nome vazio, longo e id repetido", () => {
@@ -71,7 +106,7 @@ test("moverTarefa so dentro da etapa", () => {
 test("linhas sem respostas: tudo NAO", () => {
   const blocos = linhasDoChecklist(cad(), {});
   assert.deepEqual(blocos.map((b) => b.nome), ["Etapa 1", "Etapa 2"]);
-  assert.deepEqual(blocos[0].linhas[0], { tarefaId: "t1", descricao: "A", feito: false, data: "", observacao: "", inativa: false });
+  assert.deepEqual(blocos[0].linhas[0], { tarefaId: "t1", descricao: "A", feito: false, data: "", observacao: "", inativa: false, sql: "", mensagem: "", nomeRelatorio: "" });
 });
 
 test("linhas: resposta usada e tarefa que saiu do cadastro fica inativa", () => {
@@ -81,11 +116,19 @@ test("linhas: resposta usada e tarefa que saiu do cadastro fica inativa", () => 
     ty: { etapa: "Etapa sumida", descricao: "Outra", feito: false, data: "", observacao: "obs" }
   };
   const blocos = linhasDoChecklist(cad(), respostas);
-  assert.deepEqual(blocos[0].linhas[1], { tarefaId: "t2", descricao: "B", feito: true, data: "2026-12-28", observacao: "ok", inativa: false });
-  assert.deepEqual(blocos[0].linhas.at(-1), { tarefaId: "tx", descricao: "Velha", feito: true, data: "2026-12-01", observacao: "", inativa: true });
+  assert.deepEqual(blocos[0].linhas[1], { tarefaId: "t2", descricao: "B", feito: true, data: "2026-12-28", observacao: "ok", inativa: false, sql: "", mensagem: "", nomeRelatorio: "" });
+  assert.deepEqual(blocos[0].linhas.at(-1), { tarefaId: "tx", descricao: "Velha", feito: true, data: "2026-12-01", observacao: "", inativa: true, sql: "", mensagem: "", nomeRelatorio: "" });
   assert.equal(blocos.length, 3);
   assert.equal(blocos[2].nome, "Etapa sumida");
-  assert.deepEqual(blocos[2].linhas, [{ tarefaId: "ty", descricao: "Outra", feito: false, data: "", observacao: "obs", inativa: true }]);
+  assert.deepEqual(blocos[2].linhas, [{ tarefaId: "ty", descricao: "Outra", feito: false, data: "", observacao: "obs", inativa: true, sql: "", mensagem: "", nomeRelatorio: "" }]);
+});
+
+test("linhas levam o SQL, a mensagem e o relatorio da tarefa do cadastro", () => {
+  const c = detalharTarefa(cad(), "e1", "t1", { sql: "SELECT 1", mensagem: "Oi", nomeRelatorio: "Rel" });
+  const l = linhasDoChecklist(c, {})[0].linhas[0];
+  assert.equal(l.sql, "SELECT 1");
+  assert.equal(l.mensagem, "Oi");
+  assert.equal(l.nomeRelatorio, "Rel");
 });
 
 test("linhas sem cadastro: so as respostas, inativas", () => {

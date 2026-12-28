@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resumoDaTroca, escritaDoChecklist } from "../../efetivacao/trocar-checklist.mjs";
 import { destinoDe } from "../../efetivacao/criar-sistemas.mjs";
-import { CHECKLIST_INICIAL } from "../../levantamento/js/checklist-modelo.js";
+import { CHECKLIST_INICIAL } from "../../levantamento/js/checklist-padrao.js";
 
 const RAIZ = "projects/kanbanvr/databases/(default)/documents";
 

@@ -14,12 +14,13 @@ import { linhasDoChecklist, respostaNova, hojeISO, digitandoEm, MAX_OBS } from "
 import { caminhoChecklistProjeto } from "./modelo.js";
 import { $, escapeHtml } from "../../js/util.js";
 
-const ck = { projetoId: "", editavel: () => false, cad: null, respostas: {}, pronto: null, falhou: false, adiado: false };
+const ck = { projetoId: "", editavel: () => false, cad: null, respostas: {}, pronto: null, falhou: false, adiado: false, linhas: new Map() };
 
 export function iniciarChecklist({ projetoId, editavel }) {
   ck.projetoId = projetoId;
   ck.editavel = editavel;
   $("abaChecklist").addEventListener("change", aoMudar);
+  $("abaChecklist").addEventListener("click", aoClicar);
   // Saiu de um campo: redesenha o que ficou esperando (depois do "change" e
   // de o foco chegar ao proximo campo).
   $("abaChecklist").addEventListener("focusout", () => setTimeout(() => { if (ck.adiado) renderChecklist(); }, 0));
@@ -37,11 +38,53 @@ export function abrirChecklist() {
   return ck.pronto;
 }
 
+// Relatorio e botoes de copiar (valem tambem para quem so ve o projeto).
+function extrasHtml(l) {
+  if (!l.sql && !l.mensagem && !l.nomeRelatorio) return "";
+  const id = escapeHtml(l.tarefaId);
+  return `<div class="lev-chk-extras">
+    ${l.nomeRelatorio ? `<span class="lev-chk-rel">Relatório: ${escapeHtml(l.nomeRelatorio)}</span>` : ""}
+    ${l.sql ? `<button class="btn-ghost btn-sm" type="button" data-copiar="sql" data-tarefa="${id}">Copiar SQL</button>` : ""}
+    ${l.mensagem ? `<button class="btn-ghost btn-sm" type="button" data-copiar="mensagem" data-tarefa="${id}">Copiar mensagem</button>` : ""}
+  </div>`;
+}
+
+async function copiarTexto(texto) {
+  if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texto); return; }
+  const area = document.createElement("textarea");
+  area.value = texto;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand("copy");
+  area.remove();
+  if (!ok) throw new Error("copiar falhou");
+}
+
+async function aoClicar(ev) {
+  const b = ev.target.closest("[data-copiar]");
+  if (!b) return;
+  const l = ck.linhas.get(b.dataset.tarefa);
+  const texto = l && l[b.dataset.copiar];
+  if (!texto) return;
+  const antes = b.textContent;
+  try {
+    await copiarTexto(texto);
+    b.textContent = "Copiado!";
+  } catch (e) {
+    console.error("[levantamento] copiar:", e);
+    b.textContent = "Não copiou";
+  }
+  setTimeout(() => { b.textContent = antes; }, 1500);
+}
+
 function linhaHtml(l, bloco, pode) {
   const dis = pode && !l.inativa ? "" : " disabled";
   const chave = (campo) => `data-chave="${campo}:${escapeHtml(l.tarefaId)}" data-tarefa="${escapeHtml(l.tarefaId)}" data-etapa="${escapeHtml(bloco)}" data-desc="${escapeHtml(l.descricao)}"`;
   return `<tr${l.inativa ? ' class="inativa"' : ""}>
-    <td>${escapeHtml(l.descricao)}${l.inativa ? '<span class="lev-chk-fora">(excluída do cadastro)</span>' : ""}</td>
+    <td>${escapeHtml(l.descricao)}${l.inativa ? '<span class="lev-chk-fora">(excluída do cadastro)</span>' : ""}${extrasHtml(l)}</td>
     <td class="lev-chk-feito"><select class="${l.feito ? "sim" : "nao"}" data-campo="feito" ${chave("feito")}${dis}>
       <option value="0"${l.feito ? "" : " selected"}>NÃO</option><option value="1"${l.feito ? " selected" : ""}>SIM</option>
     </select></td>
@@ -63,6 +106,7 @@ export function renderChecklist() {
     return;
   }
   const pode = ck.editavel();
+  ck.linhas = new Map(blocos.flatMap((b) => b.linhas.map((l) => [l.tarefaId, l])));
   alvo.innerHTML = blocos.map((b) => `<table class="lev-tabela lev-chk">
     <thead><tr><th class="lev-chk-etapa" colspan="4">${escapeHtml(b.nome)}</th></tr>
       <tr><th>Tarefa</th><th>Foi feito?</th><th>Data</th><th>Observações</th></tr></thead>

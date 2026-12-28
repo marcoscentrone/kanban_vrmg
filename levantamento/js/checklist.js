@@ -12,13 +12,14 @@ import { protegerPagina, montarBarraUsuario } from "../../js/auth.js";
 import { montarTopo } from "../../js/topo.js";
 import { lerChecklist, gravarChecklist, entraNoLevantamento } from "./dados.js";
 import {
-  CHECKLIST_INICIAL, MAX_TEXTO, comEtapa, renomearEtapa, semEtapa, comTarefa, renomearTarefa, semTarefa,
-  moverEtapa, moverTarefa, digitandoEm
+  MAX_TEXTO, comEtapa, renomearEtapa, semEtapa, comTarefa, renomearTarefa, semTarefa,
+  moverEtapa, moverTarefa, digitandoEm, detalharTarefa
 } from "./checklist-modelo.js";
+import { CHECKLIST_INICIAL } from "./checklist-padrao.js";
 import { RAIZ, colecao } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const est = { cad: null, podeGravar: false, gravando: false, arrastando: null, adiado: false }; // gravando: so para nao arrastar no meio
+const est = { cad: null, podeGravar: false, gravando: false, arrastando: null, adiado: false, detalhe: null }; // gravando: so para nao arrastar no meio
 const AVISO_INATIVO = "Nos projetos que já marcaram, a tarefa fica inativa.";
 const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 const novoId = () => doc(collection(db, `${RAIZ}/${colecao("checklist")}`)).id;
@@ -41,7 +42,8 @@ function htmlEtapa(e) {
       <tr data-tarefa="${escapeHtml(t.id)}" data-etapa="${escapeHtml(e.id)}">
         ${pode ? '<td class="lev-pegador" draggable="true" data-arrasta="tarefa" title="Arraste para mudar a ordem">⋮⋮</td>' : ""}
         <td>${campo("t:" + e.id + ":" + t.id, t.descricao, "lev-chk-tarefa")}</td>
-        <td class="acoes">${pode ? `<button type="button" class="sub-remover" data-excluir-tarefa="${escapeHtml(t.id)}" title="Excluir tarefa">&times;</button>` : ""}</td>
+        <td class="acoes">${pode ? `<button class="btn-ghost btn-sm${t.sql || t.mensagem ? " lev-chk-tem" : ""}" type="button" data-detalhe="${escapeHtml(t.id)}" title="SQL, mensagem e nome do relatório">SQL e mensagem${t.sql || t.mensagem ? " ●" : ""}</button>
+          <button type="button" class="sub-remover" data-excluir-tarefa="${escapeHtml(t.id)}" title="Excluir tarefa">&times;</button>` : ""}</td>
       </tr>`).join("") : '<tr><td class="lev-vazio">Nenhuma tarefa.</td></tr>'}
     </tbody></table>
     ${pode ? `<button class="link-btn" type="button" data-nova-tarefa="${escapeHtml(e.id)}">+ Nova tarefa</button>` : ""}
@@ -126,7 +128,54 @@ $("etapas").addEventListener("change", (ev) => {
   else gravar((cad) => renomearTarefa(cad, etapaId, tarefaId, texto));
 });
 
+/* ---------------- SQL, mensagem e relatorio ---------------- */
+
+function abrirDetalhe(etapaId, tarefaId) {
+  const e = est.cad.etapas.find((x) => x.id === etapaId);
+  const t = e && e.tarefas.find((x) => x.id === tarefaId);
+  if (!t) return;
+  est.detalhe = { etapaId, tarefaId };
+  $("dTarefa").textContent = t.descricao;
+  $("dSql").value = t.sql || "";
+  $("dMensagem").value = t.mensagem || "";
+  $("dRelatorio").value = t.nomeRelatorio || "";
+  $("erroDet").textContent = "";
+  $("overlayDet").classList.add("show");
+  $("dSql").focus();
+}
+
+function fecharDetalhe() {
+  $("overlayDet").classList.remove("show");
+  est.detalhe = null;
+}
+
+async function salvarDetalhe() {
+  if (!est.detalhe) return;
+  const { etapaId, tarefaId } = est.detalhe;
+  const detalhes = { sql: $("dSql").value, mensagem: $("dMensagem").value, nomeRelatorio: $("dRelatorio").value };
+  const btn = $("salvarDet");
+  btn.disabled = true;
+  try {
+    if (await gravar((cad) => detalharTarefa(cad, etapaId, tarefaId, detalhes))) fecharDetalhe();
+    else $("erroDet").textContent = $("statusLine").textContent || "Não foi possível salvar.";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$("fecharDet").addEventListener("click", fecharDetalhe);
+$("salvarDet").addEventListener("click", salvarDetalhe);
+document.addEventListener("keydown", (ev) => {
+  if (ev.key === "Escape" && $("overlayDet").classList.contains("show")) fecharDetalhe();
+});
+
 $("etapas").addEventListener("click", (ev) => {
+  const det = ev.target.closest("[data-detalhe]");
+  if (det) {
+    const tr = det.closest("tr");
+    abrirDetalhe(tr.dataset.etapa, tr.dataset.tarefa);
+    return;
+  }
   const nova = ev.target.closest("[data-nova-tarefa]");
   if (nova) {
     const descricao = pedirTexto("Descrição da nova tarefa:");

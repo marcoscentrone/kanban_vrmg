@@ -5,85 +5,11 @@ import { moverItem } from "./catalogo.js";
 export const MAX_ETAPAS = 30;
 export const MAX_TEXTO = 255;
 export const MAX_OBS = 5000;
-
-const ETAPAS_INICIAIS = [
-  ["Após Importar | Antes de Validar", [
-    "TOTAIS DE PRODUTO",
-    "TOTAIS DE CLIENTE PREFERENCIAL",
-    "TOTAIS DE CLIENTE EVENTUAL",
-    "TOTAIS DE CONVENIADO",
-    "TOTAIS DE CREDITO ROTATIVO",
-    "TOTAIS DE CONTAS A PAGAR",
-    "TOTAIS DE CONTAS A RECEBER",
-    "TOTAIS DE TRANSACAO CONVENIADO",
-    "CODIGO ATUAL NULL PRODUTO",
-    "CODIGO ATUAL NULL FORNECEDOR",
-    "CODIGO ATUAL NULL CLIENTE PREFERENCIAL",
-    "CODIGO ATUAL NULL CLIENTE EVENTUAL",
-    "CODIGO ATUAL NULL CONVENIADO",
-    "CODIGO ATUAL NULL CREDITO ROTATIVO",
-    "CODIGO ATUAL NULL CONTAS A PAGAR",
-    "CODIGO ATUAL NULL CONTAS A RECEBER",
-    "CODIGO ATUAL NULL TRANSACAO CONVENIADO",
-    "VERIFICAR [EANS DUPLICADOS]",
-    "VERIFICAR SE MUITOS PRODUTOS TIVERAM ALTERACAO NO CODIGO DE BALANCA",
-    "VERIFICAR DATA PRIMEIRA ENTRADA PRODUTO, CUSTO MEDIO COM E SEM IMPOSTO E CUSTO COM OU SEM IMPOSTO ZERADOS",
-    "VERIFICAR SE TEM PRECO POR EAN - [PRECO ATACAREJO]",
-    "VERIFICAR SE VEIO PRODUTOS SEM NCM, CEST OU NATUREZA RECEITA"
-  ]],
-  ["Após Validar | Antes de Atualizar", [
-    "ENVIAR PLANILHAS DE PRODUTOS BALANCA",
-    "ENVIAR PLANILHAS DE CLIENTE PREFERENCIAL COM LIMITE ZERADO",
-    "ENVIAR PLANILHAS DE PRODUTOS SEM NCM, CEST OU NATUREZA RECEITA",
-    "ENVIAR PLANILHAS DE PRODUTOS QUE TIVERAM CODIGO DE BALANCA ALTERADOS",
-    "ENVIAR ACEITE DE MIGRACAO (MVR004)",
-    "CONFIGURAR SERVIDOR DO BANCO DE DADOS DO CLIENTE: INSTALAR E CONFIGURAR POSTGRESQL, RESTAURAR BACKUP E CONFIGURAR AGENDA DE BACKUP",
-    "REALIZAR UPDATE NA TABELA DATAPROCESSAMENTO",
-    "COLOCAR ID DO FORNECEDOR NA LOJA",
-    "COMPILAR VRIMPLANTACAO E TESTAR UMA ATUALIZACAO",
-    "DELETAR CREDITO ROTATIVO",
-    "DELETAR CHEQUE",
-    "DELETAR TRANSACAO CONVENIDADO",
-    "DELETAR TRANSACAO CONTAS A PAGAR",
-    "DELETAR TRANSACAO CONTAS A RECEBER"
-  ]],
-  ["Antes da Virada", [
-    "CONFIRMAR ASSINATURA DO MVR004",
-    "CONFIRMAR RETORNO A PLANILHA DE PRODUTO DE BALANCA",
-    "CONFIRMAR RETORNO A PLANILHA DE CLIENTE PREFERENCIAL COM LIMITE ZERADO",
-    "AJUSTAR PRODUTOS BALANCA",
-    "AJUSTAR PRODUTOS LIMITES DOS CLIENTES PREFERENCIAIS"
-  ]],
-  ["Durante a Virada", [
-    "GERAR BACKUP E GUARDAR NO DRIVE DO PROJETO",
-    "ATUALIZAR BASE DE DADOS",
-    "VERIFICAR NOVAMENTE CODIGO ATUAL NULL DE CADA ITEM",
-    "REALIZAR UPDATE PADRAO NA TABELA DE PRODUTO",
-    "REALIZAR UPDATE PADRAO NA TABELA DE PRODUTOCOMPLEMENTO REFERENTE A FLAG EMITE ETIQUETA",
-    "REALIZAR UPDATE PADRAO NA TABELA DE FORNECEDOR",
-    "REALIZAR UPDATE PADRAO NA TABELA DE CLIENTE PREFERENCIAL",
-    "VERIFICAR A COLUNA DATAALTERACAO NA TABELA IMPLANTACAO.LOG_ATUALIZACAO",
-    "VERIFICAR TABELA SPED",
-    "FAZER UPDATE NO PRECO POR EAN"
-  ]],
-  ["Após Virada", [
-    "ANEXAR MVR004 NO ARTIA",
-    "REPROCESSAR VENDAS NA CONSISTENCIA"
-  ]]
-];
-
-// As 53 atividades do sistema do Ruan (tipoprojetoatividade), na ordem dele
-// (trocadas em 28/12/2026). Ids fixos: e1..e5, a01..a53.
-export const CHECKLIST_INICIAL = (() => {
-  let n = 0;
-  return {
-    etapas: ETAPAS_INICIAIS.map(([nome, tarefas], i) => ({
-      id: `e${i + 1}`,
-      nome,
-      tarefas: tarefas.map((descricao) => ({ id: `a${String(++n).padStart(2, "0")}`, descricao }))
-    }))
-  };
-})();
+// SQL, mensagem pronta e nome do relatorio de uma tarefa (como nas atividades-modelo).
+export const MAX_SQL = 20000;
+export const MAX_MENSAGEM = 5000;
+export const MAX_RELATORIO = 100;
+const DETALHES = [["sql", MAX_SQL, "O SQL"], ["mensagem", MAX_MENSAGEM, "A mensagem"], ["nomeRelatorio", MAX_RELATORIO, "O nome do relatório"]];
 
 const textoOk = (t) => typeof t === "string" && t.trim().length >= 1 && t.length <= MAX_TEXTO;
 
@@ -105,6 +31,9 @@ export function validarCadastro(cad) {
     for (const t of e.tarefas || []) {
       if (!novoId(t.id)) erros.push("Tarefa com id inválido ou repetido.");
       if (!textoOk(t.descricao)) erros.push(`A tarefa precisa ter de 1 a ${MAX_TEXTO} caracteres.`);
+      for (const [campo, max, nome] of DETALHES) {
+        if (campo in t && (typeof t[campo] !== "string" || t[campo].length > max)) erros.push(`${nome} pode ter até ${max} caracteres.`);
+      }
     }
   }
   return erros;
@@ -123,6 +52,17 @@ export const comTarefa = (cad, etapaId, id, descricao) =>
   mudarEtapa(cad, etapaId, (e) => ({ ...e, tarefas: [...e.tarefas, { id, descricao: descricao.trim() }] }));
 export const renomearTarefa = (cad, etapaId, id, descricao) =>
   mudarEtapa(cad, etapaId, (e) => ({ ...e, tarefas: e.tarefas.map((t) => (t.id === id ? { ...t, descricao: descricao.trim() } : t)) }));
+// SQL, mensagem e relatorio de uma tarefa; vazio tira o campo.
+export const detalharTarefa = (cad, etapaId, id, detalhes) =>
+  mudarEtapa(cad, etapaId, (e) => ({ ...e, tarefas: e.tarefas.map((t) => {
+    if (t.id !== id) return t;
+    const novo = { ...t };
+    for (const [campo] of DETALHES) {
+      const v = (detalhes[campo] || "").trim();
+      if (v) novo[campo] = v; else delete novo[campo];
+    }
+    return novo;
+  }) }));
 export const semTarefa = (cad, etapaId, id) =>
   mudarEtapa(cad, etapaId, (e) => ({ ...e, tarefas: e.tarefas.filter((t) => t.id !== id) }));
 
@@ -137,13 +77,16 @@ export const moverTarefa = (cad, etapaId, de, para, depois) =>
 
 /* ---- Aba do projeto ---- */
 
-const linha = (tarefaId, descricao, r, inativa) => ({
+const linha = (tarefaId, descricao, r, inativa, t = {}) => ({
   tarefaId,
   descricao,
   feito: !!(r && r.feito),
   data: (r && r.data) || "",
   observacao: (r && r.observacao) || "",
-  inativa
+  inativa,
+  sql: t.sql || "",
+  mensagem: t.mensagem || "",
+  nomeRelatorio: t.nomeRelatorio || ""
 });
 
 // Blocos na ordem do cadastro. Resposta de tarefa que saiu do cadastro continua
@@ -153,7 +96,7 @@ export function linhasDoChecklist(cad, respostas) {
   const usadas = new Set();
   const blocos = etapasDe(cad).map((e) => ({
     nome: e.nome,
-    linhas: e.tarefas.map((t) => { usadas.add(t.id); return linha(t.id, t.descricao, resp[t.id], false); })
+    linhas: e.tarefas.map((t) => { usadas.add(t.id); return linha(t.id, t.descricao, resp[t.id], false, t); })
   }));
   for (const [id, r] of Object.entries(resp)) {
     if (usadas.has(id)) continue;

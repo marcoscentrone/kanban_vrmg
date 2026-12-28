@@ -8,7 +8,7 @@ import { negouPeloLimite } from "./veredito.mjs";
 import firebase from "firebase/compat/app";
 import "firebase/compat/firestore";
 import { D, iniciarAmbiente, semearAcessos, semearDocs, como as comoEm, ACESSOS_LEV, projetoBase } from "./ambiente.mjs";
-import { CHECKLIST_INICIAL } from "../../levantamento/js/checklist-modelo.js";
+import { CHECKLIST_INICIAL } from "../../levantamento/js/checklist-padrao.js";
 
 const FV = firebase.firestore.FieldValue;
 const R = "levantamento/dados";

@@ -27,6 +27,7 @@
 <link rel="modulepreload" href="../js/util.js">
 <link rel="modulepreload" href="js/catalogo.js">
 <link rel="modulepreload" href="js/checklist-modelo.js">
+<link rel="modulepreload" href="js/checklist-padrao.js">
 <link rel="modulepreload" href="js/dados.js">
 <link rel="modulepreload" href="js/modelo.js">
 <link rel="modulepreload" href="js/negocio.js">
@@ -77,6 +78,23 @@
     </div>
     <div id="etapas"></div>
   </main>
+</div>
+
+<div class="overlay" id="overlayDet">
+  <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="tituloDet">
+    <h2 id="tituloDet">SQL e mensagem</h2>
+    <p class="sub" id="dTarefa"></p>
+    <div class="field"><label for="dSql">SQL (o projeto mostra o botão "Copiar SQL")</label><textarea id="dSql" rows="10" maxlength="20000" spellcheck="false" class="lev-chk-sql"></textarea></div>
+    <div class="field"><label for="dMensagem">Mensagem (texto pronto para o cliente: "Copiar mensagem")</label><textarea id="dMensagem" rows="6" maxlength="5000"></textarea></div>
+    <div class="field"><label for="dRelatorio">Nome do relatório (nome da planilha)</label><input id="dRelatorio" maxlength="100"></div>
+    <div class="modal-error" id="erroDet"></div>
+    <div class="modal-actions">
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-ghost" type="button" id="fecharDet">Cancelar</button>
+        <button class="btn-primary" type="button" id="salvarDet">Salvar</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script type="module" src="js/checklist.js"></script>
