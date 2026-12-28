@@ -15,7 +15,7 @@ levantamento do cliente, ao lado de "Itens do sistema".
 - Tela nova nas Configurações do Levantamento, ao lado de "Itens e Subitens".
 - Cadastro de **etapas** (ex.: "Após Importar | Antes de Validar") e, em cada etapa,
   das **tarefas**. Criar, renomear, excluir e mudar a ordem (arrastar) de etapas e tarefas.
-- Já vem cadastrado com as 5 etapas e as 32 tarefas da planilha do Marcos (imagem de
+- Já vem cadastrado com as 5 etapas e as 28 tarefas da planilha do Marcos (imagem de
   28/12/2026), na mesma ordem.
 
 ### 2. Projeto › aba Checklist
