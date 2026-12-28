@@ -68,6 +68,7 @@ $("etapas").addEventListener("focusout", () => setTimeout(() => { if (est.adiado
 
 async function carregar() {
   est.cad = await lerChecklist(db);
+  setStatus("");
   render();
 }
 
