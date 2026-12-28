@@ -136,6 +136,7 @@ function renderDados() {
     ["Usuário do banco", p.usuarioBanco || "—"],
     ["Senha do banco", est.senha || "—"],
     ["Quem vai validar", p.responsavelValidacao || "—"],
+    ["Pasta do projeto", p.pastaProjeto || "—"],
     ["Observações", p.observacao || "—"]
   ];
   $("pDados").innerHTML = campos.map(([rotulo, valor]) =>
@@ -529,7 +530,7 @@ const CODIGO_CAMPOS = [
   ["ePeriodo", "periodoDisponibilidade", PERIODOS]
 ];
 const TEXTO_CAMPOS = [
-  ["eUsuario", "usuarioBanco"], ["eValidacao", "responsavelValidacao"], ["eObs", "observacao"]
+  ["eUsuario", "usuarioBanco"], ["eValidacao", "responsavelValidacao"], ["ePasta", "pastaProjeto"], ["eObs", "observacao"]
 ];
 
 function podeTrocarResponsavel() {

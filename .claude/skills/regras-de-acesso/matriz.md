@@ -4,7 +4,7 @@ Resumo de `regras/desenvolvimento.rules`. Mudou a regra, confira a tabela e atua
 
 Desde a efetivação de 22/12/2026, `regras/producao.rules` é igual a `desenvolvimento.rules`: esta tabela vale também para a produção (kanbanvr.web.app), depois de publicada.
 
-Assinatura das regras: `b0420ec3ad97`
+Assinatura das regras: `bb2c8d4de208`
 
 ## Papéis
 
@@ -39,7 +39,7 @@ Travas que valem para todos, menos o dono do sistema:
 
 | Informação | Ver | Criar | Editar | Excluir |
 |---|---|---|---|---|
-| **Projetos** `projetos` | O responsável e a supervisão. | Quem entra, para si. Supervisão: para qualquer pessoa da MIGRACAO ou sem responsável. | O responsável e a supervisão. Liberar e trocar o responsável: só a supervisão, ou o colega que aceitou o pedido. Ninguém muda criador, data de cadastro e origem. | Supervisão, e só os que aguardam liberação. |
+| **Projetos** `projetos` | O responsável e a supervisão. | Quem entra, para si. Supervisão: para qualquer pessoa da MIGRACAO ou sem responsável. | O responsável e a supervisão. Liberar e trocar o responsável: só a supervisão, ou o colega que aceitou o pedido. A Pasta do projeto (onde o agente grava as planilhas) segue o resto do projeto. Ninguém muda criador, data de cadastro e origem. | Supervisão, e só os que aguardam liberação. |
 | **Itens, subitens, atividades, checklist e senha do banco** (dentro do projeto; o checklist guarda só as tarefas já mexidas; a lista de itens é do projeto, trazida do sistema, e o "possui" pode ficar vazio) | Quem vê o projeto. | Quem edita o projeto. | Quem edita o projeto. | Quem edita o projeto. |
 | **Resumo por CNPJ** `resumosCnpj` | Quem entra. | Quem entra, sempre igual ao projeto. | Quem entra, sempre igual ao projeto. | Quem entra, se o projeto não existe mais. |
 | **Sistemas e padrões** `sistemas` (o padrão é uma lista de marcar; o sistema "Padrão", id `padrao`, é todo o cadastro de itens) | Quem entra. | Quem entra (inclusive "Virar sistema novo", no projeto); o Padrão só a supervisão, com o nome "Padrão". | Quem entra, com as marcas (desmarcar apaga a marca); o Padrão só com o nome "Padrão" e sem marcas. | O sistema: supervisão, menos o Padrão (ninguém). |

@@ -767,7 +767,7 @@ service cloud.firestore {
               'dataInicio', 'dataPrevista', 'quantidadeLoja', 'modeloBancoDados',
               'bancoUnificado', 'temBackup', 'temPlanilha', 'cienciaSofthouse',
               'temProfissionalTi', 'usuarioBanco', 'responsavelValidacao',
-              'periodoDisponibilidade', 'regimeTributario', 'pastaDriveId',
+              'periodoDisponibilidade', 'regimeTributario', 'pastaDriveId', 'pastaProjeto',
               'observacao', 'kanbanCardId', 'atualizadoEm'];
     }
 
@@ -804,6 +804,8 @@ service cloud.firestore {
         && (!('periodoDisponibilidade' in m) || codigoOk(d, 'periodoDisponibilidade', [1, 2, 3, 4]))
         && (!('regimeTributario' in m) || codigoOk(d, 'regimeTributario', [1, 2, 3]))
         && (!('pastaDriveId' in m) || textoAte(d, 'pastaDriveId', 200))
+        // Pasta do projeto no computador (aprovado em 28/12/2026): onde o agente grava as planilhas.
+        && (!('pastaProjeto' in m) || textoAte(d, 'pastaProjeto', 500))
         && (!('observacao' in m) || textoAte(d, 'observacao', 5000))
         && (!('kanbanCardId' in m) || textoAte(d, 'kanbanCardId', 100))
         && (!('atualizadoEm' in m) || d.get('atualizadoEm', null) is timestamp);
