@@ -19,18 +19,21 @@ test("caminhos do checklist", () => {
   assert.equal(caminhoChecklistProjeto("p1", "t1"), "levantamento/dados/projetos/p1/checklist/t1");
 });
 
-test("checklist inicial: 5 etapas e 28 tarefas, na ordem da planilha, valido", () => {
+test("checklist inicial: 5 etapas e as 53 atividades do Ruan, na ordem dele, valido", () => {
   const e = CHECKLIST_INICIAL.etapas;
   assert.deepEqual(e.map((x) => x.nome), [
     "Após Importar | Antes de Validar", "Após Validar | Antes de Atualizar",
     "Antes da Virada", "Durante a Virada", "Após Virada"
   ]);
-  assert.deepEqual(e.map((x) => x.tarefas.length), [7, 8, 3, 8, 2]);
-  assert.equal(e[0].tarefas[0].descricao, "Totais de Produto | Fornecedor | Clientes | Conveniado | Credito Rotativo | Contas a Pagar");
-  assert.equal(e[4].tarefas[1].descricao, "Reprocessar Vendas na Consistência");
+  assert.deepEqual(e.map((x) => x.tarefas.length), [22, 14, 5, 10, 2]);
+  assert.equal(e[0].tarefas[0].descricao, "TOTAIS DE PRODUTO");
+  assert.equal(e[0].tarefas[17].descricao, "VERIFICAR [EANS DUPLICADOS]");
+  assert.equal(e[4].tarefas[1].descricao, "REPROCESSAR VENDAS NA CONSISTENCIA");
   assert.equal(e[0].id, "e1");
-  assert.equal(e[0].tarefas[0].id, "t01");
-  assert.equal(e[4].tarefas[1].id, "t28");
+  // Ids novos (a01..a53): as respostas das 28 tarefas antigas (t01..t28) nao
+  // caem em tarefa errada; ficam inativas.
+  assert.equal(e[0].tarefas[0].id, "a01");
+  assert.equal(e[4].tarefas[1].id, "a53");
   assert.deepEqual(validarCadastro(CHECKLIST_INICIAL), []);
 });
 

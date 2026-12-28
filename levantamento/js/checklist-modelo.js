@@ -8,53 +8,79 @@ export const MAX_OBS = 5000;
 
 const ETAPAS_INICIAIS = [
   ["Após Importar | Antes de Validar", [
-    "Totais de Produto | Fornecedor | Clientes | Conveniado | Credito Rotativo | Contas a Pagar",
-    "Código Atual NULL [PRODUTO| FORNECEDOR | CLIENTES | CONVENIADO | CRÉDITO ROTATIVO | CONTAS A PAGAR]",
-    "Verificar [EANS DUPLICADOS]",
-    "Verificar se muitos produtos tiveram alteração no Código de Balança",
-    "Verificar Data Primeira Entrada Produto, Custo Medio Com e Sem Imposto e Custo Com ou Sem Imposto zerados",
-    "Verificar se tem preço por EAN - [PRECO ATACAREJO]",
-    "Verificar se Veio Produtos sem NCM, CEST ou Natureza Receita"
+    "TOTAIS DE PRODUTO",
+    "TOTAIS DE CLIENTE PREFERENCIAL",
+    "TOTAIS DE CLIENTE EVENTUAL",
+    "TOTAIS DE CONVENIADO",
+    "TOTAIS DE CREDITO ROTATIVO",
+    "TOTAIS DE CONTAS A PAGAR",
+    "TOTAIS DE CONTAS A RECEBER",
+    "TOTAIS DE TRANSACAO CONVENIADO",
+    "CODIGO ATUAL NULL PRODUTO",
+    "CODIGO ATUAL NULL FORNECEDOR",
+    "CODIGO ATUAL NULL CLIENTE PREFERENCIAL",
+    "CODIGO ATUAL NULL CLIENTE EVENTUAL",
+    "CODIGO ATUAL NULL CONVENIADO",
+    "CODIGO ATUAL NULL CREDITO ROTATIVO",
+    "CODIGO ATUAL NULL CONTAS A PAGAR",
+    "CODIGO ATUAL NULL CONTAS A RECEBER",
+    "CODIGO ATUAL NULL TRANSACAO CONVENIADO",
+    "VERIFICAR [EANS DUPLICADOS]",
+    "VERIFICAR SE MUITOS PRODUTOS TIVERAM ALTERACAO NO CODIGO DE BALANCA",
+    "VERIFICAR DATA PRIMEIRA ENTRADA PRODUTO, CUSTO MEDIO COM E SEM IMPOSTO E CUSTO COM OU SEM IMPOSTO ZERADOS",
+    "VERIFICAR SE TEM PRECO POR EAN - [PRECO ATACAREJO]",
+    "VERIFICAR SE VEIO PRODUTOS SEM NCM, CEST OU NATUREZA RECEITA"
   ]],
   ["Após Validar | Antes de Atualizar", [
-    "Enviar Planilhas de Produtos Balança, Cliente Preferencial com Limite Zerado, Produtos Sem NCM, CEST ou Natureza Receita e Produtos que Tiveram Código de Balança Alterados",
-    "Enviar Aceite de Migração (MVR004)",
-    "Configurar Servidor do Banco de Dados do Cliente: Instalar e Configurar PostgreSQL, Restaurar Backup e Configurar Agenda de Backup",
-    "Configurar VRServiceManager",
-    "Realizar UPDATE na tabela dataprocessamento",
-    "Colocar ID do fornecedor na loja",
-    "Compilar VRImplantacao e testar uma atualização",
-    "Deletar Credito Rotativo | Cheque | Contas a Pagar | Contas a Receber Fornecedor | Produto Fornecedor"
+    "ENVIAR PLANILHAS DE PRODUTOS BALANCA",
+    "ENVIAR PLANILHAS DE CLIENTE PREFERENCIAL COM LIMITE ZERADO",
+    "ENVIAR PLANILHAS DE PRODUTOS SEM NCM, CEST OU NATUREZA RECEITA",
+    "ENVIAR PLANILHAS DE PRODUTOS QUE TIVERAM CODIGO DE BALANCA ALTERADOS",
+    "ENVIAR ACEITE DE MIGRACAO (MVR004)",
+    "CONFIGURAR SERVIDOR DO BANCO DE DADOS DO CLIENTE: INSTALAR E CONFIGURAR POSTGRESQL, RESTAURAR BACKUP E CONFIGURAR AGENDA DE BACKUP",
+    "REALIZAR UPDATE NA TABELA DATAPROCESSAMENTO",
+    "COLOCAR ID DO FORNECEDOR NA LOJA",
+    "COMPILAR VRIMPLANTACAO E TESTAR UMA ATUALIZACAO",
+    "DELETAR CREDITO ROTATIVO",
+    "DELETAR CHEQUE",
+    "DELETAR TRANSACAO CONVENIDADO",
+    "DELETAR TRANSACAO CONTAS A PAGAR",
+    "DELETAR TRANSACAO CONTAS A RECEBER"
   ]],
   ["Antes da Virada", [
-    "Confirmar assinatura do MVR004",
-    "Confirmar retorno a Planilha de Produto de Balança e Cliente Preferencial com Limite zerado",
-    "Ajustar Produtos Balança e Limites dos Clientes Preferenciais"
+    "CONFIRMAR ASSINATURA DO MVR004",
+    "CONFIRMAR RETORNO A PLANILHA DE PRODUTO DE BALANCA",
+    "CONFIRMAR RETORNO A PLANILHA DE CLIENTE PREFERENCIAL COM LIMITE ZERADO",
+    "AJUSTAR PRODUTOS BALANCA",
+    "AJUSTAR PRODUTOS LIMITES DOS CLIENTES PREFERENCIAIS"
   ]],
   ["Durante a Virada", [
-    "Gerar Backup e Guardar no Drive do Projeto",
-    "Atualizar Cadastro de Produto | Fornecedor | Cliente Preferencial | Conveniado",
-    "Verificar Codigo Atual NULL - Produto | Fornecedor | Cliente Preferencial | Conveniado",
-    "Migrar Credito Rotativo | Cheque | Contas a Pagar | Contas a Receber Fornecedor | Produto Fornecedor",
-    "Realizar UPDATE Padrão na tabela de Produto | Etiqueta | Fornecedor | Cliente Preferencial",
-    "Verificar a coluna dataalteracao na tabela implantacao.log_atualizacao",
-    "Verificar tabela SPED",
-    "Fazer UPDATE no Preço por EAN"
+    "GERAR BACKUP E GUARDAR NO DRIVE DO PROJETO",
+    "ATUALIZAR BASE DE DADOS",
+    "VERIFICAR NOVAMENTE CODIGO ATUAL NULL DE CADA ITEM",
+    "REALIZAR UPDATE PADRAO NA TABELA DE PRODUTO",
+    "REALIZAR UPDATE PADRAO NA TABELA DE PRODUTOCOMPLEMENTO REFERENTE A FLAG EMITE ETIQUETA",
+    "REALIZAR UPDATE PADRAO NA TABELA DE FORNECEDOR",
+    "REALIZAR UPDATE PADRAO NA TABELA DE CLIENTE PREFERENCIAL",
+    "VERIFICAR A COLUNA DATAALTERACAO NA TABELA IMPLANTACAO.LOG_ATUALIZACAO",
+    "VERIFICAR TABELA SPED",
+    "FAZER UPDATE NO PRECO POR EAN"
   ]],
   ["Após Virada", [
-    "MVR004 No Artia",
-    "Reprocessar Vendas na Consistência"
+    "ANEXAR MVR004 NO ARTIA",
+    "REPROCESSAR VENDAS NA CONSISTENCIA"
   ]]
 ];
 
-// O que a planilha do Marcos tinha em 28/12/2026. Ids fixos: e1..e5, t01..t28.
+// As 53 atividades do sistema do Ruan (tipoprojetoatividade), na ordem dele
+// (trocadas em 28/12/2026). Ids fixos: e1..e5, a01..a53.
 export const CHECKLIST_INICIAL = (() => {
   let n = 0;
   return {
     etapas: ETAPAS_INICIAIS.map(([nome, tarefas], i) => ({
       id: `e${i + 1}`,
       nome,
-      tarefas: tarefas.map((descricao) => ({ id: `t${String(++n).padStart(2, "0")}`, descricao }))
+      tarefas: tarefas.map((descricao) => ({ id: `a${String(++n).padStart(2, "0")}`, descricao }))
     }))
   };
 })();
