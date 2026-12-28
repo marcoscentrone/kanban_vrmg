@@ -18,7 +18,7 @@ export const COLECOES = [
   "kanban_transferencias", "cards_finalizados", "cards_cancelados",
   "levantamento", "projetos", "atividades", "itens", "subitens", "privado",
   "tiposProjeto", "atividadesModelo", "sistemas", "padraoItens", "padraoSubitens", "obsItens", "obsSubitens",
-  "catalogoItens", "catalogoSubitens", "catalogoPronto", "auditoria", "resumosCnpj"
+  "catalogoItens", "catalogoSubitens", "catalogoPronto", "auditoria", "resumosCnpj", "checklist"
 ];
 
 const MARCA_INI = "\n  // >>>>> AMBIENTE DE TESTE (gerado por ambiente-teste/gerar.mjs - nao editar) >>>>>\n";
