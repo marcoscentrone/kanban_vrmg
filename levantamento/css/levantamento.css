@@ -192,7 +192,7 @@
 .lev-chk tr.inativa td{color:var(--vr-gray-dark);}
 .lev-chk .lev-chk-fora{font-size:11px; margin-left:6px;}
 .lev-chk-extras{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:4px;}
-.lev-chk-rel{font-size:11px; color:var(--vr-gray-dark);}
+.lev-chk-rel{flex-basis:100%; font-size:11px; color:var(--vr-gray-dark);} /* linha propria: os botoes ficam abaixo */
 .lev-chk-sql{font-family:Consolas, "Courier New", monospace; font-size:12px;}
 .lev-chk-cad .btn-sm.lev-chk-tem{color:var(--vr-orange);}
 /* Janela do agente (Executar SQL / Exportar planilha) */
