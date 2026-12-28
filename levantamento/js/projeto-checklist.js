@@ -10,16 +10,19 @@
 import { db } from "../../js/firebase-config.js";
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { lerChecklist, lerRespostasChecklist } from "./dados.js";
-import { linhasDoChecklist, respostaNova, hojeISO, MAX_OBS } from "./checklist-modelo.js";
+import { linhasDoChecklist, respostaNova, hojeISO, digitandoEm, MAX_OBS } from "./checklist-modelo.js";
 import { caminhoChecklistProjeto } from "./modelo.js";
 import { $, escapeHtml } from "../../js/util.js";
 
-const ck = { projetoId: "", editavel: () => false, cad: null, respostas: {}, pronto: null, falhou: false };
+const ck = { projetoId: "", editavel: () => false, cad: null, respostas: {}, pronto: null, falhou: false, adiado: false };
 
 export function iniciarChecklist({ projetoId, editavel }) {
   ck.projetoId = projetoId;
   ck.editavel = editavel;
   $("abaChecklist").addEventListener("change", aoMudar);
+  // Saiu de um campo: redesenha o que ficou esperando (depois do "change" e
+  // de o foco chegar ao proximo campo).
+  $("abaChecklist").addEventListener("focusout", () => setTimeout(() => { if (ck.adiado) renderChecklist(); }, 0));
 }
 
 // Primeira abertura da aba: 1 leitura do cadastro + as tarefas ja mexidas.
@@ -47,13 +50,13 @@ function linhaHtml(l, bloco, pode) {
   </tr>`;
 }
 
-// Redesenha sem perder o campo em que a pessoa esta digitando.
+// Nao redesenha com a pessoa digitando num campo: espera ela sair (focusout).
 export function renderChecklist() {
   if (!ck.pronto) return; // aba ainda nao aberta
   const alvo = $("abaChecklist");
   if (ck.falhou) { alvo.innerHTML = '<p class="lev-vazio">Não foi possível ler o checklist. Recarregue a página.</p>'; return; }
-  const ativo = document.activeElement;
-  const foco = ativo && alvo.contains(ativo) && ativo.dataset.chave ? { chave: ativo.dataset.chave, valor: ativo.value } : null;
+  if (digitandoEm(alvo, document.activeElement)) { ck.adiado = true; return; }
+  ck.adiado = false;
   const blocos = linhasDoChecklist(ck.cad, ck.respostas);
   if (!blocos.length) {
     alvo.innerHTML = '<p class="lev-vazio">O checklist ainda não foi cadastrado (Configurações › Checklist).</p>';
@@ -65,10 +68,6 @@ export function renderChecklist() {
       <tr><th>Tarefa</th><th>Foi feito?</th><th>Data</th><th>Observações</th></tr></thead>
     <tbody>${b.linhas.map((l) => linhaHtml(l, b.nome, pode)).join("")}</tbody>
   </table>`).join("");
-  if (foco) {
-    const el = alvo.querySelector(`[data-chave="${CSS.escape(foco.chave)}"]`);
-    if (el && !el.disabled) { el.value = foco.valor; el.focus(); }
-  }
 }
 
 // Uma gravacao por vez: a seguinte parte da resposta ja gravada.

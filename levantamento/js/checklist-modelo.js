@@ -163,3 +163,10 @@ export function hojeISO(d = new Date()) {
   const dois = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`;
 }
+
+// A pessoa esta num campo de digitar (texto ou data) dentro da area? Entao o
+// redesenho espera ela sair do campo: redesenhar no meio faria o navegador nao
+// gravar o que foi digitado.
+export function digitandoEm(area, ativo) {
+  return !!ativo && ativo.tagName === "INPUT" && area.contains(ativo);
+}

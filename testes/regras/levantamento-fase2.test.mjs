@@ -208,6 +208,10 @@ caso("criar card com levantamentoId de projeto que nao existe", false, () =>
 // ---- Apagar projeto: so aguardando liberacao ----
 caso("sup apaga projeto aguardando liberacao", true, () =>
   aplicarOps(como("sup"), opsExcluirCadastrado({ projetoId: "p0", itemIds: ["7"] })));
+caso("sup apaga projeto aguardando liberacao junto com o checklist marcado", true, async () => {
+  await semearDocs(env, { [`${PROJ}/p0/checklist/t01`]: { projetoId: "p0", etapa: "E", descricao: "A", feito: true, data: "", observacao: "" } });
+  return aplicarOps(como("sup"), opsExcluirCadastrado({ projetoId: "p0", itemIds: ["7"], checklistIds: ["t01"] }));
+});
 caso("sup apaga projeto liberado", false, () => como("sup").doc(`${PROJ}/p1`).delete());
 caso("ana apaga o proprio projeto liberado", false, () => como("ana").doc(`${PROJ}/p1`).delete());
 

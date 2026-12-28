@@ -13,12 +13,12 @@ import { montarTopo } from "../../js/topo.js";
 import { lerChecklist, gravarChecklist, entraNoLevantamento } from "./dados.js";
 import {
   CHECKLIST_INICIAL, MAX_TEXTO, comEtapa, renomearEtapa, semEtapa, comTarefa, renomearTarefa, semTarefa,
-  moverEtapa, moverTarefa
+  moverEtapa, moverTarefa, digitandoEm
 } from "./checklist-modelo.js";
 import { RAIZ, colecao } from "./modelo.js";
 import { $, escapeHtml, criarStatus } from "../../js/util.js";
 
-const est = { cad: null, podeGravar: false, gravando: false, arrastando: null }; // gravando: so para nao arrastar no meio
+const est = { cad: null, podeGravar: false, gravando: false, arrastando: null, adiado: false }; // gravando: so para nao arrastar no meio
 const AVISO_INATIVO = "Nos projetos que já marcaram, a tarefa fica inativa.";
 const setStatus = criarStatus($("statusLine"), { esconderVazio: true });
 const novoId = () => doc(collection(db, `${RAIZ}/${colecao("checklist")}`)).id;
@@ -48,21 +48,21 @@ function htmlEtapa(e) {
   </section>`;
 }
 
-// Redesenha sem perder o campo em que a pessoa esta digitando.
+// Nao redesenha com a pessoa digitando num campo: espera ela sair (focusout).
 function render() {
-  const ativo = document.activeElement;
-  const foco = ativo && ativo.dataset && ativo.dataset.chave ? { chave: ativo.dataset.chave, valor: ativo.value } : null;
+  if (digitandoEm($("etapas"), document.activeElement)) { est.adiado = true; return; }
+  est.adiado = false;
   const etapas = est.cad ? est.cad.etapas : [];
   $("semCadastro").style.display = est.cad ? "none" : "";
   $("semearBtn").style.display = est.podeGravar ? "" : "none";
   $("novaEtapaBtn").style.display = est.cad && est.podeGravar ? "" : "none";
   $("nTarefas").textContent = etapas.reduce((n, e) => n + e.tarefas.length, 0);
   $("etapas").innerHTML = etapas.map(htmlEtapa).join("");
-  if (foco) {
-    const el = document.querySelector(`[data-chave="${CSS.escape(foco.chave)}"]`);
-    if (el) { el.value = foco.valor; el.focus(); }
-  }
 }
+
+// Saiu de um campo: redesenha o que ficou esperando (depois do "change" e de o
+// foco chegar ao proximo campo).
+$("etapas").addEventListener("focusout", () => setTimeout(() => { if (est.adiado) render(); }, 0));
 
 async function carregar() {
   est.cad = await lerChecklist(db);

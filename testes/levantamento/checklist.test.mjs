@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   CHECKLIST_INICIAL, validarCadastro, comEtapa, renomearEtapa, semEtapa, comTarefa, renomearTarefa,
-  semTarefa, moverEtapa, moverTarefa, linhasDoChecklist, respostaNova, hojeISO
+  semTarefa, moverEtapa, moverTarefa, linhasDoChecklist, respostaNova, hojeISO, digitandoEm
 } from "../../levantamento/js/checklist-modelo.js";
 import { caminhoChecklist, caminhoChecklistProjeto } from "../../levantamento/js/modelo.js";
 
@@ -108,4 +108,19 @@ test("respostaNova: SIM preenche hoje; SIM com data mantem; NAO mantem a data", 
 
 test("hojeISO no horario local", () => {
   assert.equal(hojeISO(new Date(2026, 11, 5)), "2026-12-05");
+});
+
+test("digitandoEm: so campo de digitar dentro da area espera o redesenho", () => {
+  const dentro = new Set();
+  const area = { contains: (el) => dentro.has(el) };
+  const texto = { tagName: "INPUT", type: "text" };
+  const data = { tagName: "INPUT", type: "date" };
+  const escolha = { tagName: "SELECT" };
+  const fora = { tagName: "INPUT", type: "text" };
+  dentro.add(texto); dentro.add(data); dentro.add(escolha);
+  assert.equal(digitandoEm(area, texto), true);
+  assert.equal(digitandoEm(area, data), true);
+  assert.equal(digitandoEm(area, escolha), false);
+  assert.equal(digitandoEm(area, fora), false);
+  assert.equal(digitandoEm(area, null), false);
 });

@@ -151,13 +151,15 @@ async function excluir(id, botao) {
   if (!confirm(`Excluir o cadastro de "${p.razaoSocial}"?\n\nEle ainda não tem card e será apagado de vez.`)) return;
   botao.disabled = true;
   try {
-    // Itens/subitens que a supervisora possa ter preenchido antes de liberar.
-    const [itens, subs] = await Promise.all([
+    // Itens/subitens e checklist que a supervisora possa ter preenchido antes de liberar.
+    const [itens, subs, checklist] = await Promise.all([
       getDocs(collection(db, `${caminhoProjeto(id)}/${colecao("itens")}`)),
-      getDocs(collection(db, `${caminhoProjeto(id)}/${colecao("subitens")}`))
+      getDocs(collection(db, `${caminhoProjeto(id)}/${colecao("subitens")}`)),
+      getDocs(collection(db, `${caminhoProjeto(id)}/${colecao("checklist")}`))
     ]);
     await executarOps(db, opsExcluirCadastrado({
-      projetoId: id, itemIds: itens.docs.map((d) => d.id), subitemIds: subs.docs.map((d) => d.id)
+      projetoId: id, itemIds: itens.docs.map((d) => d.id), subitemIds: subs.docs.map((d) => d.id),
+      checklistIds: checklist.docs.map((d) => d.id)
     }));
   } catch (e) {
     console.error("[levantamento] falha ao excluir:", e);
