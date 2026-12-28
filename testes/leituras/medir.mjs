@@ -40,6 +40,7 @@ const TELAS = [
   ["Projeto, aba Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "[data-aba=itens]", "Virar sistema novo"],
   // Finalizar sem abrir a aba Itens: as pendencias dos itens tem de aparecer.
   ["Projeto, Finalizar sem abrir Itens (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "#finalizarBtn", "ITEM 00: falta migrar, validar, atualizar"],
+  ["Projeto, aba Checklist (supervisor)", "levantamento/projeto.html?id=pr6", "sup", "[data-aba=checklist]", "O checklist ainda não foi cadastrado"],
   ["Sistemas (supervisor)", "levantamento/sistemas.html", "sup"],
   ["Itens e Subitens (supervisor)", "levantamento/itens.html", "sup"],
   ["Checklist (comum)", "levantamento/checklist.html", "ana"]

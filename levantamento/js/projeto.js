@@ -17,6 +17,7 @@ import { colunasDe, idColunaFinal } from "../../js/colunas.js";
 import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.js";
 import { linkDoQuadro } from "../../js/filtros-url.js";
 import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
+import { iniciarChecklist, abrirChecklist, renderChecklist } from "./projeto-checklist.js";
 import {
   escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema, lerPadraoSubitensDoItem, lerObsDoSistema, lerObsDoItem,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
@@ -795,6 +796,7 @@ function renderTudo() {
   renderDados();
   renderAtividades();
   renderItens();
+  renderChecklist();
   renderTransferencia();
 }
 
@@ -819,14 +821,17 @@ function escutarCard(cardId) {
 
 function abrirAba(nome) {
   if (nome === "itens") garantirItens();
+  if (nome === "checklist") abrirChecklist();
   document.querySelectorAll(".lev-abas button").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === nome));
   $("abaAtividades").style.display = nome === "atividades" ? "" : "none";
   $("abaItens").style.display = nome === "itens" ? "" : "none";
+  $("abaChecklist").style.display = nome === "checklist" ? "" : "none";
 }
 
 document.querySelectorAll(".lev-abas button").forEach((b) => b.addEventListener("click", () => abrirAba(b.dataset.aba)));
 $("editarBtn").addEventListener("click", abrirEditar);
 iniciarTransferencias(est);
+iniciarChecklist({ projetoId, editavel });
 $("fecharEditar").addEventListener("click", fecharEditar);
 $("salvarEditar").addEventListener("click", salvarEditar);
 $("finalizarBtn").addEventListener("click", (ev) => fechar("finalizar", ev.currentTarget));
