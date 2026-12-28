@@ -37,11 +37,29 @@ final class Banco {
         try {
             con.setAutoCommit(false);
             con.setReadOnly(true);
+            travar(con);
         } catch (SQLException e) {
             con.close();
             throw e;
         }
         return con;
+    }
+
+    // Trava extra, dentro da transacao (vale so ate o ROLLBACK): usuario superuser troca para o
+    // papel pg_read_all_data (PostgreSQL 14+), que so le tabelas e nao le arquivos do servidor
+    // nem liga em outros bancos. O SQL nao consegue voltar: SET e set_config sao recusados.
+    private static void travar(Connection con) throws SQLException {
+        try (Statement st = con.createStatement();
+             ResultSet rs = st.executeQuery("SELECT (SELECT rolsuper FROM pg_roles WHERE rolname = current_user),"
+                 + " EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pg_read_all_data')")) {
+            rs.next();
+            if (rs.getBoolean(1) && rs.getBoolean(2)) st.execute("SET LOCAL ROLE pg_read_all_data");
+        }
+    }
+
+    // A conferencia le o SQL como este servidor le (standard_conforming_strings).
+    private static String conferido(Connection con, String sql) throws SQLException, ErroAgente {
+        return GuardaSql.validar(sql, con.unwrap(org.postgresql.core.BaseConnection.class).getStandardConformingStrings());
     }
 
     private static void fechar(Connection con) {
@@ -80,12 +98,12 @@ final class Banco {
     }
 
     static Map<String, Object> executar(Config c, String banco, String sql) throws ErroAgente {
-        String comando = GuardaSql.validar(sql);
         conferir(c, banco);
         long inicio = System.nanoTime();
         Connection con = null;
         try {
             con = abrir(c, banco, TEMPO_CONSULTA_MS);
+            String comando = conferido(con, sql);
             try (Statement st = con.createStatement()) {
                 st.setQueryTimeout(TEMPO_CONSULTA_MS / 1000);
                 st.setMaxRows(LIMITE + 1);
@@ -127,14 +145,13 @@ final class Banco {
 
     /** Grava o CSV (UTF-8 com BOM, ";") num temporario da mesma pasta e troca pelo definitivo. */
     static long exportar(Config c, String banco, String sql, Path destino) throws ErroAgente {
-        String comando = GuardaSql.validar(sql);
         conferir(c, banco);
-        String copy = "COPY (\n" + comando + "\n) TO STDOUT WITH (FORMAT csv, HEADER true, DELIMITER ';', QUOTE '\"', ENCODING 'UTF8')";
         Path tmp = null;
         Connection con = null;
         try {
-            tmp = Files.createTempFile(destino.getParent(), ".exportando-", ".tmp");
             con = abrir(c, banco, TEMPO_EXPORTAR_MS);
+            String copy = "COPY (\n" + conferido(con, sql) + "\n) TO STDOUT WITH (FORMAT csv, HEADER true, DELIMITER ';', QUOTE '\"', ENCODING 'UTF8')";
+            tmp = Files.createTempFile(destino.getParent(), ".exportando-", ".tmp");
             long linhas;
             try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(tmp), 1 << 16)) {
                 out.write(BOM);

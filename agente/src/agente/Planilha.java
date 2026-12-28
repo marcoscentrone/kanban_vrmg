@@ -44,12 +44,21 @@ final class Planilha {
             throw new ErroAgente(400, "semPasta", "Preencha a Pasta do projeto em Editar para exportar a planilha.");
         Path p;
         try { p = Paths.get(pasta.trim()); } catch (Exception e) { throw new ErroAgente("A Pasta do projeto não é um caminho válido: " + pasta); }
-        if (!p.isAbsolute()) throw new ErroAgente("A Pasta do projeto precisa ser o caminho completo (ex.: G:\\Meu Drive\\...): " + pasta);
+        if (!caminhoAceito(pasta.trim(), java.io.File.separatorChar == '\\') || !p.isAbsolute())
+            throw new ErroAgente("A Pasta do projeto precisa ser uma pasta deste computador, com o caminho completo "
+                + "(ex.: G:\\Meu Drive\\...). Pasta de rede (\\\\servidor\\...) não é aceita: " + pasta);
         if (!Files.isDirectory(p)) throw new ErroAgente(400, "pastaNaoExiste", "A Pasta do projeto não existe neste computador: " + pasta);
         Path envio = p.resolve("PLANILHAS").resolve("ENVIAR");
         try { Files.createDirectories(envio); }
         catch (IOException e) { throw new ErroAgente("Não consegui criar " + envio + ": " + e.getMessage()); }
         return envio;
+    }
+
+    /** Pasta de rede (\\\\servidor, //servidor) nunca: ao abrir, o Windows mandaria o login para la.
+     *  No Windows, so com letra de unidade (C:\\, G:\\...). */
+    static boolean caminhoAceito(String pasta, boolean windows) {
+        if (pasta.startsWith("\\\\") || pasta.startsWith("//") || pasta.startsWith("\\/") || pasta.startsWith("/\\")) return false;
+        return windows ? pasta.matches("^[A-Za-z]:[\\\\/].*") : pasta.startsWith("/");
     }
 
     /** Proximo nome livre, como o Windows: "nome (2).csv", "nome (3).csv"... */

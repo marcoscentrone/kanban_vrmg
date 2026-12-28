@@ -57,5 +57,5 @@ test("erro do agente vira Error com a mensagem e o codigo", async () => {
 
 test("agente desligado: mensagem para abrir o iniciar-agente", async () => {
   const ag = criarAgente(async () => { throw new TypeError("Failed to fetch"); });
-  await assert.rejects(ag.status(), (e) => e.codigo === "desligado" && /iniciar-agente/.test(e.message));
+  await assert.rejects(ag.status(), (e) => e.codigo === "desligado" && /iniciar-agente/.test(e.message) && /rede local/.test(e.message));
 });

@@ -32,3 +32,14 @@ o Java, o JAVA_HOME nem o PATH.
 Usa o JDK 8 em `C:\Program Files\Java\jdk1.8.0_111\bin` (outro: `-Jdk "...\bin"`). Na
 primeira vez baixa o driver do PostgreSQL (conferido pelo SHA-1 do Maven Central). Roda os
 testes (`agente/testes`) e gera `agente/dist/`.
+
+## Travas de segurança
+
+- Só aceita pedidos das páginas kanbanvr.web.app e kanbanvr-teste.web.app. Páginas em
+  localhost só com o agente aberto em modo de teste: `java -Dagente.testes=true -jar agente-levantamento.jar`.
+- Executa um único SELECT (ou WITH), em transação só de leitura, sempre desfeita no fim.
+- Recusa funções que leem arquivos do servidor, ligam em outros bancos ou mudam a sessão
+  (pg_read_file, dblink, set_config e outras).
+- Se o usuário do .properties for superuser, a consulta roda com o papel `pg_read_all_data`
+  (PostgreSQL 14 ou mais novo), que só lê tabelas.
+- A Pasta do projeto tem de ser uma pasta deste computador: pasta de rede (`\\servidor\...`) é recusada.

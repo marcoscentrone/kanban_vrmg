@@ -64,6 +64,54 @@ public final class Testes {
         caso("recusa vazio e so comentario", () -> { recusa(""); recusa("   "); recusa("-- nada"); recusa(null); });
         caso("recusa texto sem fechar", () -> recusa("SELECT 'abc"));
         caso("recusa SELECTX (palavra inteira)", () -> recusa("SELECTX 1"));
+        // ---- Achados da revisao (28/12/2026) ----
+        caso("recusa E-string com barra que esconde o ;", () ->
+            recusa("SELECT E'\\''; COMMIT; BEGIN READ WRITE; DELETE FROM t; COMMIT; --'"));
+        caso("aceita E-string normal com barra", () -> GuardaSql.validar("SELECT E'a\\nb', e'it\\'s'"));
+        caso("recusa $ dentro de nome que imita $tag$", () -> recusa("SELECT 1 AS a$y$; DELETE FROM t; SELECT 2 AS b$y$"));
+        caso("aceita nome com $ no meio", () -> GuardaSql.validar("SELECT 1 AS a$b"));
+        caso("recusa parenteses desequilibrados (sair do COPY)", () -> {
+            recusa("SELECT 1) TO PROGRAM 'calc' WITH (FORMAT csv");
+            recusa("SELECT (1");
+        });
+        caso("conta os comandos com o analisador do driver", () -> {
+            igual(1, GuardaSql.comandosNoDriver("SELECT ';' , $$;$$"));
+            verdade(GuardaSql.comandosNoDriver("SELECT E'\\''; DELETE FROM t; --'") > 1, "mais de um");
+        });
+        caso("standard_conforming_strings desligado: barra escapa em qualquer texto", () -> {
+            String fuga = "SELECT '\\''; DELETE FROM t; --'";
+            try { GuardaSql.validar(fuga, false); throw new AssertionError("deveria recusar"); } catch (ErroAgente e) { /* ok */ }
+            verdade(GuardaSql.comandosNoDriver(fuga, false) > 1, "o driver ve mais de um");
+            igual("SELECT 'C:\\\\vr', 'it\\'s' AS p", GuardaSql.validar("SELECT 'C:\\\\vr', 'it\\'s' AS p;", false));
+            igual(1, GuardaSql.comandosNoDriver("SELECT 'it\\'s;'", false));
+        });
+        caso("recusa funcoes perigosas, mesmo entre aspas ou dentro de texto", () -> {
+            recusa("SELECT pg_read_file('C:/vr/implantacao/vrimplantacao.properties')");
+            recusa("SELECT \"PG_READ_FILE\"('x')");
+            recusa("SELECT pg_catalog.pg_read_binary_file('x')");
+            recusa("SELECT * FROM pg_ls_dir('.')");
+            recusa("SELECT dblink_exec('host=cliente', 'DELETE FROM produto')");
+            recusa("SELECT set_config('role', 'postgres', false)");
+            recusa("SELECT query_to_xml('select pg_read'||'_file(1)', true, true, '')");
+            recusa("SELECT pg_terminate_backend(1)");
+            recusa("SELECT lo_export(1, 'C:/x')");
+        });
+        caso("aceita nomes parecidos que nao sao as funcoes", () ->
+            GuardaSql.validar("SELECT dblinkado, set_configuracao FROM t WHERE pg_ls_dir_x = 1"));
+        caso("origem localhost so no modo de teste", () -> {
+            verdade(!Servidor.origemAceita("http://localhost:5000", false), "fora do modo teste");
+            verdade(Servidor.origemAceita("http://localhost:5000", true), "modo teste");
+            verdade(Servidor.origemAceita("https://kanbanvr.web.app", false), "producao sempre");
+        });
+        caso("pasta de rede (UNC) e pasta sem letra no Windows: recusa", () -> {
+            for (String p : new String[] { "\\\\servidor\\pasta", "//servidor/pasta", "\\\\?\\C:\\x" }) {
+                try { Planilha.pastaDeEnvio(p); throw new AssertionError("deveria recusar " + p); } catch (ErroAgente e) { /* ok */ }
+            }
+            verdade(!Planilha.caminhoAceito("\\pasta", true), "sem letra no Windows");
+            verdade(Planilha.caminhoAceito("G:\\Meu Drive\\x", true), "com letra");
+            verdade(Planilha.caminhoAceito("/home/vr/x", false), "linux");
+            verdade(!Planilha.caminhoAceito("//host/x", false), "linux com //");
+        });
         caso("recusa comando grande demais", () -> {
             char[] c = new char[GuardaSql.MAX_SQL + 1]; Arrays.fill(c, ' ');
             recusa("SELECT 1" + new String(c));
@@ -167,12 +215,12 @@ public final class Testes {
         caso("origem aceita: so o nosso site e o computador", () -> {
             verdade(Servidor.origemAceita("https://kanbanvr.web.app"), "producao");
             verdade(Servidor.origemAceita("https://kanbanvr-teste.web.app"), "teste");
-            verdade(Servidor.origemAceita("http://localhost:5000"), "local");
-            verdade(Servidor.origemAceita("http://127.0.0.1:8080"), "local ip");
+            verdade(Servidor.origemAceita("http://localhost:5000", true), "local");
+            verdade(Servidor.origemAceita("http://127.0.0.1:8080", true), "local ip");
             verdade(!Servidor.origemAceita("https://kanbanvr.web.app.evil.com"), "falso");
             verdade(!Servidor.origemAceita("http://kanbanvr.web.app"), "sem https");
             verdade(!Servidor.origemAceita("https://evil.com"), "outro");
-            verdade(!Servidor.origemAceita("http://localhost.evil.com"), "localhost falso");
+            verdade(!Servidor.origemAceita("http://localhost.evil.com", true), "localhost falso");
             verdade(!Servidor.origemAceita(null), "sem origem");
             verdade(!Servidor.origemAceita("null"), "origem null");
         });

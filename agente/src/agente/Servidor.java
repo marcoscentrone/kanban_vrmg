@@ -35,10 +35,16 @@ public final class Servidor {
 
     private Servidor() {}
 
-    static boolean origemAceita(String origem) {
+    // Paginas em localhost so com o agente aberto em modo de teste (-Dagente.testes=true):
+    // sem isso, qualquer programa que sirva uma pagina local poderia usar o agente.
+    private static final boolean MODO_TESTE = Boolean.getBoolean("agente.testes");
+
+    static boolean origemAceita(String origem) { return origemAceita(origem, MODO_TESTE); }
+
+    static boolean origemAceita(String origem, boolean aceitaLocal) {
         if (origem == null) return false;
         return origem.equals("https://kanbanvr.web.app") || origem.equals("https://kanbanvr-teste.web.app")
-            || ORIGEM_LOCAL.matcher(origem).matches();
+            || (aceitaLocal && ORIGEM_LOCAL.matcher(origem).matches());
     }
 
     // Contra "DNS rebinding": o navegador manda o Host que esta na barra de endereco.

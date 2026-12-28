@@ -28,7 +28,9 @@ export function destinoDaPlanilha(pasta, nome) {
 }
 
 const desligado = () => Object.assign(
-  new Error("O agente não respondeu. Abra o iniciar-agente.bat (e deixe a janela aberta) e tente de novo."),
+  new Error("O agente não respondeu. Abra o iniciar-agente.bat (e deixe a janela aberta) e tente de novo. "
+  + "Se ele já está aberto, o navegador pode estar bloqueando: clique no cadeado ao lado do endereço "
+  + "e permita o acesso à rede local."),
   { codigo: "desligado" });
 
 export function criarAgente(fazerFetch = (...a) => fetch(...a)) {
