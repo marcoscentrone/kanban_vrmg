@@ -64,6 +64,8 @@ export const caminhoProjeto = (id) => `${RAIZ}/${c("projetos")}/${id}`;
 export const caminhoAtividade = (pid, aid) => `${caminhoProjeto(pid)}/${c("atividades")}/${aid}`;
 export const caminhoItemProjeto = (pid, itemId) => `${caminhoProjeto(pid)}/${c("itens")}/${itemId}`;
 export const caminhoSubitemProjeto = (pid, subId) => `${caminhoProjeto(pid)}/${c("subitens")}/${subId}`;
+export const caminhoChecklistProjeto = (pid, tid) => `${caminhoProjeto(pid)}/${c("checklist")}/${tid}`;
+export const caminhoChecklist = () => `${RAIZ}/${c("checklist")}/atual`;
 export const caminhoSenha = (pid) => `${caminhoProjeto(pid)}/${c("privado")}/senhaBanco`;
 export const caminhoTipo = (id) => `${RAIZ}/${c("tiposProjeto")}/${id}`;
 export const caminhoModelo = (tipoId, mid) => `${caminhoTipo(tipoId)}/${c("atividadesModelo")}/${mid}`;

@@ -11,7 +11,7 @@ export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 export const PAGINAS = [
   "index.html", "admin.html", "relatorio.html", "auditoria.html",
   "levantamento/index.html", "levantamento/gestao.html", "levantamento/projeto.html",
-  "levantamento/sistemas.html", "levantamento/itens.html"
+  "levantamento/sistemas.html", "levantamento/itens.html", "levantamento/checklist.html"
 ];
 const INICIO = "<!-- modulepreload: gerado por testes/ambiente-teste/preload.mjs -->";
 const FIM = "<!-- /modulepreload -->";

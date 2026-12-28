@@ -17,6 +17,8 @@ import { colunasDe, idColunaFinal } from "../../js/colunas.js";
 import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.js";
 import { linkDoQuadro } from "../../js/filtros-url.js";
 import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
+import { iniciarChecklist, abrirChecklist, renderChecklist } from "./projeto-checklist.js";
+import { iniciarConexao } from "./projeto-agente.js";
 import {
   escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema, lerPadraoSubitensDoItem, lerObsDoSistema, lerObsDoItem,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
@@ -112,6 +114,7 @@ function renderCabecalho() {
 
   const pode = editavel();
   $("editarBtn").style.display = pode ? "" : "none";
+  $("conectarBancoBtn").style.display = pode ? "" : "none";
   $("finalizarBtn").style.display = p.situacao === SIT_LIBERADO ? "" : "none";
   $("cancelarBtn").style.display = p.situacao === SIT_LIBERADO ? "" : "none";
 }
@@ -135,6 +138,7 @@ function renderDados() {
     ["Usuário do banco", p.usuarioBanco || "—"],
     ["Senha do banco", est.senha || "—"],
     ["Quem vai validar", p.responsavelValidacao || "—"],
+    ["Pasta do projeto", p.pastaProjeto || "—"],
     ["Observações", p.observacao || "—"]
   ];
   $("pDados").innerHTML = campos.map(([rotulo, valor]) =>
@@ -528,7 +532,7 @@ const CODIGO_CAMPOS = [
   ["ePeriodo", "periodoDisponibilidade", PERIODOS]
 ];
 const TEXTO_CAMPOS = [
-  ["eUsuario", "usuarioBanco"], ["eValidacao", "responsavelValidacao"], ["eObs", "observacao"]
+  ["eUsuario", "usuarioBanco"], ["eValidacao", "responsavelValidacao"], ["ePasta", "pastaProjeto"], ["eObs", "observacao"]
 ];
 
 function podeTrocarResponsavel() {
@@ -795,6 +799,7 @@ function renderTudo() {
   renderDados();
   renderAtividades();
   renderItens();
+  renderChecklist();
   renderTransferencia();
 }
 
@@ -819,14 +824,18 @@ function escutarCard(cardId) {
 
 function abrirAba(nome) {
   if (nome === "itens") garantirItens();
+  if (nome === "checklist") abrirChecklist();
   document.querySelectorAll(".lev-abas button").forEach((b) => b.classList.toggle("ativo", b.dataset.aba === nome));
   $("abaAtividades").style.display = nome === "atividades" ? "" : "none";
   $("abaItens").style.display = nome === "itens" ? "" : "none";
+  $("abaChecklist").style.display = nome === "checklist" ? "" : "none";
 }
 
 document.querySelectorAll(".lev-abas button").forEach((b) => b.addEventListener("click", () => abrirAba(b.dataset.aba)));
 $("editarBtn").addEventListener("click", abrirEditar);
 iniciarTransferencias(est);
+iniciarChecklist({ projetoId, editavel, projeto: () => est.projeto });
+iniciarConexao(projetoId);
 $("fecharEditar").addEventListener("click", fecharEditar);
 $("salvarEditar").addEventListener("click", salvarEditar);
 $("finalizarBtn").addEventListener("click", (ev) => fechar("finalizar", ev.currentTarget));

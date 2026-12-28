@@ -13,6 +13,10 @@ Efetivações:
   (`converter-sistemas.mjs`: SIM vira marcado; NÃO e VERIFICAR saem). Plano:
   [superpowers/plans/2026-12-22-itens-por-sistema.md](superpowers/plans/2026-12-22-itens-por-sistema.md).
 
+- **28/12/2026, `checklist`**: regras do checklist e da Pasta do projeto, site com o botão
+  Conectar ao banco e o CSP do agente local. Sem índices novos. Dados: depois do site, em
+  Configurações › Checklist, "Cadastrar o checklist padrão" (as 53 atividades do Ruan).
+
 ## Por que nesta ordem
 
 A produção não publica regras, índices e site juntos. A ordem

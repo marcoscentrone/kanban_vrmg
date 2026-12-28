@@ -4,7 +4,7 @@
 // regras executam a mesma lista no emulador.
 import {
   SIT_CADASTRADO, SIT_LIBERADO, SIT_CONCLUIDO, SIT_CANCELADO,
-  caminhoProjeto, caminhoAuditoria, caminhoItemProjeto, caminhoSubitemProjeto, caminhoSenha, tituloCard,
+  caminhoProjeto, caminhoAuditoria, caminhoItemProjeto, caminhoSubitemProjeto, caminhoChecklistProjeto, caminhoSenha, tituloCard,
   caminhoSistema, caminhoPadraoItem, caminhoPadraoSubitem, caminhoObsItem, caminhoObsSubitem, caminhoCatalogoItem, caminhoCatalogoSubitem,
   SISTEMA_PADRAO, NOME_SISTEMA_PADRAO
 } from "./modelo.js";
@@ -178,10 +178,11 @@ export function opsSalvarCardLigado({ card, dados, col }) {
 }
 
 // Apagar de verdade so existe para projeto aguardando liberacao (sem card).
-export function opsExcluirCadastrado({ projetoId, itemIds = [], subitemIds = [] }) {
+export function opsExcluirCadastrado({ projetoId, itemIds = [], subitemIds = [], checklistIds = [] }) {
   return [
     ...itemIds.map((id) => del(caminhoItemProjeto(projetoId, id))),
     ...subitemIds.map((id) => del(caminhoSubitemProjeto(projetoId, id))),
+    ...checklistIds.map((id) => del(caminhoChecklistProjeto(projetoId, id))),
     del(caminhoSenha(projetoId)),
     del(caminhoProjeto(projetoId))
   ];

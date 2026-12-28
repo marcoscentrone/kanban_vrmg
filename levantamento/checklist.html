@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleusercontent.com https://www.gstatic.com; connect-src 'self' https://*.googleapis.com https://kanbanvr.firebaseapp.com https://apis.google.com https://www.gstatic.com; frame-src https://kanbanvr.firebaseapp.com https://accounts.google.com https://apis.google.com; base-uri 'none'; object-src 'none'">
+<title>Levantamento — Checklist</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="../css/kanban.css">
+<link rel="stylesheet" href="../css/admin.css">
+<link rel="stylesheet" href="../css/auth.css">
+<link rel="stylesheet" href="css/levantamento.css">
+<!-- modulepreload: gerado por testes/ambiente-teste/preload.mjs -->
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js">
+<link rel="modulepreload" href="../js/arquivo.js">
+<link rel="modulepreload" href="../js/auth.js">
+<link rel="modulepreload" href="../js/colunas.js">
+<link rel="modulepreload" href="../js/firebase-config.js">
+<link rel="modulepreload" href="../js/subtarefas.js">
+<link rel="modulepreload" href="../js/topo.js">
+<link rel="modulepreload" href="../js/util.js">
+<link rel="modulepreload" href="js/catalogo.js">
+<link rel="modulepreload" href="js/checklist-modelo.js">
+<link rel="modulepreload" href="js/checklist-padrao.js">
+<link rel="modulepreload" href="js/dados.js">
+<link rel="modulepreload" href="js/modelo.js">
+<link rel="modulepreload" href="js/negocio.js">
+<link rel="modulepreload" href="js/operacoes.js">
+<!-- /modulepreload -->
+</head>
+<body>
+<div class="faixa-config">AMBIENTE DE CONFIGURAÇÃO</div>
+
+<div class="board-shell">
+
+  <div class="topo">
+    <nav class="abas" aria-label="Configurações">
+      <a href="../admin.html" id="abaQuadros">Quadros</a>
+      <a href="gestao.html" id="abaProjetos" class="ativa" aria-current="true" style="display:none;">Projetos</a>
+    </nav>
+    <div class="topo-dir">
+      <a class="btn-ghost btn-config" href="index.html">← Voltar aos projetos</a>
+      <div id="barraUsuario"></div>
+    </div>
+  </div>
+
+  <div class="topbar">
+    <div>
+      <h1>Levantamento de <span>Migração</span></h1>
+      <p>VR Software — Unidade Minas Gerais · etapas e tarefas de cada migração</p>
+    </div>
+    <div class="actions-row">
+      <button class="btn-primary" type="button" id="novaEtapaBtn" style="display:none;">+ Nova etapa</button>
+    </div>
+  </div>
+
+  <nav class="submenu">
+    <a href="gestao.html">Projetos</a>
+    <a href="sistemas.html">Sistemas</a>
+    <a href="itens.html">Itens e Subitens</a>
+    <a href="checklist.html" class="ativo" aria-current="page">Checklist</a>
+  </nav>
+
+  <div class="status-line" id="statusLine">Carregando…</div>
+
+  <main class="lev-bloco" id="conteudo" style="display:none;">
+    <h2>Checklist <span class="n" id="nTarefas">0</span></h2>
+    <p class="sub" id="dica">Cada projeto mostra estas etapas e tarefas na aba Checklist. Arraste pelo ⋮⋮ para mudar a ordem.</p>
+    <div id="semCadastro" class="lev-vazio" style="display:none;">
+      O checklist ainda não foi cadastrado.
+      <button class="btn-primary btn-sm" type="button" id="semearBtn">Cadastrar o checklist padrão</button>
+    </div>
+    <div id="etapas"></div>
+  </main>
+</div>
+
+<div class="overlay" id="overlayDet">
+  <div class="modal modal-largo" role="dialog" aria-modal="true" aria-labelledby="tituloDet">
+    <h2 id="tituloDet">SQL e mensagem</h2>
+    <p class="sub" id="dTarefa"></p>
+    <div class="field"><label for="dSql">SQL (o projeto mostra o botão "Copiar SQL")</label><textarea id="dSql" rows="10" maxlength="20000" spellcheck="false" class="lev-chk-sql"></textarea></div>
+    <div class="field"><label for="dMensagem">Mensagem (texto pronto para o cliente: "Copiar mensagem")</label><textarea id="dMensagem" rows="6" maxlength="5000"></textarea></div>
+    <div class="field"><label for="dRelatorio">Nome do relatório (nome da planilha)</label><input id="dRelatorio" maxlength="100"></div>
+    <div class="modal-error" id="erroDet"></div>
+    <div class="modal-actions">
+      <div style="display:flex; gap:8px; margin-left:auto;">
+        <button class="btn-ghost" type="button" id="fecharDet">Cancelar</button>
+        <button class="btn-primary" type="button" id="salvarDet">Salvar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/checklist.js"></script>
+</body>
+</html>

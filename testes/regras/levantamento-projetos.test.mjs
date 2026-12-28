@@ -105,6 +105,13 @@ caso("card sem projeto pode ganhar levantamentoId? nao: so na criacao", false, (
 
 // ---- Editar ----
 caso("ana edita o proprio projeto", true, () => como("ana").doc(`${PROJ}/p1`).update({ observacao: "nova" }));
+// Pasta do projeto (aprovado em 28/12/2026): quem edita o projeto.
+caso("ana grava a pasta do proprio projeto", true, () =>
+  como("ana").doc(`${PROJ}/p1`).update({ pastaProjeto: "G:\\Meu Drive\\Migracao\\CLIENTE TESTE" }));
+caso("sup grava a pasta do projeto da ana", true, () => como("sup").doc(`${PROJ}/p1`).update({ pastaProjeto: "/home/vr/cliente" }));
+caso("beto (nao e o responsavel) grava a pasta", false, () => como("beto").doc(`${PROJ}/p1`).update({ pastaProjeto: "C:\\x" }));
+caso("ana grava pasta com mais de 500 caracteres", false, () => como("ana").doc(`${PROJ}/p1`).update({ pastaProjeto: "x".repeat(501) }));
+caso("ana grava pasta que nao e texto", false, () => como("ana").doc(`${PROJ}/p1`).update({ pastaProjeto: 5 }));
 caso("ana nao troca o responsavel", false, () => como("ana").doc(`${PROJ}/p1`).update({ responsavelEmail: "beto" + D }));
 caso("supervisor troca o responsavel junto com o card", true, () => {
   const db = como("sup");

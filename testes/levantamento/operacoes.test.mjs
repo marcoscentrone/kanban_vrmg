@@ -135,9 +135,10 @@ test("trocar responsavel no card", () => {
 });
 
 test("excluir cadastrado apaga projeto, itens, subitens e senha", () => {
-  const ops = opsExcluirCadastrado({ projetoId: "p1", itemIds: ["i1"], subitemIds: ["s1"] });
+  const ops = opsExcluirCadastrado({ projetoId: "p1", itemIds: ["i1"], subitemIds: ["s1"], checklistIds: ["t01"] });
   assert.deepEqual(ops.map((o) => [o.tipo, o.caminho]), [
-    ["delete", `${P}/p1/itens/i1`], ["delete", `${P}/p1/subitens/s1`], ["delete", `${P}/p1/privado/senhaBanco`], ["delete", `${P}/p1`]
+    ["delete", `${P}/p1/itens/i1`], ["delete", `${P}/p1/subitens/s1`], ["delete", `${P}/p1/checklist/t01`],
+    ["delete", `${P}/p1/privado/senhaBanco`], ["delete", `${P}/p1`]
   ]);
 });
 

@@ -168,3 +168,40 @@
 /* Editar projeto: "Padrão do sistema" / "Tudo" */
 .lev-modo{display:flex; gap:14px; margin-top:6px; font-size:12px;}
 .lev-modo .lev-check{font-size:12px;}
+
+/* ---- Checklist (cadastro e aba do projeto) ---- */
+.lev-chk-bloco{margin:18px 0 10px;}
+.lev-chk-bloco.lev-arrastando{opacity:.4;}
+.lev-chk-bloco.lev-alvo-antes{box-shadow:0 -3px 0 var(--vr-orange);}
+.lev-chk-bloco.lev-alvo-depois{box-shadow:0 3px 0 var(--vr-orange);}
+.lev-chk-cab{display:flex; align-items:center; gap:8px; background:var(--vr-orange); color:#fff; padding:6px 10px; border-radius:6px 6px 0 0;}
+.lev-chk-cab .lev-pegador{color:#fff; cursor:grab; user-select:none; letter-spacing:-2px;}
+.lev-chk-cab .lev-conta{color:#fff;}
+.lev-chk-cab .link-btn{margin-left:auto; color:#fff;}
+.lev-chk-nome{flex:1; font-weight:600; font-size:13px; padding:4px 8px;}
+.lev-chk-tarefa{width:100%; font-size:13px; padding:4px 8px;}
+.lev-chk-cad .lev-pegador{width:18px; color:var(--vr-gray-dark); cursor:grab; user-select:none; letter-spacing:-2px;}
+.lev-chk-cad tr.lev-arrastando td{opacity:.4;}
+.lev-chk-cad tr.lev-alvo-antes td{box-shadow:inset 0 2px 0 var(--vr-orange);}
+.lev-chk-cad tr.lev-alvo-depois td{box-shadow:inset 0 -2px 0 var(--vr-orange);}
+.lev-chk th.lev-chk-etapa{background:var(--vr-orange); color:#fff; text-align:center; font-size:13px; text-transform:none; letter-spacing:0;}
+.lev-chk td.lev-chk-feito{width:90px;}
+.lev-chk td.lev-chk-data{width:150px;}
+.lev-chk td.lev-chk-obs{width:35%;}
+.lev-chk td.lev-chk-obs input{width:100%;}
+.lev-chk tr.inativa td{color:var(--vr-gray-dark);}
+.lev-chk .lev-chk-fora{font-size:11px; margin-left:6px;}
+.lev-chk-extras{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:4px;}
+.lev-chk-rel{flex-basis:100%; font-size:11px; color:var(--vr-gray-dark);} /* linha propria: os botoes ficam abaixo */
+.lev-chk-sql{font-family:Consolas, "Courier New", monospace; font-size:12px;}
+.lev-chk-cad .btn-sm.lev-chk-tem{color:var(--vr-orange);}
+/* Janela do agente (Executar SQL / Exportar planilha) */
+.modal.lev-ag-modal{max-width:960px; width:95vw;}
+.lev-ag-banco select{min-width:260px;}
+.lev-ag-info{font-size:12px; color:var(--vr-gray-dark); margin:6px 0;}
+.lev-ag-ok{font-size:13px; color:#1b7a2f; word-break:break-all;}
+.lev-ag-rolar{max-height:50vh; overflow:auto; border:1px solid var(--vr-gray-light); border-radius:6px;}
+.lev-ag-rolar table{margin:0;}
+.lev-ag-rolar th{position:sticky; top:0; background:var(--vr-surface, #fff);}
+.lev-ag-rolar td{white-space:nowrap; font-size:12px;}
+.lev-ag-nulo{color:var(--vr-gray-dark); font-style:italic;}
