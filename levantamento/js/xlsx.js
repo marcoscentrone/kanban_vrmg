@@ -84,31 +84,45 @@ function letraDaColuna(i) {
   return s;
 }
 
-function celula(valor, ref, negrito) {
-  const t = xml(valor);
+// Estilos (indice em cellXfs): 1 negrito; 2 borda; 3 borda, negrito e fundo cinza;
+// 4 o mesmo, centralizado (titulo de bloco).
+const ESTILOS = { negrito: 1, borda: 2, cabecalho: 3, titulo: 4 };
+
+function celula(texto, ref, estilo) {
+  const s = estilo ? ` s="${estilo}"` : "";
+  if (texto === "") return estilo ? `<c r="${ref}"${s}/>` : "";
+  const t = xml(texto);
   const espaco = /^\s|\s$|\n|\s\s/.test(t) ? ' xml:space="preserve"' : "";
-  return `<c r="${ref}" t="inlineStr"${negrito ? ' s="1"' : ""}><is><t${espaco}>${t}</t></is></c>`;
+  return `<c r="${ref}" t="inlineStr"${s}><is><t${espaco}>${t}</t></is></c>`;
 }
 
-function planilha(linhas) {
+// Celula: texto, ou { v: texto, s: "negrito" | "borda" | "cabecalho" | "titulo" }.
+function planilha({ linhas = [], semCabecalho = false, mesclar = [] }) {
   const larguras = [];
   const rows = linhas.map((linha, r) => {
-    const cels = linha.map((v, c) => {
-      if (v == null || v === "") return "";
-      const texto = String(v);
-      const maior = Math.max(...texto.split("\n").map((p) => p.length));
-      larguras[c] = Math.max(larguras[c] || 8, Math.min(60, maior + 2));
-      return celula(texto, `${letraDaColuna(c)}${r + 1}`, r === 0);
+    const cels = linha.map((cel, c) => {
+      const obj = cel != null && typeof cel === "object";
+      const v = obj ? cel.v : cel;
+      const texto = v == null ? "" : String(v);
+      const estilo = obj ? (ESTILOS[cel.s] || 0) : (r === 0 && !semCabecalho ? ESTILOS.negrito : 0);
+      if (texto && !(obj && cel.s === "titulo")) { // titulo mesclado nao alarga a coluna
+        const maior = Math.max(...texto.split("\n").map((p) => p.length));
+        larguras[c] = Math.max(larguras[c] || 8, Math.min(90, maior + 2));
+      }
+      return celula(texto, `${letraDaColuna(c)}${r + 1}`, estilo);
     }).join("");
     return `<row r="${r + 1}">${cels}</row>`;
   }).join("");
+  const vista = semCabecalho ? ""
+    : '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>';
+  const mescla = mesclar.length
+    ? `<mergeCells count="${mesclar.length}">${mesclar.map((m) => `<mergeCell ref="${m}"/>`).join("")}</mergeCells>` : "";
   const cols = larguras.length
     ? `<cols>${Array.from(larguras, (w, c) => `<col min="${c + 1}" max="${c + 1}" width="${w || 8}" customWidth="1"/>`).join("")}</cols>`
     : "";
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
     + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-    + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-    + `${cols}<sheetData>${rows}</sheetData></worksheet>`;
+    + `${vista}${cols}<sheetData>${rows}</sheetData>${mescla}</worksheet>`;
 }
 
 /** Nome valido de aba: sem []:*?/\, ate 31 caracteres e sem repetir os ja usados. */
@@ -123,7 +137,8 @@ export function nomeDeAba(nome, usados) {
   return n;
 }
 
-/** abas: [{ nome, linhas: [[texto, ...], ...] }] (a primeira linha e o cabecalho). Devolve os bytes. */
+/** abas: [{ nome, linhas: [[celula, ...], ...], semCabecalho?, mesclar?: ["A1:D1"] }].
+ *  Sem semCabecalho, a primeira linha fica em negrito e congelada. Devolve os bytes. */
 export function montarXlsx(abas) {
   const nomes = [];
   for (const a of abas) nomes.push(nomeDeAba(a.nome, nomes));
@@ -153,13 +168,20 @@ export function montarXlsx(abas) {
       + "</Relationships>" },
     { nome: "xl/styles.xml", texto: `${cab}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">`
       + '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
-      + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>'
-      + '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+      + '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+      + '<fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill></fills>'
+      + '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>'
+      + '<border><left style="thin"><color auto="1"/></left><right style="thin"><color auto="1"/></right>'
+      + '<top style="thin"><color auto="1"/></top><bottom style="thin"><color auto="1"/></bottom><diagonal/></border></borders>'
       + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-      + '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
+      + '<cellXfs count="5"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+      + '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+      + '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'
+      + '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
+      + '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf></cellXfs>'
       + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
       + "</styleSheet>" },
-    ...abas.map((a, i) => ({ nome: `xl/worksheets/sheet${i + 1}.xml`, texto: planilha(a.linhas || []) }))
+    ...abas.map((a, i) => ({ nome: `xl/worksheets/sheet${i + 1}.xml`, texto: planilha(a) }))
   ];
   return zip(arquivos);
 }

@@ -69,3 +69,22 @@ test("nome de aba: sem caracteres proibidos, ate 31 e sem repetir", () => {
   assert.equal(nomeDeAba("Dados", ["Dados"]), "Dados (2)");
   assert.equal(nomeDeAba("  ", []), "Planilha");
 });
+
+test("xlsx: celula com estilo, celula vazia com borda, mesclagem e aba sem cabecalho automatico", () => {
+  const z = lerZip(montarXlsx([{
+    nome: "Checklist", semCabecalho: true, mesclar: ["A1:D1"],
+    linhas: [
+      [{ v: "Antes da Virada", s: "titulo" }, { v: "", s: "titulo" }],
+      [{ v: "Atividade", s: "cabecalho" }],
+      [{ v: "AJUSTAR", s: "borda" }, { v: "", s: "borda" }]
+    ]
+  }]));
+  const s = z["xl/worksheets/sheet1.xml"];
+  assert.match(s, /<c r="A1" t="inlineStr" s="4"><is><t>Antes da Virada<\/t><\/is><\/c><c r="B1" s="4"\/>/);
+  assert.match(s, /<c r="A2" t="inlineStr" s="3">/);
+  assert.match(s, /<c r="A3" t="inlineStr" s="2">.*<c r="B3" s="2"\/>/);
+  assert.match(s, /<\/sheetData><mergeCells count="1"><mergeCell ref="A1:D1"\/><\/mergeCells>/);
+  assert.doesNotMatch(s, /<pane /, "sem cabecalho: nada congelado");
+  assert.match(z["xl/styles.xml"], /<cellXfs count="5">/);
+  assert.match(z["xl/styles.xml"], /<fills count="3">/);
+});

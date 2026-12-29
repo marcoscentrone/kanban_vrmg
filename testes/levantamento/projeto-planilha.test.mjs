@@ -40,18 +40,29 @@ test("itens: uma linha por item, subitens migrados e nao migrados separados por 
   ]);
 });
 
-test("checklist: etapa, atividade, SIM/NÃO, data dd/mm/aaaa e observação", () => {
-  const [, , ck] = abasDoProjeto(base);
+test("checklist: um bloco por etapa (titulo mesclado, cabecalho, atividades com borda, linha em branco)", () => {
+  const T = (v) => ({ v, s: "titulo" }), C = (v) => ({ v, s: "cabecalho" }), B = (v) => ({ v, s: "borda" });
+  const [, , ck] = abasDoProjeto({ ...base, checklist: [
+    ...base.checklist,
+    { nome: "Antes da Virada", linhas: [{ descricao: "AJUSTAR", feito: false, data: "", observacao: "" }] }
+  ] });
+  assert.equal(ck.semCabecalho, true);
+  assert.deepEqual(ck.mesclar, ["A1:D1", "A6:D6"]);
   assert.deepEqual(ck.linhas, [
-    ["Etapa", "Atividade", "Feito", "Data", "Observação"],
-    ["1 - INICIAL", "TOTAIS DE PRODUTO", "SIM", "28/12/2026", "conferido"],
-    ["1 - INICIAL", "VELHA (saiu do cadastro)", "NÃO", "", ""]
+    [T("1 - INICIAL"), T(""), T(""), T("")],
+    [C("Atividade"), C("Feito"), C("Data"), C("Observação")],
+    [B("TOTAIS DE PRODUTO"), B("SIM"), B("28/12/2026"), B("conferido")],
+    [B("VELHA (saiu do cadastro)"), B("NÃO"), B(""), B("")],
+    [],
+    [T("Antes da Virada"), T(""), T(""), T("")],
+    [C("Atividade"), C("Feito"), C("Data"), C("Observação")],
+    [B("AJUSTAR"), B("NÃO"), B(""), B("")]
   ]);
 });
 
 test("checklist que nao carregou: aba avisa em vez de ficar vazia", () => {
   const [, , ck] = abasDoProjeto({ ...base, checklist: null });
-  assert.deepEqual(ck.linhas, [["Etapa", "Atividade", "Feito", "Data", "Observação"], ["O checklist ainda não foi cadastrado."]]);
+  assert.deepEqual(ck.linhas, [["O checklist ainda não foi cadastrado."]]);
 });
 
 test("nome do arquivo: razao social limpa e a data", () => {

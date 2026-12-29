@@ -4,7 +4,7 @@ import { dataBr } from "./negocio.js";
 
 const simNao = (v) => (v ? "SIM" : "NÃO");
 const EXCLUIDO = " (excluído do cadastro)";
-const CAB_CHECKLIST = ["Etapa", "Atividade", "Feito", "Data", "Observação"];
+const CAB_CHECKLIST = ["Atividade", "Feito", "Data", "Observação"];
 
 /**
  * dados: [[campo, valor]]; itens: [{ item, inativo, subitens: [{ subitem, migrado, inativo }] }]
@@ -20,20 +20,25 @@ export function abasDoProjeto({ dados, itens, checklist }) {
       subs.filter((s) => s.migrado).map(nomeSub).join(", "),
       subs.filter((s) => !s.migrado).map(nomeSub).join(", ")]);
   }
-  const linhasCk = [CAB_CHECKLIST];
+  // Checklist em blocos: titulo da etapa mesclado, cabecalho, atividades com borda
+  // e uma linha em branco entre as etapas.
+  const linhasCk = [];
+  const mesclar = [];
   if (!checklist) linhasCk.push(["O checklist ainda não foi cadastrado."]);
-  else {
-    for (const b of checklist) {
-      for (const l of b.linhas) {
-        linhasCk.push([b.nome, l.descricao + (l.inativa ? " (saiu do cadastro)" : ""), simNao(l.feito),
-          l.data ? dataBr(l.data) : "", l.observacao || ""]);
-      }
+  for (const b of checklist || []) {
+    if (linhasCk.length) linhasCk.push([]);
+    mesclar.push(`A${linhasCk.length + 1}:D${linhasCk.length + 1}`);
+    linhasCk.push([b.nome || "", "", "", ""].map((v) => ({ v, s: "titulo" })));
+    linhasCk.push(CAB_CHECKLIST.map((v) => ({ v, s: "cabecalho" })));
+    for (const l of b.linhas) {
+      linhasCk.push([l.descricao + (l.inativa ? " (saiu do cadastro)" : ""), simNao(l.feito),
+        l.data ? dataBr(l.data) : "", l.observacao || ""].map((v) => ({ v, s: "borda" })));
     }
   }
   return [
     { nome: "Dados", linhas: [["Campo", "Valor"], ...dados] },
     { nome: "Itens do sistema", linhas: linhasItens },
-    { nome: "Checklist", linhas: linhasCk }
+    { nome: "Checklist", linhas: linhasCk, semCabecalho: true, mesclar }
   ];
 }
 
