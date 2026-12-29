@@ -17,8 +17,11 @@ import { colunasDe, idColunaFinal } from "../../js/colunas.js";
 import { registrarFinalizacao, registrarCancelamento } from "../../js/auditoria.js";
 import { linkDoQuadro } from "../../js/filtros-url.js";
 import { iniciarTransferencias, renderTransferencia, comPedidoNaEdicao, comPedidoAoFechar } from "./projeto-transf.js";
-import { iniciarChecklist, abrirChecklist, renderChecklist } from "./projeto-checklist.js";
+import { iniciarChecklist, abrirChecklist, renderChecklist, blocosParaPlanilha } from "./projeto-checklist.js";
 import { iniciarConexao } from "./projeto-agente.js";
+import { abasDoProjeto, nomeDoArquivo } from "./projeto-planilha.js";
+import { montarXlsx } from "./xlsx.js";
+import { escolherDestino, gravarNoDestino } from "./salvar-arquivo.js";
 import {
   escutarProjeto, lerCardLigado, escutarItensDoProjeto, lerItensDoProjeto, lerSenha, lerSistemas, lerPadraoDoSistema, lerPadraoSubitensDoItem, lerObsDoSistema, lerObsDoItem,
   lerCatalogo, lerDepartamentoMigracao, pessoasDaMigracao, veTodosProjetos, entraNoLevantamento
@@ -30,7 +33,7 @@ import { executarOps } from "./executar.js";
 import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
-  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, temAndamento, subTemAndamento, oferecerTrazer,
+  listaDoSistema, linhaAtiva, marcasLiberadas, sistemaDoProjeto, nomeDeSistemaValido, temAndamento, subTemAndamento, oferecerTrazer,
   ehSistemaPadrao, padraoDoCatalogo, comoTrazer, quandoTrazer, marcadosAoIncluir, OBS_VAZIA
 } from "./negocio.js";
 import {
@@ -113,16 +116,17 @@ function renderCabecalho() {
   ].filter(Boolean).join(" · ");
 
   const pode = editavel();
+  $("excelBtn").style.display = "";
   $("editarBtn").style.display = pode ? "" : "none";
   $("conectarBancoBtn").style.display = pode ? "" : "none";
   $("finalizarBtn").style.display = p.situacao === SIT_LIBERADO ? "" : "none";
   $("cancelarBtn").style.display = p.situacao === SIT_LIBERADO ? "" : "none";
 }
 
-function renderDados() {
+function camposDados() {
   const p = est.projeto;
   const sistema = (est.sistemas.find((s) => s.id === p.sistemaId) || {}).nome || "—";
-  const campos = [
+  return [
     ["Data de início", dataBr(p.dataInicio)],
     ["Data prevista", dataBr(p.dataPrevista)],
     ["Sistema atual", sistema],
@@ -141,8 +145,65 @@ function renderDados() {
     ["Pasta do projeto", p.pastaProjeto || "—"],
     ["Observações", p.observacao || "—"]
   ];
-  $("pDados").innerHTML = campos.map(([rotulo, valor]) =>
+}
+
+function renderDados() {
+  $("pDados").innerHTML = camposDados().map(([rotulo, valor]) =>
     `<div><span>${escapeHtml(rotulo)}</span><b>${escapeHtml(valor)}</b></div>`).join("");
+}
+
+/* ---------------- Salvar em Excel ---------------- */
+
+// A senha do banco nunca vai para o arquivo.
+function dadosParaPlanilha() {
+  const p = est.projeto;
+  return [
+    ["Razão social", p.razaoSocial || ""],
+    ["CNPJ", formatarCnpj(p.cnpj)],
+    ["Responsável", p.responsavelNome || p.responsavelEmail || "—"],
+    ["Situação", textoSituacao()],
+    ...camposDados().filter(([rotulo]) => rotulo !== "Senha do banco")
+  ];
+}
+
+function itensParaPlanilha() {
+  return emOrdem(Object.keys(est.itens), Object.keys(est.catalogo), nomeItem).map((itemId) => {
+    const r = est.itens[itemId];
+    const cat = est.catalogo[itemId];
+    const subs = emOrdem(subsNaLista(itemId), Object.keys((cat || {}).subitens || {}), (s) => nomeSub(itemId, s));
+    return {
+      item: nomeItem(itemId), possui: r.possui ?? null, migrado: r.migrado, validado: r.validado,
+      atualizado: r.atualizado, temAtualizado: cat ? cat.temAtualizado !== false : r.temAtualizado !== false,
+      observacao: r.observacao, inativo: !linhaAtiva(itemId, null, est.catalogo),
+      subitens: subs.map((subId) => ({
+        subitem: nomeSub(itemId, subId), ...est.subitens[subId],
+        inativo: !linhaAtiva(itemId, subId, est.catalogo)
+      }))
+    };
+  });
+}
+
+async function salvarEmExcel() {
+  const botao = $("excelBtn");
+  const nome = nomeDoArquivo(est.projeto.razaoSocial);
+  const destino = await escolherDestino(nome); // primeiro: o navegador so pergunta logo no clique
+  if (!destino) return;
+  botao.disabled = true;
+  botao.textContent = "Salvando…";
+  try {
+    // Itens e checklist so sao lidos quando a aba abre: garante os dois antes de montar.
+    const [checklist] = await Promise.all([blocosParaPlanilha(), garantirItens()]);
+    const bytes = montarXlsx(abasDoProjeto({ dados: dadosParaPlanilha(), itens: itensParaPlanilha(), checklist }));
+    await gravarNoDestino(destino, bytes, nome);
+    botao.textContent = "Salvo ✓";
+    setTimeout(() => { botao.textContent = "Salvar em Excel"; }, 2500);
+  } catch (e) {
+    console.error("[levantamento] excel:", e);
+    botao.textContent = "Salvar em Excel";
+    alert(`Não consegui salvar a planilha: ${e.message || e}`);
+  } finally {
+    botao.disabled = false;
+  }
 }
 
 /* ---------------- Aba Atividades ---------------- */
@@ -199,14 +260,19 @@ const nomeSub = (itemId, subId) =>
 const subsNaLista = (itemId) => Object.keys(est.subitens).filter((s) => est.subitens[s].itemId === itemId);
 const EXCLUIDO = ` <small class="lev-excluido">excluído do cadastro</small>`;
 
-function celulas(r, { id, sub, itemId, temAtualizado, ativo }) {
+// possuiDoItem: no subitem, o Possui do item. Item que nao e SIM trava o subitem inteiro
+// (menos a observacao); NAO/VERIFICAR/sem resposta travam migrado, validado e atualizado.
+function celulas(r, { id, sub, itemId, temAtualizado, ativo, possuiDoItem }) {
   const pode = editavel() && ativo;
   const attrs = `data-id="${escapeHtml(id)}"${sub ? ` data-sub="1" data-item="${escapeHtml(itemId)}"` : ""}`;
   const travado = pode ? "" : " disabled";
-  const caixa = (campo) =>
-    `<td><input type="checkbox" data-campo="${campo}" ${attrs}${r[campo] ? " checked" : ""}${travado}></td>`;
   const possui = r.possui ?? null;
-  const sel = `<select data-campo="possui" ${attrs} class="${classePossui(possui)}"${travado}>` +
+  const itemNaoSim = sub && possuiDoItem !== RESP_SIM;
+  const marcas = pode && marcasLiberadas(possui, sub ? possuiDoItem : RESP_SIM)
+    ? "" : ` disabled${pode ? ` title="${itemNaoSim ? "Marque SIM no Possui do item" : "Marque SIM no Possui"}"` : ""}`;
+  const caixa = (campo) =>
+    `<td><input type="checkbox" data-campo="${campo}" ${attrs}${r[campo] ? " checked" : ""}${marcas}></td>`;
+  const sel = `<select data-campo="possui" ${attrs} class="${classePossui(possui)}"${itemNaoSim ? " disabled" : travado}>` +
     (possui == null ? `<option value="">—</option>` : "") +
     RESPOSTAS.map((o) => `<option value="${o.id}"${o.id === possui ? " selected" : ""}>${o.descricao === "NAO" ? "NÃO" : o.descricao}</option>`).join("") +
     `</select>`;
@@ -237,7 +303,7 @@ function linhaDoItem(itemId) {
     html += subs.map((subId) => {
       const subAtivo = linhaAtiva(itemId, subId, est.catalogo);
       return `<tr class="lev-subitem${subAtivo ? "" : " lev-inativo"}"><td>${escapeHtml(nomeSub(itemId, subId))}${subAtivo ? "" : EXCLUIDO}</td>` +
-        celulas(est.subitens[subId], { id: subId, sub: true, itemId, ativo: subAtivo }) +
+        celulas(est.subitens[subId], { id: subId, sub: true, itemId, ativo: subAtivo, possuiDoItem: r.possui ?? null }) +
         `<td class="acoes">${editavel()
           ? `<button type="button" class="sub-remover" data-tirar-sub="${escapeHtml(subId)}" title="Excluir do projeto">&times;</button>` : ""}</td></tr>`;
     }).join("");
@@ -833,6 +899,7 @@ function abrirAba(nome) {
 
 document.querySelectorAll(".lev-abas button").forEach((b) => b.addEventListener("click", () => abrirAba(b.dataset.aba)));
 $("editarBtn").addEventListener("click", abrirEditar);
+$("excelBtn").addEventListener("click", salvarEmExcel);
 iniciarTransferencias(est);
 iniciarChecklist({ projetoId, editavel, projeto: () => est.projeto });
 iniciarConexao(projetoId);

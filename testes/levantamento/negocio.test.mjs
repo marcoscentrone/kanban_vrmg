@@ -431,3 +431,16 @@ test("listaDoSistema: linha ja no projeto nao recebe observacao", () => {
   const r = listaDoSistema({ catalogo: CAT, padrao: padraoDe(["i1"], []), possui: SIM, obs, itensAtuais: { i1: { observacao: "do cliente" } }, subitensAtuais: {} });
   assert.equal(r.itens.i1, undefined);
 });
+
+import { marcasLiberadas } from "../../levantamento/js/negocio.js";
+
+test("marcas (migrado, validado, atualizado) so com Possui SIM; subitem tambem depende do item", () => {
+  assert.equal(marcasLiberadas(1), true, "SIM");
+  assert.equal(marcasLiberadas(2), false, "NAO");
+  assert.equal(marcasLiberadas(3), false, "VERIFICAR");
+  assert.equal(marcasLiberadas(null), false, "sem resposta");
+  assert.equal(marcasLiberadas(undefined), false, "sem resposta");
+  assert.equal(marcasLiberadas(1, 1), true, "subitem SIM com item SIM");
+  assert.equal(marcasLiberadas(1, 3), false, "subitem SIM com item VERIFICAR");
+  assert.equal(marcasLiberadas(3, 1), false, "subitem VERIFICAR com item SIM");
+});

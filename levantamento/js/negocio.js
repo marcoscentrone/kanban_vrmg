@@ -279,3 +279,9 @@ export function juntarItens() {
     return "itens" in atual && "subitens" in atual ? { itens: atual.itens, subitens: atual.subitens } : null;
   };
 }
+
+// Migrado, validado e atualizado so podem ser marcados com Possui SIM. No subitem,
+// o item tambem precisa estar SIM (possuiDoItem). NAO, VERIFICAR ou sem resposta travam.
+export function marcasLiberadas(possui, possuiDoItem = RESP_SIM) {
+  return possui === RESP_SIM && possuiDoItem === RESP_SIM;
+}
