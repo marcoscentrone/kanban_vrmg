@@ -33,7 +33,7 @@ import { executarOps } from "./executar.js";
 import { confirmarCnpj } from "./resumo-dados.js";
 import {
   pendenciasFinalizacao, emLotes, nomeDoEmail, formatarCnpj, dataBr, situacaoNaLista,
-  listaDoSistema, linhaAtiva, sistemaDoProjeto, nomeDeSistemaValido, temAndamento, subTemAndamento, oferecerTrazer,
+  listaDoSistema, linhaAtiva, marcasLiberadas, sistemaDoProjeto, nomeDeSistemaValido, temAndamento, subTemAndamento, oferecerTrazer,
   ehSistemaPadrao, padraoDoCatalogo, comoTrazer, quandoTrazer, marcadosAoIncluir, OBS_VAZIA
 } from "./negocio.js";
 import {
@@ -259,14 +259,19 @@ const nomeSub = (itemId, subId) =>
 const subsNaLista = (itemId) => Object.keys(est.subitens).filter((s) => est.subitens[s].itemId === itemId);
 const EXCLUIDO = ` <small class="lev-excluido">excluído do cadastro</small>`;
 
-function celulas(r, { id, sub, itemId, temAtualizado, ativo }) {
+// possuiDoItem: no subitem, o Possui do item. Item que nao e SIM trava o subitem inteiro
+// (menos a observacao); NAO/VERIFICAR/sem resposta travam migrado, validado e atualizado.
+function celulas(r, { id, sub, itemId, temAtualizado, ativo, possuiDoItem }) {
   const pode = editavel() && ativo;
   const attrs = `data-id="${escapeHtml(id)}"${sub ? ` data-sub="1" data-item="${escapeHtml(itemId)}"` : ""}`;
   const travado = pode ? "" : " disabled";
-  const caixa = (campo) =>
-    `<td><input type="checkbox" data-campo="${campo}" ${attrs}${r[campo] ? " checked" : ""}${travado}></td>`;
   const possui = r.possui ?? null;
-  const sel = `<select data-campo="possui" ${attrs} class="${classePossui(possui)}"${travado}>` +
+  const itemNaoSim = sub && possuiDoItem !== RESP_SIM;
+  const marcas = pode && marcasLiberadas(possui, sub ? possuiDoItem : RESP_SIM)
+    ? "" : ` disabled${pode ? ` title="${itemNaoSim ? "Marque SIM no Possui do item" : "Marque SIM no Possui"}"` : ""}`;
+  const caixa = (campo) =>
+    `<td><input type="checkbox" data-campo="${campo}" ${attrs}${r[campo] ? " checked" : ""}${marcas}></td>`;
+  const sel = `<select data-campo="possui" ${attrs} class="${classePossui(possui)}"${itemNaoSim ? " disabled" : travado}>` +
     (possui == null ? `<option value="">—</option>` : "") +
     RESPOSTAS.map((o) => `<option value="${o.id}"${o.id === possui ? " selected" : ""}>${o.descricao === "NAO" ? "NÃO" : o.descricao}</option>`).join("") +
     `</select>`;
@@ -297,7 +302,7 @@ function linhaDoItem(itemId) {
     html += subs.map((subId) => {
       const subAtivo = linhaAtiva(itemId, subId, est.catalogo);
       return `<tr class="lev-subitem${subAtivo ? "" : " lev-inativo"}"><td>${escapeHtml(nomeSub(itemId, subId))}${subAtivo ? "" : EXCLUIDO}</td>` +
-        celulas(est.subitens[subId], { id: subId, sub: true, itemId, ativo: subAtivo }) +
+        celulas(est.subitens[subId], { id: subId, sub: true, itemId, ativo: subAtivo, possuiDoItem: r.possui ?? null }) +
         `<td class="acoes">${editavel()
           ? `<button type="button" class="sub-remover" data-tirar-sub="${escapeHtml(subId)}" title="Excluir do projeto">&times;</button>` : ""}</td></tr>`;
     }).join("");
