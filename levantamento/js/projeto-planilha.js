@@ -1,31 +1,24 @@
 // Abas da planilha "Salvar em Excel" do projeto: Dados, Itens do sistema e Checklist.
 // Modulo puro: a tela junta os dados ja carregados e este modulo so arruma as linhas.
-import { RESPOSTAS, RESP_NAO } from "./modelo.js";
 import { dataBr } from "./negocio.js";
 
 const simNao = (v) => (v ? "SIM" : "NÃO");
-const possuiTexto = (p) => {
-  const r = RESPOSTAS.find((o) => o.id === p);
-  return !r ? "—" : r.descricao === "NAO" ? "NÃO" : r.descricao;
-};
+const EXCLUIDO = " (excluído do cadastro)";
 const CAB_CHECKLIST = ["Etapa", "Atividade", "Feito", "Data", "Observação"];
 
 /**
- * dados: [[campo, valor]]; itens: [{ item, possui, migrado, validado, atualizado, temAtualizado,
- * observacao, inativo, subitens: [{ subitem, possui, migrado, validado, observacao, inativo }] }]
+ * dados: [[campo, valor]]; itens: [{ item, inativo, subitens: [{ subitem, migrado, inativo }] }]
  * (ja na ordem da tela); checklist: blocos de linhasDoChecklist, ou null se nao ha cadastro.
  */
 export function abasDoProjeto({ dados, itens, checklist }) {
-  const linhasItens = [["Item", "Subitem", "Possui", "Migrado", "Validado", "Atualizado", "Observação"]];
+  // Uma linha por item: subitens com Migrado marcado numa coluna, todos os outros na outra.
+  const linhasItens = [["Item", "Subitem Migrado", "Subitem Não Migrado"]];
   for (const it of itens) {
-    const nome = it.item + (it.inativo ? " (excluído do cadastro)" : "");
-    linhasItens.push([nome, "", possuiTexto(it.possui), simNao(it.migrado), simNao(it.validado),
-      it.temAtualizado === false ? "não se aplica" : simNao(it.atualizado), it.observacao || ""]);
-    if (it.possui === RESP_NAO) continue; // NAO: a tela tambem nao mostra os subitens
-    for (const s of it.subitens || []) {
-      linhasItens.push([it.item, s.subitem + (s.inativo ? " (excluído do cadastro)" : ""), possuiTexto(s.possui),
-        simNao(s.migrado), simNao(s.validado), "", s.observacao || ""]);
-    }
+    const subs = it.subitens || [];
+    const nomeSub = (s) => s.subitem + (s.inativo ? EXCLUIDO : "");
+    linhasItens.push([it.item + (it.inativo ? EXCLUIDO : ""),
+      subs.filter((s) => s.migrado).map(nomeSub).join(", "),
+      subs.filter((s) => !s.migrado).map(nomeSub).join(", ")]);
   }
   const linhasCk = [CAB_CHECKLIST];
   if (!checklist) linhasCk.push(["O checklist ainda não foi cadastrado."]);

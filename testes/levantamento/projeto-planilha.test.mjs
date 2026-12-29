@@ -23,14 +23,20 @@ test("tres abas: Dados, Itens do sistema e Checklist", () => {
   assert.deepEqual(abas[0].linhas, [["Campo", "Valor"], ["Razão social", "SUP SANTA IZABEL"], ["CNPJ", "05.279.067/0001-20"]]);
 });
 
-test("itens: subitem abaixo do item; NAO esconde os subitens, como na tela", () => {
-  const [, itens] = abasDoProjeto(base);
+test("itens: uma linha por item, subitens migrados e nao migrados separados por virgula", () => {
+  const [, itens] = abasDoProjeto({ ...base, itens: [
+    ...base.itens,
+    { item: "Cliente", possui: 1, subitens: [
+      { subitem: "CNPJ", migrado: true }, { subitem: "RAZÃO SOCIAL", migrado: true },
+      { subitem: "LIMITE", migrado: false, inativo: true }, { subitem: "TIPO", possui: 3 }
+    ] }
+  ] });
   assert.deepEqual(itens.linhas, [
-    ["Item", "Subitem", "Possui", "Migrado", "Validado", "Atualizado", "Observação"],
-    ["Produto", "", "SIM", "SIM", "NÃO", "SIM", "ok"],
-    ["Produto", "Código de barras", "NÃO", "NÃO", "SIM", "", ""],
-    ["Cheque (excluído do cadastro)", "", "—", "NÃO", "NÃO", "não se aplica", ""],
-    ["Fornecedor", "", "NÃO", "NÃO", "NÃO", "NÃO", ""]
+    ["Item", "Subitem Migrado", "Subitem Não Migrado"],
+    ["Produto", "", "Código de barras"],
+    ["Cheque (excluído do cadastro)", "", ""],
+    ["Fornecedor", "", "Contato"],
+    ["Cliente", "CNPJ, RAZÃO SOCIAL", "LIMITE (excluído do cadastro), TIPO"]
   ]);
 });
 
