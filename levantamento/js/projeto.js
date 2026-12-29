@@ -191,7 +191,8 @@ async function salvarEmExcel() {
   botao.disabled = true;
   botao.textContent = "Salvando…";
   try {
-    const checklist = await blocosParaPlanilha();
+    // Itens e checklist so sao lidos quando a aba abre: garante os dois antes de montar.
+    const [checklist] = await Promise.all([blocosParaPlanilha(), garantirItens()]);
     const bytes = montarXlsx(abasDoProjeto({ dados: dadosParaPlanilha(), itens: itensParaPlanilha(), checklist }));
     await gravarNoDestino(destino, bytes, nome);
     botao.textContent = "Salvo ✓";
